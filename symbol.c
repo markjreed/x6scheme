@@ -4,12 +4,12 @@
 #include "types.h"
 
 /* maintain the list of interned symbols */
-symbol_t *globals = (symbol_t *)0;
+static symbol_t *symbols = (symbol_t *)0;
 
 symbol_t *intern(const char *string) {
   symbol_t *p;
   char *s;
-  for (p=globals; p; p=p->next) {
+  for (p=symbols; p; p=p->next) {
     if (0 == strcasecmp(p->string, string)) {
       return p;
     }
@@ -20,9 +20,8 @@ symbol_t *intern(const char *string) {
     *s = tolower(*s);
     s++;
   }
-  p->value = NULL;
 
-  p->next = globals;
-  globals = p;
+  p->next = symbols;
+  symbols = p;
   return p;
 }

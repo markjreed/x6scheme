@@ -11,7 +11,10 @@ typedef enum node_type_t {
 
 typedef enum error_t {
   et_ok = 0,
-  et_syntax 
+  et_syntax,
+  et_arity,
+  et_type,
+  et_undefined
 } error_t;
 struct pair_t;
 struct symbol_t;
@@ -35,7 +38,6 @@ typedef struct pair_t {
 typedef struct symbol_t {
   const char *string;
   char identifier;
-  node_t *value;
   struct symbol_t *next;
 } symbol_t;
 

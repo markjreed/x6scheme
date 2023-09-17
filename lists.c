@@ -67,3 +67,13 @@ void print_node(node_t *head) {
   pnhelper(head, 0);
   putchar('\n');
 }
+
+// true if head is a proper list
+char listp(node_t *head) {
+  while (!nilp(head)) {
+    if (head->type != nt_pair)
+      return 0;
+    head = cdr(head);
+  }
+  return 1;
+}

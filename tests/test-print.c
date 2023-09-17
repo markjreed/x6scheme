@@ -2,13 +2,7 @@
 #include <stdlib.h>
 #include "symbol.h"
 #include "lists.h"
-void chomp(char *p) {
-  while (*p) 
-    p++;
-  if (*--p == '\n')
-    *p = '\0';
-}
-
+#include "chomp.h"
 int main() {
   node_t *tests[4];
   char i, nt;
