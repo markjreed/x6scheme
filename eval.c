@@ -1,4 +1,7 @@
 #include "environment.h"
+#include "eval.h"
+#include "lists.h"
+#include "symbol.h"
 #include "types.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -28,12 +31,39 @@ node_t *copy_list(node_t *list) {
 }
 
 node_t *apply(node_t *fn, node_t *args) {
-  if (fn->type != nt_function ||
-      !fn->value.function->is_native) {
+  node_t *env, *arg_names, *body, *closure, *result;
+  function_t *func;
+
+  if (fn->type != nt_function) {
     _eval_error = et_type;
     return NULL;
   }
-  return (*(fn->value.function->body.native))(args);
+  func = fn->value.function;
+
+  if (func->is_native)
+    return (*func->body.native)(args);
+
+  closure = func->body.closure;
+  env = make_env(car(closure));
+  for (arg_names = car(cdr(closure)); !nilp(arg_names); arg_names = cdr(arg_names)) {
+    if (nilp(args)) {
+      _eval_error = et_arity;
+      return NULL;
+    }
+    make_binding(env, car(arg_names), car(args));
+    args = cdr(args);
+  }
+  if (!nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  for (body = cdr(cdr(closure)); !nilp(body); body = cdr(body)) {
+    result = eval(car(body), env);
+    if (!result) {
+      return result;
+    }
+   }
+   return result;
 }
 
 node_t *eval(node_t *expr, node_t *env) {
@@ -86,16 +116,24 @@ node_t *eval(node_t *expr, node_t *env) {
       if (!val) {
         return NULL;
       }
+      if (val->type == nt_function && val->value.function->name == intern("lambda")) {
+        val->value.function->name = sym->value.symbol;
+      }
       _eval_error = make_binding(env, sym, val);
       if (_eval_error) 
         return NULL;
       return sym;
+    } else if (0 == strcasecmp(op->value.symbol->string, "lambda")) {
+       if (nilp(args) || nilp(cdr(args))) {
+         _eval_error = et_arity;
+         return NULL;
+       }
+       return make_closure_node("lambda", env, car(args), cdr(args));
     } else {
       node_t *p;
       if (!(op = eval(op, env))) {
         return NULL;
       }
-
       args = copy_list(args);
       p = args;
       while (!nilp(p)) {

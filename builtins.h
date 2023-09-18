@@ -9,6 +9,7 @@ node_t *builtin_div(node_t *args);
 node_t *builtin_car(node_t *args);
 node_t *builtin_cdr(node_t *args);
 node_t *builtin_cons(node_t *args);
+node_t *builtin_free(node_t *args);
 node_t *builtin_peek(node_t *args);
 node_t *builtin_poke(node_t *args);
 node_t *builtin_sys(node_t *args);

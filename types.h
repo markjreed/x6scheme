@@ -26,7 +26,7 @@ typedef struct node_t {
   node_type_t type;
   union {
     struct pair_t *pair;
-    const struct symbol_t *symbol;
+    struct symbol_t *symbol;
     long integer;
     struct function_t *function;
   } value;
@@ -48,7 +48,7 @@ typedef struct function_t {
   char is_native;
   union {
     struct node_t *(*native)();
-    node_t *exprlist;
+    node_t *closure;
   } body;
 } function_t;
 
@@ -62,5 +62,5 @@ pair_t *make_pair();
 node_t *make_integer_node(const long value);
 node_t *make_symbol_node(const char *value);
 node_t *make_native_node(const char *name, node_t *(*func)(node_t *));
-node_t *make_function_node(const char *name, struct node_t *body);
+node_t *make_closure_node(char *name, node_t *env, node_t *args, node_t *body);
 #endif

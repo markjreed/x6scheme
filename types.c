@@ -1,6 +1,9 @@
+#include <stdio.h>
 #include <stdlib.h>
-#include "types.h"
+#include "eval.h"
+#include "lists.h"
 #include "symbol.h"
+#include "types.h"
 
 node_t *make_node(node_type_t type) {
   node_t *node = (node_t *)malloc(sizeof(node_t));
@@ -35,10 +38,11 @@ node_t *make_native_node(const char *name, node_t *(*func)(node_t *)) {
   return node;
 }
 
-node_t *make_function_node(const char *name, struct node_t *exprlist) {
+node_t *make_closure_node(char *name, node_t *env, node_t *args, node_t
+*body) {
   node_t *node = make_node(nt_function);
   function_t *function = make_function(name, 0);
-  function->body.exprlist = exprlist;
+  function->body.closure = cons(env, cons(args, body));
   node->value.function = function;
   return node;
 }

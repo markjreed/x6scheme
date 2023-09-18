@@ -19,6 +19,7 @@ int main() {
   make_binding(env, make_symbol_node("car"), make_native_node("car", builtin_car));
   make_binding(env, make_symbol_node("cdr"), make_native_node("cdr", builtin_cdr));
   make_binding(env, make_symbol_node("cons"), make_native_node("cons", builtin_cons));
+  make_binding(env, make_symbol_node("free"), make_native_node("free", builtin_free));
   make_binding(env, make_symbol_node("peek"), make_native_node("peek", builtin_peek));
   make_binding(env, make_symbol_node("poke"), make_native_node("poke", builtin_poke));
   make_binding(env, make_symbol_node("sys"), make_native_node("sys", builtin_sys));

@@ -6,6 +6,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+node_t *builtin_free(node_t *args) {
+  node_t *result = make_integer_node(0);
+  if (!nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  result->value.integer = _heapmaxavail();
+  return result;
+}
+
 node_t *builtin_car(node_t *args) {
   if (nilp(args) || !nilp(cdr(args))) {
     _eval_error = et_arity;
