@@ -18,6 +18,7 @@ int main() {
   make_binding(env, make_symbol_node("+"), make_native_node("+", builtin_add));
   make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
   make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
+  make_binding(env, make_symbol_node("/"), make_native_node("/", builtin_div));
 
   while (1) {
     putchar('>');

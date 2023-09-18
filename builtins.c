@@ -79,7 +79,11 @@ node_t *builtin_mul(node_t *args) {
 
 node_t *builtin_sub(node_t *args) {
   node_t *result, *p;
-  if (nilp(args) || nilp(cdr(args))) {
+  if (nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (nilp(cdr(args))) {
     result = make_integer_node(0);
     p = args;
   } else {
@@ -95,4 +99,28 @@ node_t *builtin_sub(node_t *args) {
     result->value.integer -= car(p)->value.integer;
   }
   return result;
-}
+} 
+
+node_t *builtin_div(node_t *args) {
+  node_t *result, *p;
+  if (nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (nilp(cdr(args))) {
+    result = make_integer_node(1);
+    p = args;
+  } else {
+    result = make_integer_node(car(args)->value.integer);
+    p = cdr(args);
+  }
+  for (; !nilp(p); p=cdr(p)) {
+    if (car(p)->type != nt_integer) {
+      _eval_error = et_type;
+      free(result);
+      return NULL;
+    }
+    result->value.integer /= car(p)->value.integer;
+  }
+  return result;
+} 
