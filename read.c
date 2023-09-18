@@ -47,7 +47,13 @@ node_t *read_node() {
     case '7':
     case '8':
     case '9':
-      return read_integer();
+      return read_integer(10);
+    case '$':
+      index++;
+      return read_integer(16);
+    case '%':
+      index++;
+      return read_integer(2);
     default:
       return read_symbol();
   }
@@ -108,18 +114,27 @@ node_t *read_list(char skip) {
   return list;
 }
 
-node_t *read_integer() {
-  node_t *node;
+node_t *read_integer(char base) {
+  node_t *node = NULL;
+  int8_t digit = -1;
 //   printf("into read_integer()\n");
   skip_space();
-  if (buffer[index] < '0' || buffer[index] > '9') {
-    _error = et_syntax;
-    return NULL;
-  }
-  node = make_node(nt_integer);
-  node->value.integer = buffer[index++] - '0';
-  while (buffer[index] >= '0' && buffer[index] <= '9') {
-    node->value.integer = node->value.integer * 10 + buffer[index++] - '0';
+  for (node = make_integer_node(0); buffer[index]; index++) {
+    if (buffer[index] >= '0' && buffer[index] <= '9') {
+      digit = buffer[index] - '0';
+    } else if (buffer[index] >= 'a' && buffer[index] <= 'z') {
+      digit = buffer[index] - 'a' + 10;
+    } else if (buffer[index] >= 'A' && buffer[index] <= 'Z') {
+      digit = buffer[index] - 'A' + 10;
+    } else {
+      return node;
+    }
+    if (digit < 0 || digit >= base) {
+      _error = et_range;
+      free(node);
+      return NULL;
+    }
+    node->value.integer = node->value.integer * base + digit;
   }
   return node;
 }

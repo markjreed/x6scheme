@@ -1,5 +1,6 @@
 #ifndef _TYPES_H_
 #define _TYPES_H_ 1
+#include <stdint.h>
 
 typedef enum node_type_t {
    nt_nil,
@@ -14,7 +15,8 @@ typedef enum error_t {
   et_syntax,
   et_arity,
   et_type,
-  et_undefined
+  et_undefined,
+  et_range
 } error_t;
 struct pair_t;
 struct symbol_t;
@@ -49,6 +51,11 @@ typedef struct function_t {
     node_t *exprlist;
   } body;
 } function_t;
+
+typedef struct jump_t {
+  char jmp_opcode;
+  uint16_t address;
+} jump_t;
 
 node_t *make_node(node_type_t type);
 pair_t *make_pair();

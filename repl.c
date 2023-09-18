@@ -12,13 +12,18 @@ int main() {
   node_t *result;
   node_t *expr;
   node_t *env = make_env(nil);
-  make_binding(env, make_symbol_node("car"), make_native_node("car", builtin_car));
-  make_binding(env, make_symbol_node("cdr"), make_native_node("cdr", builtin_cdr));
-  make_binding(env, make_symbol_node("cons"), make_native_node("cons", builtin_cons));
   make_binding(env, make_symbol_node("+"), make_native_node("+", builtin_add));
   make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
   make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
   make_binding(env, make_symbol_node("/"), make_native_node("/", builtin_div));
+  make_binding(env, make_symbol_node("car"), make_native_node("car", builtin_car));
+  make_binding(env, make_symbol_node("cdr"), make_native_node("cdr", builtin_cdr));
+  make_binding(env, make_symbol_node("cons"), make_native_node("cons", builtin_cons));
+  make_binding(env, make_symbol_node("peek"), make_native_node("peek", builtin_peek));
+  make_binding(env, make_symbol_node("poke"), make_native_node("poke", builtin_poke));
+  make_binding(env, make_symbol_node("sys"), make_native_node("sys", builtin_sys));
+  make_binding(env, make_symbol_node("vpeek"), make_native_node("vpeek", builtin_vpeek));
+  make_binding(env, make_symbol_node("vpoke"), make_native_node("vpoke", builtin_vpoke));
 
   while (1) {
     putchar('>');
@@ -27,38 +32,29 @@ int main() {
       break;
     chomp(buffer);
     init_parser(buffer);
-    expr = read_node();
-    if (!expr) {
-      switch (parse_error()) {
-        case et_syntax:
-          puts("Syntax error.");
-          break;
-        default:
-          continue;
-      }
-      continue;
+    while (expr = read_node()) {
+      if (!(result = eval(expr, env)))
+        break;
     }
-    result = eval(expr, env);
-    if (result) {
-      print_node(result);
-    } else {
-      switch(eval_error()) {
-        case et_ok:
-          puts("Unexpected condition: no error but eval returned NULL.");
-          return 1;
-        case et_syntax:
-          puts("Syntax error");
-          break;
-        case et_arity:
-          puts("Wrong number of arguments");
-          break;
-        case et_type:
-          puts("Wrong argument type");
-          break;
-        case et_undefined:
-          puts("Undefined symbol");
-          break;
-      }
+    switch(eval_error()) {
+      case et_ok:
+        print_node(result);
+        continue;
+      case et_syntax:
+        puts("Syntax error");
+        break;
+      case et_arity:
+        puts("Wrong number of arguments");
+        break;
+      case et_type:
+        puts("Wrong argument type");
+        break;
+      case et_undefined:
+        puts("Undefined symbol");
+        break;
+      case et_range:
+        puts("Value out of range");
+        break;
     }
   }
   return 0;

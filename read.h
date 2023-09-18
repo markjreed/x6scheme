@@ -7,6 +7,6 @@ void init_parser(char *const string);
 void skip_space();
 node_t *read_node();
 node_t *read_list(char skip);
-node_t *read_integer();
+node_t *read_integer(char base);
 node_t *read_symbol();
 #endif
