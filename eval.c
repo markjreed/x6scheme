@@ -1,6 +1,8 @@
 #include "environment.h"
 #include "types.h"
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 error_t _eval_error;
@@ -37,14 +39,10 @@ node_t *apply(node_t *fn, node_t *args) {
 node_t *eval(node_t *expr, node_t *env) {
   node_t *op, *args;
 
-  printf("Into eval, expr->type == %d\n",expr->type);
-
   if (expr->type == nt_symbol) {
     node_t *result = lookup(env, expr);
-    printf("evaluating a symbol: %s (%x)\n", expr->value.symbol->string, expr->value.symbol);
     if (nilp(result)) {
       _eval_error = et_undefined;
-      printf("Undefined symbol: "); print_node(expr);
       return NULL; 
     }
     return lookup(env, expr);
@@ -61,6 +59,11 @@ node_t *eval(node_t *expr, node_t *env) {
   args = cdr(expr);
 
   if (op->type == nt_symbol) {
+    if (0 == strcasecmp(op->value.symbol->string, "quit")) {
+      __asm__("stz $01");
+      __asm__("jmp ($fffc)");
+      exit(0);
+    }
     if (0 == strcasecmp(op->value.symbol->string, "quote")) {
       if (nilp(args) || !nilp(cdr(args))) {
         _eval_error = et_arity;
@@ -89,7 +92,6 @@ node_t *eval(node_t *expr, node_t *env) {
       return sym;
     } else {
       node_t *p;
-      printf("Evaluating a function: %s\n", op->value.symbol->string);
       if (!(op = eval(op, env))) {
         return NULL;
       }

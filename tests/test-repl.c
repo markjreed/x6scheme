@@ -15,6 +15,9 @@ int main() {
   make_binding(env, make_symbol_node("car"), make_native_node("car", builtin_car));
   make_binding(env, make_symbol_node("cdr"), make_native_node("cdr", builtin_cdr));
   make_binding(env, make_symbol_node("cons"), make_native_node("cons", builtin_cons));
+  make_binding(env, make_symbol_node("+"), make_native_node("+", builtin_add));
+  make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
+  make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
 
   while (1) {
     putchar('>');

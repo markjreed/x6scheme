@@ -24,6 +24,6 @@ symbol_t *intern(const char *string) {
 
   p->next = symbols;
   symbols = p;
-  printf("Interned %s as %x\n", string, p);
+  //printf("Interned %s as %x\n", string, p);
   return p;
 }

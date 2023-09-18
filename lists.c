@@ -42,7 +42,7 @@ void pnhelper(node_t *head, char level) {
       putchar('<');
       if (head->value.function->is_native)
         printf("SYSTEM ");
-      printf("FUNCTION %s>", head->value.function->name);
+      printf("FUNCTION %s>", head->value.function->name->string);
       return;
 
     case nt_pair:
