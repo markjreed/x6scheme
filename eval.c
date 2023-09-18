@@ -14,10 +14,25 @@ error_t eval_error() {
     return _eval_error;
 }
 
+void free_list(node_t *list) {
+  if (nilp(list)) 
+    return;
+  if (list->type == nt_pair)
+    free_list(cdr(list));
+  free(list);
+}
+
 node_t *copy_list(node_t *list) {
   node_t *a, *p;
+
   if (nilp(list))
     return nil;
+
+  if (!listp(list)) {
+    a = make_node(list->type);
+    memcpy(a, list, sizeof(node_t));
+    return a;
+  }
 
   a = cons(car(list), nil);
   p = a;
@@ -36,9 +51,10 @@ node_t *apply(node_t *fn, node_t *args) {
 
   if (fn->type != nt_function) {
     _eval_error = et_type;
+    printf("node type is not function in apply()");
     return NULL;
   }
-  func = fn->value.function;
+  func = &(fn->value.function);
 
   if (func->is_native)
     return (*func->body.native)(args);
@@ -116,10 +132,10 @@ node_t *eval(node_t *expr, node_t *env) {
       if (!val) {
         return NULL;
       }
-      if (val->type == nt_function && val->value.function->name == intern("lambda")) {
-        val->value.function->name = sym->value.symbol;
+      if (val->type == nt_function && val->value.function.name == intern("lambda")) {
+        val->value.function.name = sym->value.symbol;
       }
-      _eval_error = make_binding(env, sym, val);
+      _eval_error = make_binding(env, copy_list(sym), copy_list(val));
       if (_eval_error) 
         return NULL;
       return sym;

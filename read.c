@@ -74,9 +74,7 @@ node_t *read_list(char skip) {
   if (!skip)
     index++;
   list = make_node(nt_pair);
-  list->value.pair = make_pair();
-  if (!(list->value.pair->car = read_node())) {
-    free(list->value.pair);
+  if (!(car(list) = read_node())) {
     free(list);
     _error = et_syntax;
     return NULL;
@@ -88,26 +86,22 @@ node_t *read_list(char skip) {
   }
   if (buffer[index] == '.') {
     index++;
-    if (!(list->value.pair->cdr = read_node())) {
-      free(list->value.pair);
+    if (!(cdr(list) = read_node())) {
       free(list);
       _error = et_syntax;
       return NULL;
     }
   } else if (buffer[index] == ')') {
     index++;
-    list->value.pair->cdr = nil;
+    cdr(list) = nil;
   } else {
-    if (!(list->value.pair->cdr = read_list(1))) {
-      free(list->value.pair);
+    if (!(cdr(list) = read_list(1))) {
       free(list);
       _error = et_syntax;
       return NULL;
     }
   }
-  if (list->value.pair->car->type == nt_nil) {
-    free(list->value.pair->car);
-    free(list->value.pair);
+  if (car(list)->type == nt_nil) {
     free(list);
     return nil;
   }

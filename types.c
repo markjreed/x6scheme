@@ -23,26 +23,19 @@ node_t *make_symbol_node(const char *value) {
   return node;
 }
 
-function_t *make_function(const char *name, char is_native) {
-  function_t *function = (function_t *)malloc(sizeof(function_t));
-  function->name = intern(name);
-  function->is_native = is_native;
-  return function;
-}
-
 node_t *make_native_node(const char *name, node_t *(*func)(node_t *)) {
   node_t *node = make_node(nt_function);
-  function_t *function = make_function(name, 1);
-  function->body.native = func;
-  node->value.function = function;
+  node->value.function.name = intern(name);
+  node->value.function.is_native = 1;
+  node->value.function.body.native = func;
   return node;
 }
 
-node_t *make_closure_node(char *name, node_t *env, node_t *args, node_t
-*body) {
+node_t *make_closure_node(char *name, node_t *env, node_t *args, node_t *body)
+{
   node_t *node = make_node(nt_function);
-  function_t *function = make_function(name, 0);
-  function->body.closure = cons(env, cons(args, body));
-  node->value.function = function;
+  node->value.function.name = intern(name);
+  node->value.function.is_native = 0;
+  node->value.function.body.closure = cons(env, cons(args, body));
   return node;
 }

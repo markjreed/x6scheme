@@ -9,7 +9,7 @@
 
 int main() {
   char buffer[81];
-  node_t *result;
+  node_t *result = (node_t *)0;
   node_t *expr;
   node_t *env = make_env(nil);
   make_binding(env, make_symbol_node("+"), make_native_node("+", builtin_add));
@@ -34,7 +34,11 @@ int main() {
     chomp(buffer);
     init_parser(buffer);
     while (expr = read_node()) {
-      if (!(result = eval(expr, env)))
+      if (result)
+        free_list(result);
+      result = eval(expr, env);
+      free_list(expr);
+      if (!result)
         break;
     }
     switch(eval_error()) {

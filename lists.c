@@ -7,14 +7,9 @@ node_t *const nil = &nil_node;
 node_t *cons(node_t *const car_value, node_t *const cdr_value) {
   node_t *node = (node_t *)malloc(sizeof(node_t));
   node->type = nt_pair;
-  node->value.pair = (pair_t *)malloc(sizeof(pair_t));
-  node->value.pair->car = car_value;
-  node->value.pair->cdr = cdr_value;
+  node->value.pair.car = car_value;
+  node->value.pair.cdr = cdr_value;
   return node;
-}
-
-pair_t *make_pair() {
-  return (pair_t *)malloc(sizeof(pair_t));
 }
 
 void pnhelper(node_t *head, char level) {
@@ -40,22 +35,22 @@ void pnhelper(node_t *head, char level) {
 
     case nt_function:
       putchar('<');
-      if (head->value.function->is_native)
+      if (head->value.function.is_native)
         printf("system ");
-      printf("function %s>", head->value.function->name->string);
+      printf("function %s>", head->value.function.name->string);
       return;
 
     case nt_pair:
       if (0 == level)
         putchar('(');
-      pnhelper(head->value.pair->car, 0);
-      if (head->value.pair->cdr->type != nt_nil) {
+      pnhelper(car(head), 0);
+      if (!nilp(cdr(head))) {
         putchar(' ');
-        if (head->value.pair->cdr->type != nt_pair) {
+        if (cdr(head)->type != nt_pair) {
           putchar('.');
           putchar(' ');
         }
-        pnhelper(head->value.pair->cdr, level+1);
+        pnhelper(cdr(head), level+1);
       }
       if (0 == level)
         putchar(')');
