@@ -21,14 +21,14 @@ void init_parser(char *const string) {
 }
 
 void skip_space() {
-  while (buffer[index] && (buffer[index] == ' ' || buffer[index] == '\t')) {
+  while (buffer[index] && (buffer[index] == ' ' || buffer[index] == '\t' || buffer[index] == 160)) {
     index++;
   }
 }
 
 node_t *read_node() {
   skip_space();
-  // printf("Into read_node(); buffer[index]=='%c'\n", buffer[index]);
+//   printf("Into read_node(); buffer[index]=='%c'\n", buffer[index]);
   if (!buffer[index])
     return NULL;
   switch (buffer[index]) {
@@ -55,7 +55,7 @@ node_t *read_node() {
 node_t *read_list(char skip) {
   node_t *list;
   skip_space();
-  // printf("Into read_list(); buffer[index]=='%c'\n", buffer[index]);
+//   printf("Into read_list(); buffer[index]=='%c'\n", buffer[index]);
   if (!skip && buffer[index] != '(') {
     _error = et_syntax;
     return NULL;
@@ -109,7 +109,7 @@ node_t *read_list(char skip) {
 
 node_t *read_integer() {
   node_t *node;
-  // printf("into read_integer()\n");
+//   printf("into read_integer()\n");
   skip_space();
   if (buffer[index] < '0' || buffer[index] > '9') {
     _error = et_syntax;
@@ -127,7 +127,7 @@ node_t *read_symbol() {
   char in_pipes = 0;
   char copy[80];
   char p=0;
-  // printf("into read_symbol()\n");
+//   printf("into read_symbol()\n");
   skip_space();
   while (buffer[index] && p < sizeof(copy)) {
     char ch = buffer[index++];
@@ -148,5 +148,8 @@ node_t *read_symbol() {
   copy[p] = '\0';
   if (0 == strcasecmp(copy, "nil"))
     return nil;
+//  if (0 == strlen(copy))
+//     printf("Warning: made symbol of the empty string.");
+
   return make_symbol_node(copy);
 }

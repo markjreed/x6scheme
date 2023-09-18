@@ -54,6 +54,6 @@ node_t *make_node(node_type_t type);
 pair_t *make_pair();
 node_t *make_integer_node(const long value);
 node_t *make_symbol_node(const char *value);
-node_t *make_native_node(const char *name, struct node_t *(*func)());
+node_t *make_native_node(const char *name, node_t *(*func)(node_t *));
 node_t *make_function_node(const char *name, struct node_t *body);
 #endif

@@ -27,7 +27,7 @@ function_t *make_function(const char *name, char is_native) {
   return function;
 }
 
-node_t *make_native_node(const char *name, struct node_t *(*func)()) {
+node_t *make_native_node(const char *name, node_t *(*func)(node_t *)) {
   node_t *node = make_node(nt_function);
   function_t *function = make_function(name, 1);
   function->body.native = func;

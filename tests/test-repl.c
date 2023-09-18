@@ -1,7 +1,9 @@
+#include "builtins.h"
 #include "chomp.h"
 #include "environment.h"
 #include "eval.h"
 #include "read.h"
+#include "symbol.h"
 #include "types.h"
 #include <stdio.h>
 
@@ -10,6 +12,9 @@ int main() {
   node_t *result;
   node_t *expr;
   node_t *env = make_env(nil);
+  make_binding(env, make_symbol_node("car"), make_native_node("car", builtin_car));
+  make_binding(env, make_symbol_node("cdr"), make_native_node("cdr", builtin_cdr));
+  make_binding(env, make_symbol_node("cons"), make_native_node("cons", builtin_cons));
 
   while (1) {
     putchar('>');
@@ -25,8 +30,7 @@ int main() {
           puts("Syntax error.");
           break;
         default:
-          printf("Unexpected condition: read returned NULL but parse_error is %d.", parse_error());
-          return 1;
+          continue;
       }
       continue;
     }
