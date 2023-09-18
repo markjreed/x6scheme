@@ -20,8 +20,9 @@ void init_parser(char *const string) {
   index = 0;
 }
 
+#define isspace(c) ((c)==' ' || (c)=='\t' || (c)==160)
 void skip_space() {
-  while (buffer[index] && (buffer[index] == ' ' || buffer[index] == '\t' || buffer[index] == 160)) {
+  while (buffer[index] && isspace(buffer[index])) {
     index++;
   }
 }
@@ -139,7 +140,7 @@ node_t *read_symbol() {
       copy[p++] = ch;
       continue;
     }
-    if (ch == ' ' || ch == '\t' || ch=='.' || ch=='(' || ch==')') {
+    if (isspace(ch) || ch=='.' || ch=='(' || ch==')') {
       index--;
       break;
     }
