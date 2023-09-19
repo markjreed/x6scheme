@@ -3,6 +3,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "heap.h"
 #include "lists.h"
 #include "read.h"
 #include "types.h"
@@ -17,6 +19,7 @@ error_t parse_error() {
 
 void init_parser(char *const string) {
   buffer = string;
+  _error = et_ok;
   index = 0;
 }
 
@@ -28,13 +31,15 @@ void skip_space() {
 }
 
 node_t *read_node() {
+  node_t *result;
   skip_space();
-//   printf("Into read_node(); buffer[index]=='%c'\n", buffer[index]);
-  if (!buffer[index])
+  if (!buffer[index]) {
     return NULL;
+  }
   switch (buffer[index]) {
     case ')':
-      return nil;
+      _error = et_syntax;
+      return NULL;
     case '(':
       return read_list(0);
     case '0':
@@ -61,8 +66,8 @@ node_t *read_node() {
 
 node_t *read_list(char skip) {
   node_t *list;
+
   skip_space();
-//   printf("Into read_list(); buffer[index]=='%c'\n", buffer[index]);
   if (!skip && buffer[index] != '(') {
     _error = et_syntax;
     return NULL;
@@ -71,14 +76,23 @@ node_t *read_list(char skip) {
     _error = et_syntax;
     return NULL;
   }
-  if (!skip)
+  if (!skip) {
     index++;
+    skip_space();
+  }
+
+  if (buffer[index] == ')') {
+    index++;
+    return nil;
+  }
+
   list = make_node(nt_pair);
   if (!(car(list) = read_node())) {
     free(list);
     _error = et_syntax;
     return NULL;
   }
+
   skip_space();
   if (!buffer[index]) {
     _error = et_syntax;
@@ -156,8 +170,8 @@ node_t *read_symbol() {
     copy[p++] = tolower(ch);
   }
   copy[p] = '\0';
-  if (0 == strcasecmp(copy, "nil"))
-    return nil;
+  //if (0 == strcasecmp(copy, "nil"))
+  //  return nil;
 //  if (0 == strlen(copy))
 //     printf("Warning: made symbol of the empty string.");
 

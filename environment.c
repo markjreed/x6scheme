@@ -31,7 +31,7 @@ node_t *lookup(node_t *env, node_t *symbol) {
   if (!nilp(binding)) {
     return cdr(binding);
   } else {
-    return nil;
+    return (node_t *)0;
   }
 }
 

@@ -1,3 +1,4 @@
+#include "heap.h"
 #include "lists.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -5,8 +6,7 @@ static node_t nil_node = { nt_nil };
 node_t *const nil = &nil_node;
 
 node_t *cons(node_t *const car_value, node_t *const cdr_value) {
-  node_t *node = (node_t *)malloc(sizeof(node_t));
-  node->type = nt_pair;
+  node_t *node = make_node(nt_pair);
   node->value.pair.car = car_value;
   node->value.pair.cdr = cdr_value;
   return node;

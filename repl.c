@@ -2,6 +2,7 @@
 #include "chomp.h"
 #include "environment.h"
 #include "eval.h"
+#include "heap.h"
 #include "read.h"
 #include "symbol.h"
 #include "types.h"
@@ -12,21 +13,10 @@ int main() {
   node_t *result = (node_t *)0;
   node_t *expr;
   node_t *env = make_env(nil);
-  make_binding(env, make_symbol_node("+"), make_native_node("+", builtin_add));
-  make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
-  make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
-  make_binding(env, make_symbol_node("/"), make_native_node("/", builtin_div));
-  make_binding(env, make_symbol_node("car"), make_native_node("car", builtin_car));
-  make_binding(env, make_symbol_node("cdr"), make_native_node("cdr", builtin_cdr));
-  make_binding(env, make_symbol_node("cons"), make_native_node("cons", builtin_cons));
-  make_binding(env, make_symbol_node("free"), make_native_node("free", builtin_free));
-  make_binding(env, make_symbol_node("peek"), make_native_node("peek", builtin_peek));
-  make_binding(env, make_symbol_node("poke"), make_native_node("poke", builtin_poke));
-  make_binding(env, make_symbol_node("sys"), make_native_node("sys", builtin_sys));
-  make_binding(env, make_symbol_node("vpeek"), make_native_node("vpeek", builtin_vpeek));
-  make_binding(env, make_symbol_node("vpoke"), make_native_node("vpoke", builtin_vpoke));
 
-  while (1) {
+  load_builtins(env);
+
+  for (;;gc(env)) {
     putchar('>');
     putchar(' ');
     if (!fgets(buffer, sizeof(buffer), stdin))
@@ -34,16 +24,20 @@ int main() {
     chomp(buffer);
     init_parser(buffer);
     while (expr = read_node()) {
-      if (result)
-        free_list(result);
       result = eval(expr, env);
-      free_list(expr);
       if (!result)
         break;
     }
+    if (parse_error() == et_syntax) {
+      puts("Syntax error");
+      continue;
+    }
     switch(eval_error()) {
       case et_ok:
-        print_node(result);
+        if (result) {
+          print_node(result);
+          result = NULL;
+        }
         continue;
       case et_syntax:
         puts("Syntax error");

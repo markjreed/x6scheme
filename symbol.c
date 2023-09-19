@@ -15,6 +15,7 @@ symbol_t *intern(const char *string) {
       return p;
     }
   }
+  //putchar('$');
   p = (symbol_t *)malloc(sizeof(symbol_t));
   p->string = s = strdup(string);
   while (*s) {

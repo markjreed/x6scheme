@@ -1,5 +1,6 @@
 #include "environment.h"
 #include "eval.h"
+#include "heap.h"
 #include "lists.h"
 #include "symbol.h"
 #include "types.h"
@@ -14,25 +15,15 @@ error_t eval_error() {
     return _eval_error;
 }
 
-void free_list(node_t *list) {
-  if (nilp(list)) 
-    return;
-  if (list->type == nt_pair)
-    free_list(cdr(list));
-  free(list);
-}
-
+// make a shallow copy of a node/list
 node_t *copy_list(node_t *list) {
   node_t *a, *p;
 
   if (nilp(list))
     return nil;
 
-  if (!listp(list)) {
-    a = make_node(list->type);
-    memcpy(a, list, sizeof(node_t));
-    return a;
-  }
+  if (!listp(list))
+    return list;
 
   a = cons(car(list), nil);
   p = a;
@@ -45,13 +36,13 @@ node_t *copy_list(node_t *list) {
   return a;
 }
 
+
 node_t *apply(node_t *fn, node_t *args) {
   node_t *env, *arg_names, *body, *closure, *result;
   function_t *func;
 
   if (fn->type != nt_function) {
     _eval_error = et_type;
-    printf("node type is not function in apply()");
     return NULL;
   }
   func = &(fn->value.function);
@@ -63,6 +54,7 @@ node_t *apply(node_t *fn, node_t *args) {
   env = make_env(car(closure));
   for (arg_names = car(cdr(closure)); !nilp(arg_names); arg_names = cdr(arg_names)) {
     if (nilp(args)) {
+      printf("tried to apply to nil");
       _eval_error = et_arity;
       return NULL;
     }
@@ -84,14 +76,16 @@ node_t *apply(node_t *fn, node_t *args) {
 
 node_t *eval(node_t *expr, node_t *env) {
   node_t *op, *args;
+  _eval_error = et_ok;
 
   if (expr->type == nt_symbol) {
     node_t *result = lookup(env, expr);
-    if (nilp(result)) {
+    if (!result) {
+      printf("Undefined symbol is '%s'\n", expr->value.symbol->string);
       _eval_error = et_undefined;
-      return NULL; 
+      return NULL;
     }
-    return lookup(env, expr);
+    return result;
   } else if (expr->type != nt_pair) {
     return expr;
   }
@@ -135,7 +129,7 @@ node_t *eval(node_t *expr, node_t *env) {
       if (val->type == nt_function && val->value.function.name == intern("lambda")) {
         val->value.function.name = sym->value.symbol;
       }
-      _eval_error = make_binding(env, copy_list(sym), copy_list(val));
+      _eval_error = make_binding(env, sym, val);
       if (_eval_error) 
         return NULL;
       return sym;

@@ -2,8 +2,8 @@
 #define __LISTS_H__ 1
 #include "types.h"
 
-#define car(p) ((p)->value.pair->car)
-#define cdr(p) ((p)->value.pair->cdr)
+#define car(p) ((p)->value.pair.car)
+#define cdr(p) ((p)->value.pair.cdr)
 #define nilp(node) ((node)->type == nt_nil)
 
 extern node_t *const nil;

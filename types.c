@@ -1,15 +1,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "eval.h"
+#include "heap.h"
 #include "lists.h"
 #include "symbol.h"
 #include "types.h"
 
-node_t *make_node(node_type_t type) {
-  node_t *node = (node_t *)malloc(sizeof(node_t));
-  node->type = type;
-  return node;
-}
+char *node_types[] = { "nil", "integer", "symbol", "pair", "function" };
 
 node_t *make_integer_node(const long value) {
   node_t *node = make_node(nt_integer);

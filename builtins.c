@@ -1,18 +1,19 @@
+#include "environment.h"
 #include "eval.h"
+#include "heap.h"
 #include "lists.h"
 #include "types.h"
 #include <cx16.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-
 node_t *builtin_free(node_t *args) {
   node_t *result = make_integer_node(0);
   if (!nilp(args)) {
     _eval_error = et_arity;
     return NULL;
   }
-  result->value.integer = _heapmaxavail();
+  result->value.integer = blocks_available() * sizeof(block_t) + _heapmaxavail();
   return result;
 }
 
@@ -51,12 +52,15 @@ node_t *builtin_cdr(node_t *args) {
 }
 
 node_t *builtin_cons(node_t *args) {
-  if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
+  if (nilp(args) || (!nilp(cdr(args)) && !nilp(cdr(cdr(args))))) {
     _eval_error = et_arity;
     return NULL;
   }
   _eval_error = et_ok;
-  return cons(car(args), car(cdr(args)));
+  if (nilp(cdr(args)))
+    return cons(car(args), nil);
+  else
+    return cons(car(args), car(cdr(args)));
 }
 
 node_t *builtin_add(node_t *args) {
@@ -343,3 +347,21 @@ node_t *builtin_sys(node_t *args) {
            cons(make_integer_node(sys_yreg),
              cons(make_integer_node(sys_psr), nil))));
 }
+
+void load_builtins(node_t *env) {
+  make_binding(env, make_symbol_node("+"), make_native_node("+", builtin_add));
+  make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
+  make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
+  make_binding(env, make_symbol_node("/"), make_native_node("/", builtin_div));
+  make_binding(env, make_symbol_node("car"), make_native_node("car", builtin_car));
+  make_binding(env, make_symbol_node("cdr"), make_native_node("cdr", builtin_cdr));
+  make_binding(env, make_symbol_node("cons"), make_native_node("cons", builtin_cons));
+  make_binding(env, make_symbol_node("free"), make_native_node("free", builtin_free));
+  make_binding(env, make_symbol_node("nil"), nil);
+  make_binding(env, make_symbol_node("peek"), make_native_node("peek", builtin_peek));
+  make_binding(env, make_symbol_node("poke"), make_native_node("poke", builtin_poke));
+  make_binding(env, make_symbol_node("sys"), make_native_node("sys", builtin_sys));
+  make_binding(env, make_symbol_node("vpeek"), make_native_node("vpeek", builtin_vpeek));
+  make_binding(env, make_symbol_node("vpoke"), make_native_node("vpoke", builtin_vpoke));
+}
+
