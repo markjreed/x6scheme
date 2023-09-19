@@ -24,8 +24,6 @@ int main() {
     chomp(buffer);
     init_parser(buffer);
     while (expr = read_node()) {
-      putstr("expr:");
-      print_node(expr);
       result = eval(expr, env);
       if (!result)
         break;

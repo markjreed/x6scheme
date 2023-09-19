@@ -6,6 +6,7 @@
 #include "heap.h"
 #include "lists.h"
 #include "nonstdio.h"
+#include <stdio.h>
 #include "read.h"
 #include "types.h"
 
@@ -31,42 +32,42 @@ void skip_space() {
 }
 
 node_t *read_node() {
+  node_t *result;
   skip_space();
   if (!buffer[index]) {
-    return NULL;
-  }
+    _error = et_ok;
+    result = NULL;
+  } else {
+  if (buffer[index] >= '0' && buffer[index] <= '9') {
+    result = read_integer(10);
+  } else if (buffer[index] == '-' && buffer[index+1] && buffer[index+1] >= '0' && buffer[index+1] <= '9') {
+    result = read_integer(10);
+  } else {
   switch (buffer[index]) {
     case ')':
       _error = et_syntax;
-      return NULL;
+      result = NULL;
+      break;
     case '(':
-      return read_list(0);
-    case '0':
-    case '1':
-    case '2':
-    case '3':
-    case '4':
-    case '5':
-    case '6':
-    case '7':
-    case '8':
-    case '9':
-      return read_integer(10);
+      result = read_list(0);
+      break;
     case '$':
       index++;
-      return read_integer(16);
+      result = read_integer(16);
+      break;
     case '%':
       index++;
-      return read_integer(2);
-/*    case '\'':
+      result = read_integer(2);
+      break;
+    case '\'':
       index++;
-      return cons(make_symbol_node("quote"), read_node()); 
-    case '-':
-      if (buffer[index+1] && (buffer[index+1] >= '0') && (buffer[index+1] <= '9'))
-        return read_integer(10);*/
+      return cons(make_symbol_node("quote"), cons(read_node(), nil));
     default:
-      return read_symbol();
+      result = read_symbol();
   }
+}
+}
+return result;
 }
 
 node_t *read_list(char skip) {
@@ -75,12 +76,11 @@ node_t *read_list(char skip) {
   skip_space();
   if (!skip && buffer[index] != '(') {
     _error = et_syntax;
-    return NULL;
-  }
-  if (!buffer[index]) {
+    list = NULL;
+  } else if (!buffer[index]) {
     _error = et_syntax;
-    return NULL;
-  }
+    list = NULL;
+  } else {
   if (!skip) {
     index++;
     skip_space();
@@ -88,42 +88,45 @@ node_t *read_list(char skip) {
 
   if (buffer[index] == ')') {
     index++;
-    return nil;
-  }
+    list = nil;
+  } else {
 
   list = make_node(nt_pair);
   if (!(car(list) = read_node())) {
     free(list);
     _error = et_syntax;
-    return NULL;
-  }
+    list = NULL;
+  } else {
 
   skip_space();
   if (!buffer[index]) {
     _error = et_syntax;
-    return NULL;
-  }
-  if (buffer[index] == '.') {
+    list = NULL;
+  } else {
+  if (buffer[index] == ')') {
+    index++;
+    cdr(list) = nil;
+  } else if (buffer[index] == '.') {
     index++;
     if (!(cdr(list) = read_node())) {
       free(list);
       _error = et_syntax;
-      return NULL;
+      list = NULL;
     }
-  } else if (buffer[index] == ')') {
-    index++;
-    cdr(list) = nil;
   } else {
     if (!(cdr(list) = read_list(1))) {
       free(list);
       _error = et_syntax;
-      return NULL;
+      list = NULL;
+    } else if (car(list)->type == nt_nil) {
+      free(list);
+      list = nil;
     }
   }
-  if (car(list)->type == nt_nil) {
-    free(list);
-    return nil;
-  }
+}
+}
+}
+}
   return list;
 }
 
@@ -180,8 +183,5 @@ node_t *read_symbol() {
     copy[p++] = tolower(ch);
   }
   copy[p] = '\0';
-  putstr("returning symbol: '");
-  putstr(copy);
-  putln("'");
   return make_symbol_node(copy);
 }
