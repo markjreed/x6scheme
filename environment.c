@@ -1,5 +1,4 @@
 #include "environment.h"
-#include <stdio.h>
 
 node_t *make_env(node_t *parent) {
   return cons(parent, nil);

@@ -6,7 +6,7 @@
 #include "read.h"
 #include "symbol.h"
 #include "types.h"
-#include <stdio.h>
+#include "nonstdio.h"
 
 int main() {
   char buffer[81];
@@ -17,19 +17,21 @@ int main() {
   load_builtins(env);
 
   for (;;gc(env)) {
-    putchar('>');
-    putchar(' ');
-    if (!fgets(buffer, sizeof(buffer), stdin))
+    chrout('>');
+    chrout(' ');
+    if (!getline(buffer, sizeof(buffer)))
       break;
     chomp(buffer);
     init_parser(buffer);
     while (expr = read_node()) {
+      putstr("expr:");
+      print_node(expr);
       result = eval(expr, env);
       if (!result)
         break;
     }
     if (parse_error() == et_syntax) {
-      puts("Syntax error");
+      putln("Syntax error");
       continue;
     }
     switch(eval_error()) {
@@ -40,19 +42,20 @@ int main() {
         }
         continue;
       case et_syntax:
-        puts("Syntax error");
+        putln("Syntax error");
         break;
       case et_arity:
-        puts("Wrong number of arguments");
+        putln("Wrong number of arguments");
         break;
       case et_type:
-        puts("Wrong argument type");
+        putln("Wrong argument type");
         break;
       case et_undefined:
-        puts("Undefined symbol");
+        putstr("Undefined symbol:");
+        putln(undefined_symbol()->string);
         break;
       case et_range:
-        puts("Value out of range");
+        putln("Value out of range");
         break;
     }
   }

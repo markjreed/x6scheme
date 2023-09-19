@@ -2,11 +2,12 @@
 #include "eval.h"
 #include "heap.h"
 #include "lists.h"
+#include "nonstdio.h"
 #include "types.h"
 #include <cx16.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
+
 node_t *builtin_free(node_t *args) {
   node_t *result = make_integer_node(0);
   if (!nilp(args)) {
@@ -67,7 +68,6 @@ node_t *builtin_add(node_t *args) {
   node_t *result = make_integer_node(0);
   node_t *p;
   for (p=args; !nilp(p); p=cdr(p)) {
-    // printf("p=%x, p->type=%d, cdr(p)=%x:", p, p->type, cdr(p)); print_node(p);
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
       free(result);
@@ -82,7 +82,6 @@ node_t *builtin_mul(node_t *args) {
   node_t *result = make_integer_node(1);
   node_t *p;
   for (p=args; !nilp(p); p=cdr(p)) {
-    // printf("p=%x, p->type=%d, cdr(p)=%x:", p, p->type, cdr(p)); print_node(p);
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
       free(result);

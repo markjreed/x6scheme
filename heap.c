@@ -1,12 +1,12 @@
 // heap allocator with mark/sweep garbage collecting
 #include "heap.h"
 #include "lists.h"
+#include "panic.h"
 #include <assert.h>
 #include <stddef.h>
-#include <stdio.h>
 #include <stdlib.h>
 
-#define HEAP_SIZE 1000
+#define HEAP_SIZE 1800
 
 static block_t _heap[HEAP_SIZE];
 static int next_block = HEAP_SIZE-1;
@@ -27,7 +27,7 @@ node_t *make_node(node_type_t type) {
       block = free_list;
       free_list = free_list->next;
     } else if (next_block < 0) {
-      return (node_t *)0;
+      panic("out of memory");
     } else {
       block = &(_heap[next_block--]);
     }
@@ -35,7 +35,6 @@ node_t *make_node(node_type_t type) {
     block->next = heap_top;
     block->data.type = type;
     heap_top = block;
-    // printf("+%d\n", sizeof(block_t)); //putchar('+');
     return &(block->data);
 }
 
@@ -80,7 +79,6 @@ void sweep_unreachable() {
       } else {
         heap_top = next;
       }
-      // printf("-%d\n", sizeof(block_t));//putchar('-');
       free_block(block);
       block = next;
     }

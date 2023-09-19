@@ -1,5 +1,5 @@
 #include <ctype.h>
-#include <stdio.h>
+#include "nonstdio.h"
 #include <stdlib.h>
 #include <string.h>
 #include "types.h"
@@ -15,7 +15,6 @@ symbol_t *intern(const char *string) {
       return p;
     }
   }
-  //putchar('$');
   p = (symbol_t *)malloc(sizeof(symbol_t));
   p->string = s = strdup(string);
   while (*s) {
@@ -25,6 +24,5 @@ symbol_t *intern(const char *string) {
 
   p->next = symbols;
   symbols = p;
-  //printf("Interned %s as %x\n", string, p);
   return p;
 }

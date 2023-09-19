@@ -1,6 +1,6 @@
 #include "heap.h"
 #include "lists.h"
-#include <stdio.h>
+#include "nonstdio.h"
 #include <stdlib.h>
 static node_t nil_node = { nt_nil };
 node_t *const nil = &nil_node;
@@ -22,45 +22,46 @@ void pnhelper(node_t *head, char level) {
   switch (head->type) {
     case nt_nil:
       if (0 == level) 
-        printf("nil");
+        putstr("nil");
         return;
 
     case nt_integer:
-      printf("%ld", head->value.integer);
+      putlong(head->value.integer);
       return;
 
     case nt_symbol:
-      printf("%s", head->value.symbol->string);
+      putstr(head->value.symbol->string);
       return;
 
     case nt_function:
-      putchar('<');
+      chrout('<');
       if (head->value.function.is_native)
-        printf("system ");
-      printf("function %s>", head->value.function.name->string);
+        putstr("system ");
+      putstr("function "); putstr(head->value.function.name->string);
+      chrout('>');
       return;
 
     case nt_pair:
       if (0 == level)
-        putchar('(');
+        chrout('(');
       pnhelper(car(head), 0);
       if (!nilp(cdr(head))) {
-        putchar(' ');
+        chrout(' ');
         if (cdr(head)->type != nt_pair) {
-          putchar('.');
-          putchar(' ');
+          chrout('.');
+          chrout(' ');
         }
         pnhelper(cdr(head), level+1);
       }
       if (0 == level)
-        putchar(')');
+        chrout(')');
       return;
   }
 }
 
 void print_node(node_t *head) {
   pnhelper(head, 0);
-  putchar('\n');
+  chrout('\n');
 }
 
 // true if head is a proper list

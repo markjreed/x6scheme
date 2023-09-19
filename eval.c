@@ -5,14 +5,19 @@
 #include "symbol.h"
 #include "types.h"
 #include <stdint.h>
-#include <stdio.h>
+#include "nonstdio.h"
 #include <stdlib.h>
 #include <string.h>
 
 error_t _eval_error;
+symbol_t *_undefined_symbol;
 
 error_t eval_error() {
     return _eval_error;
+}
+
+symbol_t *undefined_symbol() {
+  return _undefined_symbol;
 }
 
 // make a shallow copy of a node/list
@@ -54,7 +59,6 @@ node_t *apply(node_t *fn, node_t *args) {
   env = make_env(car(closure));
   for (arg_names = car(cdr(closure)); !nilp(arg_names); arg_names = cdr(arg_names)) {
     if (nilp(args)) {
-      printf("tried to apply to nil");
       _eval_error = et_arity;
       return NULL;
     }
@@ -81,8 +85,8 @@ node_t *eval(node_t *expr, node_t *env) {
   if (expr->type == nt_symbol) {
     node_t *result = lookup(env, expr);
     if (!result) {
-      printf("Undefined symbol is '%s'\n", expr->value.symbol->string);
       _eval_error = et_undefined;
+      _undefined_symbol = expr->value.symbol;
       return NULL;
     }
     return result;

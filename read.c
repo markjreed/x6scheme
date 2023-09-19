@@ -1,11 +1,11 @@
 #include <ctype.h>
-#include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "heap.h"
 #include "lists.h"
+#include "nonstdio.h"
 #include "read.h"
 #include "types.h"
 
@@ -31,7 +31,6 @@ void skip_space() {
 }
 
 node_t *read_node() {
-  node_t *result;
   skip_space();
   if (!buffer[index]) {
     return NULL;
@@ -59,6 +58,12 @@ node_t *read_node() {
     case '%':
       index++;
       return read_integer(2);
+/*    case '\'':
+      index++;
+      return cons(make_symbol_node("quote"), read_node()); 
+    case '-':
+      if (buffer[index+1] && (buffer[index+1] >= '0') && (buffer[index+1] <= '9'))
+        return read_integer(10);*/
     default:
       return read_symbol();
   }
@@ -125,8 +130,12 @@ node_t *read_list(char skip) {
 node_t *read_integer(char base) {
   node_t *node = NULL;
   int8_t digit = -1;
-//   printf("into read_integer()\n");
+  int8_t negative = 0;
   skip_space();
+  if (buffer[index] == '-') {
+    negative = 1;
+    index++;
+  }
   for (node = make_integer_node(0); buffer[index]; index++) {
     if (buffer[index] >= '0' && buffer[index] <= '9') {
       digit = buffer[index] - '0';
@@ -135,7 +144,7 @@ node_t *read_integer(char base) {
     } else if (buffer[index] >= 'A' && buffer[index] <= 'Z') {
       digit = buffer[index] - 'A' + 10;
     } else {
-      return node;
+      break;
     }
     if (digit < 0 || digit >= base) {
       _error = et_range;
@@ -144,6 +153,8 @@ node_t *read_integer(char base) {
     }
     node->value.integer = node->value.integer * base + digit;
   }
+  if (negative)
+    node->value.integer = - node->value.integer;
   return node;
 }
 
@@ -151,7 +162,6 @@ node_t *read_symbol() {
   char in_pipes = 0;
   char copy[80];
   char p=0;
-//   printf("into read_symbol()\n");
   skip_space();
   while (buffer[index] && p < sizeof(copy)) {
     char ch = buffer[index++];
@@ -170,10 +180,8 @@ node_t *read_symbol() {
     copy[p++] = tolower(ch);
   }
   copy[p] = '\0';
-  //if (0 == strcasecmp(copy, "nil"))
-  //  return nil;
-//  if (0 == strlen(copy))
-//     printf("Warning: made symbol of the empty string.");
-
+  putstr("returning symbol: '");
+  putstr(copy);
+  putln("'");
   return make_symbol_node(copy);
 }
