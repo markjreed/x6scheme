@@ -4,7 +4,9 @@
 #include "lists.h"
 #include "nonstdio.h"
 #include "types.h"
+#if defined(__CX16__)
 #include <cx16.h>
+#endif
 #include <stdint.h>
 #ifdef DEBUG
 #include <stdio.h>
@@ -95,8 +97,12 @@ printf("arity error %s:%d", __FILE__, __LINE__);
       _eval_error = et_range;
       return NULL;
     }
+#if defined(__CX16__)
     chrout(colors[bg]);
     chrout(0x01);
+#else
+    *((char *)53281L) = bg;
+#endif
   }
   chrout(colors[fg]);
 }
@@ -110,7 +116,9 @@ node_t *builtin_banner(node_t *args) {
 }
 
 node_t *builtin_exit(node_t *args) {
+#if defined(__CX16__)
   __asm__("stz $01");
+#endif
   __asm__("jmp ($fffc)");
   return args;
 }
@@ -336,6 +344,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
   return p;
 }
 
+#if defined(__CX16__)
 node_t *builtin_vpeek(node_t *args) {
   node_t *p;
   uint32_t addr;
@@ -401,6 +410,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
   p->value.integer = old;
   return p;
 }
+#endif
 
 uint8_t get_byte(node_t *args) {
   node_t *p = car(args);
@@ -493,9 +503,11 @@ printf("arity error %s:%d", __FILE__, __LINE__);
   return p;
 }
 
+#ifdef __CX16__
 node_t *builtin_screen_mode(node_t *args) {
   return builtin_sys(cons(make_integer_node(0xff5f), args));
 }
+#endif
 
 
 node_t *builtin_list(node_t *args) {
@@ -550,6 +562,40 @@ node_t *builtin_eqn(node_t *args) {
   return result;
 }
 
+node_t *builtin_apply(node_t *args) {
+  if (nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (nilp(cdr(args))) {
+    return apply(car(args), nil);
+  } 
+  if (!pairp(cadr(args))) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  return apply(car(args), cadr(args));
+}
+
+static long jiffies;
+node_t *builtin_jiffies(node_t *args) {
+  if (!nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  __asm__("jsr $ffde");
+  __asm__("sta %v", jiffies);
+  __asm__("stx %v+1", jiffies);
+  __asm__("sty %v+2", jiffies);
+#ifdef __CX16__
+  __asm__("stz %v+3", jiffies);
+#else
+  __asm__("lda #$00");
+  __asm__("sta %v+3", jiffies);
+#endif
+  return make_integer_node(jiffies);
+}
+
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
   make_binding(env, make_symbol_node("true"), true = make_symbol_node("#t"));
@@ -561,16 +607,16 @@ void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
   make_binding(env, make_symbol_node("/"), make_native_node("/", builtin_div));
   make_binding(env, make_symbol_node("="), make_native_node("=", builtin_eqn));
-  make_binding(env, make_symbol_node("integer->char"),
-               make_native_node("chr", builtin_chr));
-  make_binding(env, make_symbol_node("char->integer"),
-               make_native_node("asc", builtin_asc));
+  make_binding(env, make_symbol_node("apply"),
+               make_native_node("apply", builtin_apply));
   make_binding(env, make_symbol_node("banner"),
                make_native_node("banner", builtin_banner));
   make_binding(env, make_symbol_node("car"),
                make_native_node("car", builtin_car));
   make_binding(env, make_symbol_node("cdr"),
                make_native_node("cdr", builtin_cdr));
+  make_binding(env, make_symbol_node("char->integer"),
+               make_native_node("asc", builtin_asc));
   make_binding(env, make_symbol_node("clear"),
                make_native_node("clear", builtin_clear));
   make_binding(env, make_symbol_node("color"),
@@ -581,6 +627,10 @@ void load_builtins(node_t *env) {
                make_native_node("exit", builtin_exit));
   make_binding(env, make_symbol_node("free"),
                make_native_node("free", builtin_free));
+  make_binding(env, make_symbol_node("integer->char"),
+               make_native_node("chr", builtin_chr));
+  make_binding(env, make_symbol_node("jiffies"),
+               make_native_node("jiffies", builtin_jiffies));
   make_binding(env, make_symbol_node("length"), make_native_node("length",builtin_length));
   make_binding(env, make_symbol_node("list"), make_native_node("list",builtin_list));
   make_binding(env, make_symbol_node("nil?"), make_native_node("nil?", builtin_nilp));
@@ -588,12 +638,14 @@ void load_builtins(node_t *env) {
                make_native_node("peek", builtin_peek));
   make_binding(env, make_symbol_node("poke"),
                make_native_node("poke", builtin_poke));
-  make_binding(env, make_symbol_node("screen-mode"),
-               make_native_node("screen-mode", builtin_screen_mode));
   make_binding(env, make_symbol_node("sys"),
                make_native_node("sys", builtin_sys));
+#if defined(__CX16__)
+  make_binding(env, make_symbol_node("screen-mode"),
+               make_native_node("screen-mode", builtin_screen_mode));
   make_binding(env, make_symbol_node("vpeek"),
                make_native_node("vpeek", builtin_vpeek));
   make_binding(env, make_symbol_node("vpoke"),
                make_native_node("vpoke", builtin_vpoke));
+#endif
 }
