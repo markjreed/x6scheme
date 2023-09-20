@@ -1,6 +1,8 @@
 #include <ctype.h>
 #include <stdint.h>
+#ifdef DEBUG
 #include <stdio.h>
+#endif
 #include <stdlib.h>
 #include <string.h>
 
@@ -29,8 +31,21 @@ void skip_space() {
   }
 }
 
+#ifdef DEBUG
+static int rn_level = 0;
+#endif
+
 node_t *read_node() {
   node_t *result;
+#ifdef DEBUG
+  char i
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("into read_node(\"%s\")\n", buffer+index);
+  rn_level++;
+#endif
+
   skip_space();
   if (!buffer[index]) {
     _error = et_ok;
@@ -66,14 +81,28 @@ node_t *read_node() {
       }
     }
   }
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("read_node: returning "); print_node(result);
+  rn_level--;
+#endif 
   return result;
 }
 
 node_t *read_list(char skip) {
   node_t *list = NULL;
-  _error = et_ok;
+#ifdef DEBUG
+  char i;
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
   printf("into read_list(skip=%d): \"%s\")\n", skip, buffer+index);
+  rn_level++;
+#endif 
 
+  _error = et_ok;
   skip_space();
   if (!skip && buffer[index] != '(') {
     _error = et_syntax;
@@ -89,7 +118,12 @@ node_t *read_list(char skip) {
 
     if (buffer[index] == ')') {
       index++;
-      printf("Saw immediate ). Skip is %d\n", skip);
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("Saw immediate ). Skip is %d\n", skip);
+#endif 
       list = nil;
     } else {
       list = make_node(nt_pair);
@@ -99,7 +133,12 @@ node_t *read_list(char skip) {
         list = NULL;
       }
       if (nilp(car(list))) {
-        printf("set car of list to nil\n");
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("set car of list to nil\n");
+#endif
       }
 
       if (!_error) {
@@ -109,36 +148,68 @@ node_t *read_list(char skip) {
           list = NULL;
         } else {
           if (buffer[index] == ')') {
-      printf("Saw ) after reading car; skip is %d\n", skip);
-      printf("car:"); print_node(car(list));
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("Saw ) after reading car; skip is %d\n", skip);
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("car:"); print_node(car(list));
+#endif
             index++;
-            if (skip) {
-              cdr(list) = cons(nil, buffer[index] ? read_list(1) : nil);
-            } else {
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("setting cdr to nil\n");
+#endif
               cdr(list) = nil;
-            }
-            return list;
           } else if (buffer[index] == '.') {
             index++;
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("improper list: setting cdr to read_node()\n");
+#endif
             if (!(cdr(list) = read_node())) {
               free(list);
               _error = et_syntax;
               list = NULL;
             }
           } else {
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("proper list: setting cdr to read_list(1)\n");
+#endif
             if (!(cdr(list) = read_list(1))) {
               free(list);
               _error = et_syntax;
               list = NULL;
-            } else if (car(list)->type == nt_nil) {
-              free(list);
-              list = nil;
+            } else {
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("proper list: got cdr:"); print_node(cdr(list));
+#endif
             }
           }
         }
       }
     }
   }
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("read_list: returning "); print_node(list);
+  rn_level--;
+#endif
   return list;
 }
 
