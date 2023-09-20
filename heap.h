@@ -3,9 +3,9 @@
 #include "types.h"
 
 typedef struct block_t {
-   struct block_t *next;
-   char marked;
-   node_t data;
+  struct block_t *next;
+  char marked;
+  node_t data;
 } block_t;
 
 int blocks_available();

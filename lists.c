@@ -2,7 +2,7 @@
 #include "lists.h"
 #include "nonstdio.h"
 #include <stdlib.h>
-static node_t nil_node = { nt_nil };
+static node_t nil_node = {nt_nil};
 node_t *const nil = &nil_node;
 
 node_t *cons(node_t *const car_value, node_t *const cdr_value) {
@@ -20,42 +20,43 @@ void pnhelper(node_t *head, char level) {
     return;
 
   switch (head->type) {
-    case nt_nil:
-      if (0 == level) 
-        putstr("nil");
-        return;
+  case nt_nil:
+    if (0 == level)
+      putstr("nil");
+    return;
 
-    case nt_integer:
-      putlong(head->value.integer);
-      return;
+  case nt_integer:
+    putlong(head->value.integer);
+    return;
 
-    case nt_symbol:
-      putstr(head->value.symbol->string);
-      return;
+  case nt_symbol:
+    putstr(head->value.symbol->string);
+    return;
 
-    case nt_function:
-      chrout('<');
-      if (head->value.function.is_native)
-        putstr("system ");
-      putstr("function "); putstr(head->value.function.name->string);
-      chrout('>');
-      return;
+  case nt_function:
+    chrout('<');
+    if (head->value.function.is_native)
+      putstr("system ");
+    putstr("function ");
+    putstr(head->value.function.name->string);
+    chrout('>');
+    return;
 
-    case nt_pair:
-      if (0 == level)
-        chrout('(');
-      pnhelper(car(head), 0);
-      if (!nilp(cdr(head))) {
+  case nt_pair:
+    if (0 == level)
+      chrout('(');
+    pnhelper(car(head), 0);
+    if (!nilp(cdr(head))) {
+      chrout(' ');
+      if (cdr(head)->type != nt_pair) {
+        chrout('.');
         chrout(' ');
-        if (cdr(head)->type != nt_pair) {
-          chrout('.');
-          chrout(' ');
-        }
-        pnhelper(cdr(head), level+1);
       }
-      if (0 == level)
-        chrout(')');
-      return;
+      pnhelper(cdr(head), level + 1);
+    }
+    if (0 == level)
+      chrout(')');
+    return;
   }
 }
 

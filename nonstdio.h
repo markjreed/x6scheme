@@ -8,6 +8,5 @@ void putln(unsigned char *s);
 void putlong(long value);
 void putstr(unsigned char *s);
 #ifndef NULL
-   #define NULL 0
+#define NULL 0
 #endif
-

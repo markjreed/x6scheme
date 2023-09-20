@@ -1,11 +1,11 @@
-#include <stdlib.h>
 #include "eval.h"
 #include "heap.h"
 #include "lists.h"
 #include "symbol.h"
 #include "types.h"
+#include <stdlib.h>
 
-char *node_types[] = { "nil", "integer", "symbol", "pair", "function" };
+char *node_types[] = {"nil", "integer", "symbol", "pair", "function"};
 
 node_t *make_integer_node(const long value) {
   node_t *node = make_node(nt_integer);
@@ -27,8 +27,7 @@ node_t *make_native_node(const char *name, node_t *(*func)(node_t *)) {
   return node;
 }
 
-node_t *make_closure_node(char *name, node_t *env, node_t *args, node_t *body)
-{
+node_t *make_closure_node(char *name, node_t *env, node_t *args, node_t *body) {
   node_t *node = make_node(nt_function);
   node->value.function.name = intern(name);
   node->value.function.is_native = 0;

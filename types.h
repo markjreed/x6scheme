@@ -3,11 +3,11 @@
 #include <stdint.h>
 
 typedef enum node_type_t {
-   nt_nil,
-   nt_integer,
-   nt_symbol,
-   nt_pair,
-   nt_function
+  nt_nil,
+  nt_integer,
+  nt_symbol,
+  nt_pair,
+  nt_function
 } node_type_t;
 
 extern char *node_types[];
@@ -30,6 +30,7 @@ typedef struct pair_t {
 typedef struct symbol_t {
   unsigned char *string;
   struct symbol_t *next;
+  char needs_pipes;
 } symbol_t;
 
 typedef struct function_t {

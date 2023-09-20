@@ -13,9 +13,7 @@ static char *buffer;
 static uint8_t index;
 
 static error_t _error;
-error_t parse_error() {
-  return _error;
-}
+error_t parse_error() { return _error; }
 
 void init_parser(char *const string) {
   buffer = string;
@@ -23,7 +21,7 @@ void init_parser(char *const string) {
   index = 0;
 }
 
-#define isspace(c) ((c)==' ' || (c)=='\t' || (c)==160)
+#define isspace(c) ((c) == ' ' || (c) == '\t' || (c) == 160)
 void skip_space() {
   while (buffer[index] && isspace(buffer[index])) {
     index++;
@@ -37,36 +35,37 @@ node_t *read_node() {
     _error = et_ok;
     result = NULL;
   } else {
-  if (buffer[index] >= '0' && buffer[index] <= '9') {
-    result = read_integer(10);
-  } else if (buffer[index] == '-' && buffer[index+1] && buffer[index+1] >= '0' && buffer[index+1] <= '9') {
-    result = read_integer(10);
-  } else {
-  switch (buffer[index]) {
-    case ')':
-      _error = et_syntax;
-      result = NULL;
-      break;
-    case '(':
-      result = read_list(0);
-      break;
-    case '$':
-      index++;
-      result = read_integer(16);
-      break;
-    case '%':
-      index++;
-      result = read_integer(2);
-      break;
-    case '\'':
-      index++;
-      return cons(make_symbol_node("quote"), cons(read_node(), nil));
-    default:
-      result = read_symbol();
+    if (buffer[index] >= '0' && buffer[index] <= '9') {
+      result = read_integer(10);
+    } else if (buffer[index] == '-' && buffer[index + 1] &&
+               buffer[index + 1] >= '0' && buffer[index + 1] <= '9') {
+      result = read_integer(10);
+    } else {
+      switch (buffer[index]) {
+      case ')':
+        _error = et_syntax;
+        result = NULL;
+        break;
+      case '(':
+        result = read_list(0);
+        break;
+      case '$':
+        index++;
+        result = read_integer(16);
+        break;
+      case '%':
+        index++;
+        result = read_integer(2);
+        break;
+      case '\'':
+        index++;
+        return cons(make_symbol_node("quote"), cons(read_node(), nil));
+      default:
+        result = read_symbol();
+      }
+    }
   }
-}
-}
-return result;
+  return result;
 }
 
 node_t *read_list(char skip) {
@@ -80,52 +79,52 @@ node_t *read_list(char skip) {
     _error = et_syntax;
     list = NULL;
   } else {
-  if (!skip) {
-    index++;
-    skip_space();
-  }
-
-  if (buffer[index] == ')') {
-    index++;
-    list = nil;
-  } else {
-
-  list = make_node(nt_pair);
-  if (!(car(list) = read_node())) {
-    free(list);
-    _error = et_syntax;
-    list = NULL;
-  } else {
-
-  skip_space();
-  if (!buffer[index]) {
-    _error = et_syntax;
-    list = NULL;
-  } else {
-  if (buffer[index] == ')') {
-    index++;
-    cdr(list) = nil;
-  } else if (buffer[index] == '.') {
-    index++;
-    if (!(cdr(list) = read_node())) {
-      free(list);
-      _error = et_syntax;
-      list = NULL;
+    if (!skip) {
+      index++;
+      skip_space();
     }
-  } else {
-    if (!(cdr(list) = read_list(1))) {
-      free(list);
-      _error = et_syntax;
-      list = NULL;
-    } else if (car(list)->type == nt_nil) {
-      free(list);
+
+    if (buffer[index] == ')') {
+      index++;
       list = nil;
+    } else {
+
+      list = make_node(nt_pair);
+      if (!(car(list) = read_node())) {
+        free(list);
+        _error = et_syntax;
+        list = NULL;
+      } else {
+
+        skip_space();
+        if (!buffer[index]) {
+          _error = et_syntax;
+          list = NULL;
+        } else {
+          if (buffer[index] == ')') {
+            index++;
+            cdr(list) = nil;
+          } else if (buffer[index] == '.') {
+            index++;
+            if (!(cdr(list) = read_node())) {
+              free(list);
+              _error = et_syntax;
+              list = NULL;
+            }
+          } else {
+            if (!(cdr(list) = read_list(1))) {
+              free(list);
+              _error = et_syntax;
+              list = NULL;
+            } else if (car(list)->type == nt_nil) {
+              free(list);
+              list = nil;
+            }
+          }
+        }
+      }
     }
   }
-}
-}
-}
-}
   return list;
 }
 
@@ -156,14 +155,14 @@ node_t *read_integer(char base) {
     node->value.integer = node->value.integer * base + digit;
   }
   if (negative)
-    node->value.integer = - node->value.integer;
+    node->value.integer = -node->value.integer;
   return node;
 }
 
 node_t *read_symbol() {
   char in_pipes = 0;
   char copy[80];
-  char p=0;
+  char p = 0;
   skip_space();
   while (buffer[index] && p < sizeof(copy)) {
     char ch = buffer[index++];
@@ -175,7 +174,7 @@ node_t *read_symbol() {
       copy[p++] = ch;
       continue;
     }
-    if (isspace(ch) || ch=='.' || ch=='(' || ch==')') {
+    if (isspace(ch) || ch == '.' || ch == '(' || ch == ')') {
       index--;
       break;
     }

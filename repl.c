@@ -3,10 +3,10 @@
 #include "environment.h"
 #include "eval.h"
 #include "heap.h"
+#include "nonstdio.h"
 #include "read.h"
 #include "symbol.h"
 #include "types.h"
-#include "nonstdio.h"
 
 int main() {
   char buffer[81];
@@ -17,7 +17,7 @@ int main() {
   load_builtins(env);
   (void)builtin_banner(nil);
 
-  for (;;gc(env)) {
+  for (;; gc(env)) {
     chrout('>');
     chrout(' ');
     if (!getline(buffer, sizeof(buffer)))
@@ -33,29 +33,29 @@ int main() {
       putln("Syntax error");
       continue;
     }
-    switch(eval_error()) {
-      case et_ok:
-        if (result) {
-          print_node(result);
-          result = NULL;
-        }
-        continue;
-      case et_syntax:
-        putln("Syntax error");
-        break;
-      case et_arity:
-        putln("Wrong number of arguments");
-        break;
-      case et_type:
-        putln("Wrong argument type");
-        break;
-      case et_undefined:
-        putstr("Undefined symbol:");
-        putln(undefined_symbol()->string);
-        break;
-      case et_range:
-        putln("Value out of range");
-        break;
+    switch (eval_error()) {
+    case et_ok:
+      if (result) {
+        print_node(result);
+        result = NULL;
+      }
+      continue;
+    case et_syntax:
+      putln("Syntax error");
+      break;
+    case et_arity:
+      putln("Wrong number of arguments");
+      break;
+    case et_type:
+      putln("Wrong argument type");
+      break;
+    case et_undefined:
+      putstr("Undefined symbol:");
+      putln(undefined_symbol()->string);
+      break;
+    case et_range:
+      putln("Value out of range");
+      break;
     }
   }
   return 0;

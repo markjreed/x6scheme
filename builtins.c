@@ -8,8 +8,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-static char colors[] = { 144,   5,  28, 159, 156,  30,  31, 158,
-                         129, 249, 150, 151, 152, 153, 154, 155 };
+static char colors[] = {144, 5,   28,  159, 156, 30,  31,  158,
+                        129, 249, 150, 151, 152, 153, 154, 155};
 
 node_t *builtin_color(node_t *args) {
   int8_t fg, bg;
@@ -47,8 +47,7 @@ node_t *builtin_color(node_t *args) {
 }
 
 node_t *builtin_banner(node_t *args) {
-  builtin_color(cons(make_integer_node(1),
-                cons(make_integer_node(0), nil)));
+  builtin_color(cons(make_integer_node(1), cons(make_integer_node(0), nil)));
   chrout(147);
   putln("\nWelcome to Commander X6-Scheme.");
   putln("Type (exit) to reboot to BASIC.\n");
@@ -67,7 +66,8 @@ node_t *builtin_free(node_t *args) {
     _eval_error = et_arity;
     return NULL;
   }
-  result->value.integer = blocks_available() * sizeof(block_t) + _heapmaxavail();
+  result->value.integer =
+      blocks_available() * sizeof(block_t) + _heapmaxavail();
   return result;
 }
 
@@ -79,7 +79,7 @@ node_t *builtin_car(node_t *args) {
 
   if (nilp(car(args))) {
     return nil;
-  } else if (car(args)->type != nt_pair)  {
+  } else if (car(args)->type != nt_pair) {
     _eval_error = et_type;
     return NULL;
   } else {
@@ -96,7 +96,7 @@ node_t *builtin_cdr(node_t *args) {
 
   if (nilp(car(args))) {
     return nil;
-  } else if (car(args)->type != nt_pair)  {
+  } else if (car(args)->type != nt_pair) {
     _eval_error = et_type;
     return NULL;
   } else {
@@ -120,7 +120,7 @@ node_t *builtin_cons(node_t *args) {
 node_t *builtin_add(node_t *args) {
   node_t *result = make_integer_node(0);
   node_t *p;
-  for (p=args; !nilp(p); p=cdr(p)) {
+  for (p = args; !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
       free(result);
@@ -134,7 +134,7 @@ node_t *builtin_add(node_t *args) {
 node_t *builtin_mul(node_t *args) {
   node_t *result = make_integer_node(1);
   node_t *p;
-  for (p=args; !nilp(p); p=cdr(p)) {
+  for (p = args; !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
       free(result);
@@ -158,7 +158,7 @@ node_t *builtin_sub(node_t *args) {
     result = make_integer_node(car(args)->value.integer);
     p = cdr(args);
   }
-  for (; !nilp(p); p=cdr(p)) {
+  for (; !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
       free(result);
@@ -182,7 +182,7 @@ node_t *builtin_div(node_t *args) {
     result = make_integer_node(car(args)->value.integer);
     p = cdr(args);
   }
-  for (; !nilp(p); p=cdr(p)) {
+  for (; !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
       free(result);
@@ -324,17 +324,17 @@ uint8_t get_byte(node_t *args) {
     _eval_error = et_type;
     return 0;
   }
-  if (p->value.integer < -128 || p->value.integer >255) {
+  if (p->value.integer < -128 || p->value.integer > 255) {
     _eval_error = et_range;
     return 0;
   }
-  value = (uint8_t) p->value.integer;
+  value = (uint8_t)p->value.integer;
   _eval_error = et_ok;
   return value;
 }
 
-uint8_t sys_acc=0, sys_xreg=0, sys_yreg=0, sys_psr=0;
-jump_t sys_jump = { 76, 0x0000 };
+uint8_t sys_acc = 0, sys_xreg = 0, sys_yreg = 0, sys_psr = 0;
+jump_t sys_jump = {76, 0x0000};
 
 node_t *builtin_sys(node_t *args) {
   node_t *p;
@@ -353,25 +353,25 @@ node_t *builtin_sys(node_t *args) {
   }
   sys_jump.address = p->value.integer;
   args = cdr(args);
-  if  (!nilp(args)) {
+  if (!nilp(args)) {
     sys_acc = get_byte(args);
     if (_eval_error)
       return NULL;
     args = cdr(args);
   }
-  if  (!nilp(args)) {
+  if (!nilp(args)) {
     sys_xreg = get_byte(args);
     if (_eval_error)
       return NULL;
     args = cdr(args);
   }
-  if  (!nilp(args)) {
+  if (!nilp(args)) {
     sys_yreg = get_byte(args);
     if (_eval_error)
       return NULL;
     args = cdr(args);
   }
-  if  (!nilp(args)) {
+  if (!nilp(args)) {
     sys_psr = get_byte(args);
     if (_eval_error)
       return NULL;
@@ -394,11 +394,11 @@ node_t *builtin_sys(node_t *args) {
   __asm__("sty %v", sys_yreg);
   __asm__("pla");
   __asm__("sta %v", sys_psr);
-  
+
   p = cons(make_integer_node((long)sys_acc),
-          cons(make_integer_node((long)sys_xreg), 
-           cons(make_integer_node((long)sys_yreg),
-             cons(make_integer_node((long)sys_psr), nil))));
+           cons(make_integer_node((long)sys_xreg),
+                cons(make_integer_node((long)sys_yreg),
+                     cons(make_integer_node((long)sys_psr), nil))));
   return p;
 }
 
@@ -407,18 +407,29 @@ void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
   make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
   make_binding(env, make_symbol_node("/"), make_native_node("/", builtin_div));
-  make_binding(env, make_symbol_node("banner"), make_native_node("banner", builtin_banner));
-  make_binding(env, make_symbol_node("car"), make_native_node("car", builtin_car));
-  make_binding(env, make_symbol_node("cdr"), make_native_node("cdr", builtin_cdr));
-  make_binding(env, make_symbol_node("color"), make_native_node("color", builtin_color));
-  make_binding(env, make_symbol_node("cons"), make_native_node("cons", builtin_cons));
-  make_binding(env, make_symbol_node("exit"), make_native_node("exit", builtin_exit));
-  make_binding(env, make_symbol_node("free"), make_native_node("free", builtin_free));
+  make_binding(env, make_symbol_node("banner"),
+               make_native_node("banner", builtin_banner));
+  make_binding(env, make_symbol_node("car"),
+               make_native_node("car", builtin_car));
+  make_binding(env, make_symbol_node("cdr"),
+               make_native_node("cdr", builtin_cdr));
+  make_binding(env, make_symbol_node("color"),
+               make_native_node("color", builtin_color));
+  make_binding(env, make_symbol_node("cons"),
+               make_native_node("cons", builtin_cons));
+  make_binding(env, make_symbol_node("exit"),
+               make_native_node("exit", builtin_exit));
+  make_binding(env, make_symbol_node("free"),
+               make_native_node("free", builtin_free));
   make_binding(env, make_symbol_node("nil"), nil);
-  make_binding(env, make_symbol_node("peek"), make_native_node("peek", builtin_peek));
-  make_binding(env, make_symbol_node("poke"), make_native_node("poke", builtin_poke));
-  make_binding(env, make_symbol_node("sys"), make_native_node("sys", builtin_sys));
-  make_binding(env, make_symbol_node("vpeek"), make_native_node("vpeek", builtin_vpeek));
-  make_binding(env, make_symbol_node("vpoke"), make_native_node("vpoke", builtin_vpoke));
+  make_binding(env, make_symbol_node("peek"),
+               make_native_node("peek", builtin_peek));
+  make_binding(env, make_symbol_node("poke"),
+               make_native_node("poke", builtin_poke));
+  make_binding(env, make_symbol_node("sys"),
+               make_native_node("sys", builtin_sys));
+  make_binding(env, make_symbol_node("vpeek"),
+               make_native_node("vpeek", builtin_vpeek));
+  make_binding(env, make_symbol_node("vpoke"),
+               make_native_node("vpoke", builtin_vpoke));
 }
-

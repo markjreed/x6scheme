@@ -2,23 +2,19 @@
 #include "eval.h"
 #include "heap.h"
 #include "lists.h"
+#include "nonstdio.h"
 #include "symbol.h"
 #include "types.h"
 #include <stdint.h>
-#include "nonstdio.h"
 #include <stdlib.h>
 #include <string.h>
 
 error_t _eval_error;
 symbol_t *_undefined_symbol;
 
-error_t eval_error() {
-    return _eval_error;
-}
+error_t eval_error() { return _eval_error; }
 
-symbol_t *undefined_symbol() {
-  return _undefined_symbol;
-}
+symbol_t *undefined_symbol() { return _undefined_symbol; }
 
 // make a shallow copy of a node/list
 node_t *copy_list(node_t *list) {
@@ -41,7 +37,6 @@ node_t *copy_list(node_t *list) {
   return a;
 }
 
-
 node_t *apply(node_t *fn, node_t *args) {
   node_t *env, *arg_names, *body, *closure, *result;
   function_t *func;
@@ -57,7 +52,8 @@ node_t *apply(node_t *fn, node_t *args) {
 
   closure = func->body.closure;
   env = make_env(car(closure));
-  for (arg_names = car(cdr(closure)); !nilp(arg_names); arg_names = cdr(arg_names)) {
+  for (arg_names = car(cdr(closure)); !nilp(arg_names);
+       arg_names = cdr(arg_names)) {
     if (nilp(args)) {
       _eval_error = et_arity;
       return NULL;
@@ -74,8 +70,8 @@ node_t *apply(node_t *fn, node_t *args) {
     if (!result) {
       return result;
     }
-   }
-   return result;
+  }
+  return result;
 }
 
 node_t *eval(node_t *expr, node_t *env) {
@@ -125,19 +121,20 @@ node_t *eval(node_t *expr, node_t *env) {
       if (!val) {
         return NULL;
       }
-      if (val->type == nt_function && val->value.function.name == intern("lambda")) {
+      if (val->type == nt_function &&
+          val->value.function.name == intern("lambda")) {
         val->value.function.name = sym->value.symbol;
       }
       _eval_error = make_binding(env, sym, val);
-      if (_eval_error) 
+      if (_eval_error)
         return NULL;
       return sym;
     } else if (0 == strcasecmp(op->value.symbol->string, "lambda")) {
-       if (nilp(args) || nilp(cdr(args))) {
-         _eval_error = et_arity;
-         return NULL;
-       }
-       return make_closure_node("lambda", env, car(args), cdr(args));
+      if (nilp(args) || nilp(cdr(args))) {
+        _eval_error = et_arity;
+        return NULL;
+      }
+      return make_closure_node("lambda", env, car(args), cdr(args));
     } else {
       node_t *p;
       if (!(op = eval(op, env))) {
@@ -152,8 +149,8 @@ node_t *eval(node_t *expr, node_t *env) {
       }
 
       return apply(op, args);
-   }
- }
- _eval_error = et_syntax;
- return NULL;
+    }
+  }
+  _eval_error = et_syntax;
+  return NULL;
 }

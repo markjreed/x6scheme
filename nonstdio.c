@@ -1,9 +1,9 @@
 /* implement the I/O primitives we need so that we don't bloat our code with
- * stdio 
+ * stdio
  */
-// input/output primitives 
-#include  <cbm.h>
-#include  "nonstdio.h"
+// input/output primitives
+#include "nonstdio.h"
+#include <cbm.h>
 
 // clear ST since we aren't using the libc routines that do so automatically
 void init_io() {
@@ -16,13 +16,11 @@ void init_io() {
   __asm__("jsr $ffcc");
 }
 
-void chrout(unsigned char ch) {
-  cbm_k_bsout(ch);
-}
+void chrout(unsigned char ch) { cbm_k_bsout(ch); }
 
 void putstr(unsigned char *s) {
   register char *ptr = s;
-  while (*s) 
+  while (*s)
     chrout(*s++);
 }
 
@@ -60,13 +58,13 @@ int chrin() {
 
 char *getline(char *buffer, int size) {
   int ch;
-  char i=0;
-  for (ch = chrin(); ch >= '\0' && ch != '\n' && i < size-1; ch = chrin()) {
+  char i = 0;
+  for (ch = chrin(); ch >= '\0' && ch != '\n' && i < size - 1; ch = chrin()) {
     buffer[i++] = ch;
   }
 
   if (ch < 0 && i == 0) {
-      return NULL;
+    return NULL;
   }
 
   if (ch == '\n') {
@@ -84,16 +82,16 @@ static void _put_digit(unsigned char digit) {
 }
 
 void putb_hex(unsigned char value, unsigned char with_dollar) {
-  if (with_dollar) 
+  if (with_dollar)
     chrout('$');
-  _put_digit(value>>4);
-  _put_digit(value&0xf);
+  _put_digit(value >> 4);
+  _put_digit(value & 0xf);
 }
 
 void putlong(long value) {
   char buffer[12];
   char neg = 0;
-  char p = sizeof(buffer)-1;
+  char p = sizeof(buffer) - 1;
   char digit;
   buffer[p] = '\0';
 
@@ -115,5 +113,5 @@ void putlong(long value) {
       buffer[--p] = '-';
     }
   }
-  putstr(buffer+p);
+  putstr(buffer + p);
 }
