@@ -15,6 +15,7 @@ node_t *cons(node_t *const car_value, node_t *const cdr_value) {
 void pnhelper(node_t *head, char level) {
   node_t *p = head;
   char new_tail = 0;
+  char *s;
 
   if (!head)
     return;
@@ -30,7 +31,18 @@ void pnhelper(node_t *head, char level) {
     return;
 
   case nt_symbol:
-    putstr(head->value.symbol->string);
+    if (head->value.symbol->needs_pipes) {
+      chrout('|');
+      for (s=head->value.symbol->string; *s; ++s) {
+        if (*s == '|' || *s == '\\') 
+          chrout('\\');
+        chrout(0x80);
+        chrout(*s);
+      }
+      chrout('|');
+    } else {
+      putstr(head->value.symbol->string);
+    }
     return;
 
   case nt_function:

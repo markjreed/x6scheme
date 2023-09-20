@@ -10,11 +10,11 @@
 #include <string.h>
 
 error_t _eval_error;
-symbol_t *_undefined_symbol;
+node_t *_undefined_symbol;
 
 error_t eval_error() { return _eval_error; }
 
-symbol_t *undefined_symbol() { return _undefined_symbol; }
+node_t *undefined_symbol() { return _undefined_symbol; }
 
 // make a shallow copy of a node/list
 node_t *copy_list(node_t *list) {
@@ -82,7 +82,7 @@ node_t *eval(node_t *expr, node_t *env) {
     node_t *result = lookup(env, expr);
     if (!result) {
       _eval_error = et_undefined;
-      _undefined_symbol = expr->value.symbol;
+      _undefined_symbol = expr;
       return NULL;
     }
     return result;

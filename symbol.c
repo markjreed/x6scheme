@@ -5,23 +5,50 @@
 #include <string.h>
 
 /* maintain the list of interned symbols */
-static symbol_t *symbols = (symbol_t *)0;
+symbol_t *symbols = (symbol_t *)0;
+
+/* extra characters considered alphabetic for symbol purposes */
+char extended_alpha[] = "+-*/@$%^&_=<>~.?![]{}";
+
+char issymalpha(char ch) {
+  char *p;
+  char result = 0;
+
+  if (ch >= 'a' && ch <= 'z')
+    result = 1;
+  else
+    for (p=extended_alpha; *p; ++p) 
+      if (*p == ch) {
+        result = 1;
+        break;
+      }
+  return result;
+}
 
 symbol_t *intern(const char *string) {
   symbol_t *p;
-  char *s;
+  char needs_pipes;
+  char *s = (char *)string;
+
+  if (!(needs_pipes = !issymalpha(*s++))) {
+    while (*s) {
+      if (!issymalpha(*s) && !isdigit(*s)) {
+        needs_pipes = 1;
+        break;
+      }
+      s++;
+    }
+  }
   for (p = symbols; p; p = p->next) {
-    if (0 == strcasecmp(p->string, string)) {
+    if (needs_pipes == p->needs_pipes) {
+      if (0==strcmp(p->string, string) ||
+           (!needs_pipes && 0==strcasecmp(p->string, string)))
       return p;
     }
   }
   p = (symbol_t *)malloc(sizeof(symbol_t));
   p->string = s = strdup(string);
-  while (*s) {
-    *s = tolower(*s);
-    s++;
-  }
-
+  p->needs_pipes = needs_pipes;
   p->next = symbols;
   symbols = p;
   return p;

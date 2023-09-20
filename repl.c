@@ -51,7 +51,7 @@ int main() {
       break;
     case et_undefined:
       putstr("Undefined symbol:");
-      putln(undefined_symbol()->string);
+      print_node(undefined_symbol());
       break;
     case et_range:
       putln("Value out of range");

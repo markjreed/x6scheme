@@ -1,5 +1,6 @@
 #include <ctype.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -161,11 +162,21 @@ node_t *read_integer(char base) {
 
 node_t *read_symbol() {
   char in_pipes = 0;
+  char backslash = 0;
   char copy[80];
   char p = 0;
   skip_space();
   while (buffer[index] && p < sizeof(copy)) {
     char ch = buffer[index++];
+    if (backslash) {
+      copy[p++] = ch;
+      backslash = 0;
+      continue;
+    }
+    if (ch == 92) {
+      backslash = 1;
+      continue;
+    }
     if (ch == '|') {
       in_pipes = 1 - in_pipes;
       continue;

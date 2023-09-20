@@ -11,6 +11,32 @@
 static char colors[] = {144, 5,   28,  159, 156, 30,  31,  158,
                         129, 249, 150, 151, 152, 153, 154, 155};
 
+node_t *builtin_asc(node_t *args) {
+  if (nilp(args) || !nilp(cdr(args))) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (car(args)->type != nt_symbol) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  return make_integer_node(car(args)->value.symbol->string[0]);
+}
+
+node_t *builtin_chr(node_t *args) {
+  char buffer[2];
+  if (nilp(args) || !nilp(cdr(args))) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (car(args)->type != nt_integer) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  buffer[0] = (char)car(args)->value.integer;
+  buffer[1] = '\0';
+  return make_symbol_node(buffer);
+}
 node_t *builtin_color(node_t *args) {
   int8_t fg, bg;
   if (nilp(args)) {
@@ -402,11 +428,20 @@ node_t *builtin_sys(node_t *args) {
   return p;
 }
 
+node_t *builtin_screen_mode(node_t *args) {
+  return builtin_sys(cons(make_integer_node(0xff5f), args));
+}
+
+
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("+"), make_native_node("+", builtin_add));
   make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
   make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
   make_binding(env, make_symbol_node("/"), make_native_node("/", builtin_div));
+  make_binding(env, make_symbol_node("chr"),
+               make_native_node("chr", builtin_chr));
+  make_binding(env, make_symbol_node("asc"),
+               make_native_node("asc", builtin_asc));
   make_binding(env, make_symbol_node("banner"),
                make_native_node("banner", builtin_banner));
   make_binding(env, make_symbol_node("car"),
@@ -426,6 +461,8 @@ void load_builtins(node_t *env) {
                make_native_node("peek", builtin_peek));
   make_binding(env, make_symbol_node("poke"),
                make_native_node("poke", builtin_poke));
+  make_binding(env, make_symbol_node("screen-mode"),
+               make_native_node("screen-mode", builtin_screen_mode));
   make_binding(env, make_symbol_node("sys"),
                make_native_node("sys", builtin_sys));
   make_binding(env, make_symbol_node("vpeek"),
