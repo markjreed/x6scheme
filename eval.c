@@ -55,7 +55,7 @@ node_t *apply(node_t *fn, node_t *args) {
 
   closure = func->body.closure;
   env = make_env(car(closure));
-  for (arg_names = car(cdr(closure)); !nilp(arg_names);
+  for (arg_names = cadr(closure); !nilp(arg_names);
        arg_names = cdr(arg_names)) {
     if (nilp(args)) {
 #ifdef DEBUG
@@ -136,7 +136,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
         _eval_error = et_type;
         return NULL;
       }
-      val = eval(car(cdr(args)), env);
+      val = eval(cadr(args), env);
       if (!val) {
         return NULL;
       }
@@ -158,6 +158,18 @@ printf("arity error %s:%d", __FILE__, __LINE__);
       }
       return make_closure_node("lambda", env, car(args), cdr(args));
     } else if (0 == strcasecmp(op->value.symbol->string, "if")) {
+      if (length(args) != 3) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
+        _eval_error = et_arity;
+        return NULL;
+      }
+      if (!nilp(eval(car(args), env))) {
+        return eval(cadr(args), env);
+      } else {
+        return eval(caddr(args), env);
+      }
     } else {
       node_t *p;
       if (!(op = eval(op, env))) {
