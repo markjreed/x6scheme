@@ -12,4 +12,18 @@ node_t *cons(node_t *const car_value, node_t *const cdr_value);
 void print_node(node_t *node);
 char listp(node_t *head);
 int length(node_t *head);
+
+#define caar(l) (car(car(l)))
+#define cadr(l) (car(cdr(l)))
+#define cdar(l) (cdr(car(l)))
+#define cddr(l) (cdr(cdr(l)))
+#define caaar(l) (car(car(car(l))))
+#define caadr(l) (car(car(cdr(l))))
+#define cadar(l) (car(cdr(car(l))))
+#define caddr(l) (car(cdr(cdr(l))))
+#define cdaar(l) (cdr(car(car(l))))
+#define cdadr(l) (cdr(car(cdr(l))))
+#define cddar(l) (cdr(cdr(car(l))))
+#define cdddr(l) (cdr(cdr(cdr(l))))
+
 #endif

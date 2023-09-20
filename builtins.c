@@ -84,11 +84,11 @@ printf("arity error %s:%d", __FILE__, __LINE__);
       _eval_error = et_arity;
       return NULL;
     }
-    if (car(cdr(args))->type != nt_integer) {
+    if (cadr(args)->type != nt_integer) {
       _eval_error = et_type;
       return NULL;
     }
-    bg = car(cdr(args))->value.integer;
+    bg = cadr(args)->value.integer;
     if (bg < 0 || bg > 15) {
       _eval_error = et_range;
       return NULL;
@@ -143,7 +143,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
     return NULL;
   } else {
     _eval_error = et_ok;
-    return car(car(args));
+    return caar(args);
   }
 }
 
@@ -179,7 +179,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
   if (nilp(cdr(args)))
     return cons(car(args), nil);
   else
-    return cons(car(args), car(cdr(args)));
+    return cons(car(args), cadr(args));
 }
 
 node_t *builtin_add(node_t *args) {
@@ -314,7 +314,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
     return NULL;
   }
   addr = p->value.integer;
-  p = car(cdr(args));
+  p = cadr(args);
   if (p->type != nt_integer) {
     _eval_error = et_type;
     return NULL;
@@ -380,7 +380,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
     return NULL;
   }
   addr = p->value.integer;
-  p = car(cdr(args));
+  p = cadr(args);
   if (p->type != nt_integer) {
     _eval_error = et_type;
     return NULL;
