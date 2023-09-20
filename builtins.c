@@ -14,6 +14,8 @@
 static char colors[] = {144, 5,   28,  159, 156, 30,  31,  158,
                         129, 249, 150, 151, 152, 153, 154, 155};
 
+node_t *true;
+
 node_t *builtin_asc(node_t *args) {
   if (nilp(args) || !nilp(cdr(args))) {
 #ifdef DEBUG
@@ -515,11 +517,50 @@ printf("arity error %s:%d", __FILE__, __LINE__);
   return make_integer_node(length(car(args)));
 }
 
+node_t *builtin_nilp(node_t *args) {
+  if (nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (nilp(car(args))) {
+    return true;
+  } else {
+    return nil;
+  }
+}
+
+node_t *builtin_eqn(node_t *args) {
+  node_t *result = true;
+  char first = 1;
+  long value;
+
+  for (; pairp(args) && !nilp(args); args = cdr(args)) {
+    if (car(args)->type != nt_integer) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    if (first) {
+      value = car(args)->value.integer;
+      first = 0;
+    } else if (car(args)->value.integer != value) {
+      result = nil;
+      break;
+    }
+  }
+  return result;
+}
+
 void load_builtins(node_t *env) {
+  make_binding(env, make_symbol_node("nil"), nil);
+  make_binding(env, make_symbol_node("true"), true = make_symbol_node("#t"));
+  make_binding(env, make_symbol_node("#f"), nil);
+  make_binding(env, make_symbol_node("false"), nil);
+
   make_binding(env, make_symbol_node("+"), make_native_node("+", builtin_add));
   make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
   make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
   make_binding(env, make_symbol_node("/"), make_native_node("/", builtin_div));
+  make_binding(env, make_symbol_node("="), make_native_node("=", builtin_eqn));
   make_binding(env, make_symbol_node("integer->char"),
                make_native_node("chr", builtin_chr));
   make_binding(env, make_symbol_node("char->integer"),
@@ -542,7 +583,7 @@ void load_builtins(node_t *env) {
                make_native_node("free", builtin_free));
   make_binding(env, make_symbol_node("length"), make_native_node("length",builtin_length));
   make_binding(env, make_symbol_node("list"), make_native_node("list",builtin_list));
-  make_binding(env, make_symbol_node("nil"), nil);
+  make_binding(env, make_symbol_node("nil?"), make_native_node("nil?", builtin_nilp));
   make_binding(env, make_symbol_node("peek"),
                make_native_node("peek", builtin_peek));
   make_binding(env, make_symbol_node("poke"),

@@ -1,6 +1,7 @@
 #include "heap.h"
 #include "lists.h"
 #include "nonstdio.h"
+#include "types.h"
 #include <stdlib.h>
 static node_t nil_node = {nt_nil};
 node_t *const nil = &nil_node;

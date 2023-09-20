@@ -8,7 +8,7 @@
 symbol_t *symbols = (symbol_t *)0;
 
 /* extra characters considered alphabetic for symbol purposes */
-char extended_alpha[] = "+-*/@$%^&_=<>~.?![]{}";
+char extended_alpha[] = "+-*/@#$%^&_=<>~.?![]{}";
 
 char issymalpha(char ch) {
   char *p;

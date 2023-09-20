@@ -7,7 +7,10 @@
 #define nilp(node) ((node)->type == nt_nil)
 #define pairp(node) ((node)->type == nt_pair)
 
+extern node_t *true;
 extern node_t *const nil;
+#define false nil
+
 node_t *cons(node_t *const car_value, node_t *const cdr_value);
 void print_node(node_t *node);
 char listp(node_t *head);
