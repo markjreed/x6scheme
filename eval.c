@@ -103,11 +103,6 @@ node_t *eval(node_t *expr, node_t *env) {
   args = cdr(expr);
 
   if (op->type == nt_symbol) {
-    if (0 == strcasecmp(op->value.symbol->string, "quit")) {
-      __asm__("stz $01");
-      __asm__("jmp ($fffc)");
-      exit(0);
-    }
     if (0 == strcasecmp(op->value.symbol->string, "quote")) {
       if (nilp(args) || !nilp(cdr(args))) {
         _eval_error = et_arity;

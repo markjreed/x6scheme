@@ -8,6 +8,59 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+static char colors[] = { 144,   5,  28, 159, 156,  30,  31, 158,
+                         129, 249, 150, 151, 152, 153, 154, 155 };
+
+node_t *builtin_color(node_t *args) {
+  int8_t fg, bg;
+  if (nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (car(args)->type != nt_integer) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  fg = car(args)->value.integer;
+  if (fg < 0 || fg > 15) {
+    _eval_error = et_range;
+    return NULL;
+  }
+  if (!nilp(cdr(args))) {
+    if (!nilp(cdr(cdr(args)))) {
+      _eval_error = et_arity;
+      return NULL;
+    }
+    if (car(cdr(args))->type != nt_integer) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    bg = car(cdr(args))->value.integer;
+    if (bg < 0 || bg > 15) {
+      _eval_error = et_range;
+      return NULL;
+    }
+    chrout(colors[bg]);
+    chrout(0x01);
+  }
+  chrout(colors[fg]);
+}
+
+node_t *builtin_banner(node_t *args) {
+  builtin_color(cons(make_integer_node(1),
+                cons(make_integer_node(0), nil)));
+  chrout(147);
+  putln("\nWelcome to Commander X6-Scheme.");
+  putln("Type (exit) to reboot to BASIC.\n");
+  return args;
+}
+
+node_t *builtin_exit(node_t *args) {
+  __asm__("stz $01");
+  __asm__("jmp ($fffc)");
+  return args;
+}
+
 node_t *builtin_free(node_t *args) {
   node_t *result = make_integer_node(0);
   if (!nilp(args)) {
@@ -341,10 +394,12 @@ node_t *builtin_sys(node_t *args) {
   __asm__("sty %v", sys_yreg);
   __asm__("pla");
   __asm__("sta %v", sys_psr);
-  return cons(make_integer_node(sys_acc),
-          cons(make_integer_node(sys_xreg), 
-           cons(make_integer_node(sys_yreg),
-             cons(make_integer_node(sys_psr), nil))));
+  
+  p = cons(make_integer_node((long)sys_acc),
+          cons(make_integer_node((long)sys_xreg), 
+           cons(make_integer_node((long)sys_yreg),
+             cons(make_integer_node((long)sys_psr), nil))));
+  return p;
 }
 
 void load_builtins(node_t *env) {
@@ -352,9 +407,12 @@ void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
   make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
   make_binding(env, make_symbol_node("/"), make_native_node("/", builtin_div));
+  make_binding(env, make_symbol_node("banner"), make_native_node("banner", builtin_banner));
   make_binding(env, make_symbol_node("car"), make_native_node("car", builtin_car));
   make_binding(env, make_symbol_node("cdr"), make_native_node("cdr", builtin_cdr));
+  make_binding(env, make_symbol_node("color"), make_native_node("color", builtin_color));
   make_binding(env, make_symbol_node("cons"), make_native_node("cons", builtin_cons));
+  make_binding(env, make_symbol_node("exit"), make_native_node("exit", builtin_exit));
   make_binding(env, make_symbol_node("free"), make_native_node("free", builtin_free));
   make_binding(env, make_symbol_node("nil"), nil);
   make_binding(env, make_symbol_node("peek"), make_native_node("peek", builtin_peek));
