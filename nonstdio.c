@@ -97,18 +97,23 @@ void putlong(long value) {
   char digit;
   buffer[p] = '\0';
 
-  if (value < 0) {
-    neg = 1;
-    value = -value;
-  }
+  if (value == 0) {
+    buffer[--p] = '0';
+  } else {
+    if (value < 0) {
+      neg = 1;
+      value = -value;
+    }
 
-  while (value > 0) {
-    digit = value % 10;
-    value /= 10;
-    buffer[--p] = digit + '0';
-  }
-  if (neg) {
-    buffer[--p] = '-';
+    while (value > 0) {
+      digit = value % 10;
+      value /= 10;
+      buffer[--p] = digit + '0';
+    }
+
+    if (neg) {
+      buffer[--p] = '-';
+    }
   }
   putstr(buffer+p);
 }
