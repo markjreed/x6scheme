@@ -29,7 +29,11 @@ int main() {
 #ifdef DEBUG
 printf("line read: %s\n", buffer);
 #endif
-    init_parser(buffer);
+    if (buffer[0] == '>') {
+      init_parser(buffer+1);
+    } else {
+      init_parser(buffer);
+    }
     while (
 #ifdef DEBUG
     printf("top of repl\n"),
