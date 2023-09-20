@@ -6,7 +6,6 @@
 #include "heap.h"
 #include "lists.h"
 #include "nonstdio.h"
-#include <stdio.h>
 #include "read.h"
 #include "types.h"
 
