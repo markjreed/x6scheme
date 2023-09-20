@@ -37,6 +37,15 @@ node_t *builtin_chr(node_t *args) {
   buffer[1] = '\0';
   return make_symbol_node(buffer);
 }
+
+node_t *builtin_clear(node_t *args) {
+  if (!nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  chrout(147);
+}
+
 node_t *builtin_color(node_t *args) {
   int8_t fg, bg;
   if (nilp(args)) {
@@ -433,14 +442,18 @@ node_t *builtin_screen_mode(node_t *args) {
 }
 
 
+node_t *builtin_list(node_t *args) {
+  return args;
+}
+
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("+"), make_native_node("+", builtin_add));
   make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
   make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
   make_binding(env, make_symbol_node("/"), make_native_node("/", builtin_div));
-  make_binding(env, make_symbol_node("chr"),
+  make_binding(env, make_symbol_node("integer->char"),
                make_native_node("chr", builtin_chr));
-  make_binding(env, make_symbol_node("asc"),
+  make_binding(env, make_symbol_node("char->integer"),
                make_native_node("asc", builtin_asc));
   make_binding(env, make_symbol_node("banner"),
                make_native_node("banner", builtin_banner));
@@ -448,6 +461,8 @@ void load_builtins(node_t *env) {
                make_native_node("car", builtin_car));
   make_binding(env, make_symbol_node("cdr"),
                make_native_node("cdr", builtin_cdr));
+  make_binding(env, make_symbol_node("clear"),
+               make_native_node("clear", builtin_clear));
   make_binding(env, make_symbol_node("color"),
                make_native_node("color", builtin_color));
   make_binding(env, make_symbol_node("cons"),
@@ -456,6 +471,7 @@ void load_builtins(node_t *env) {
                make_native_node("exit", builtin_exit));
   make_binding(env, make_symbol_node("free"),
                make_native_node("free", builtin_free));
+  make_binding(env, make_symbol_node("list"), make_native_node("list",builtin_list));
   make_binding(env, make_symbol_node("nil"), nil);
   make_binding(env, make_symbol_node("peek"),
                make_native_node("peek", builtin_peek));
