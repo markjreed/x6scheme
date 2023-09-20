@@ -122,7 +122,8 @@ printf("arity error %s:%d", __FILE__, __LINE__);
       }
       _eval_error = et_ok;
       return car(args);
-    } else if (0 == strcasecmp(op->value.symbol->string, "define")) {
+    } else if (0 == strcasecmp(op->value.symbol->string, "define")
+            || 0 == strcasecmp(op->value.symbol->string, "def")) {
       node_t *sym, *val;
       if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
 #ifdef DEBUG
@@ -148,7 +149,8 @@ printf("arity error %s:%d", __FILE__, __LINE__);
       if (_eval_error)
         return NULL;
       return sym;
-    } else if (0 == strcasecmp(op->value.symbol->string, "lambda")) {
+    } else if (0 == strcasecmp(op->value.symbol->string, "lambda")
+             ||0 == strcmp(op->value.symbol->string, "&")) {
       if (nilp(args) || nilp(cdr(args))) {
 #ifdef DEBUG
 printf("arity error %s:%d", __FILE__, __LINE__);
