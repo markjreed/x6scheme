@@ -70,16 +70,18 @@ node_t *read_node() {
 }
 
 node_t *read_list(char skip) {
-  node_t *list;
+  node_t *list = NULL;
+  _error = et_ok;
+  printf("into read_list(skip=%d): \"%s\")\n", skip, buffer+index);
 
   skip_space();
   if (!skip && buffer[index] != '(') {
     _error = et_syntax;
-    list = NULL;
   } else if (!buffer[index]) {
     _error = et_syntax;
-    list = NULL;
-  } else {
+  }
+  if (!_error) {
+
     if (!skip) {
       index++;
       skip_space();
@@ -87,24 +89,35 @@ node_t *read_list(char skip) {
 
     if (buffer[index] == ')') {
       index++;
+      printf("Saw immediate ). Skip is %d\n", skip);
       list = nil;
     } else {
-
       list = make_node(nt_pair);
       if (!(car(list) = read_node())) {
         free(list);
         _error = et_syntax;
         list = NULL;
-      } else {
+      }
+      if (nilp(car(list))) {
+        printf("set car of list to nil\n");
+      }
 
+      if (!_error) {
         skip_space();
         if (!buffer[index]) {
           _error = et_syntax;
           list = NULL;
         } else {
           if (buffer[index] == ')') {
+      printf("Saw ) after reading car; skip is %d\n", skip);
+      printf("car:"); print_node(car(list));
             index++;
-            cdr(list) = nil;
+            if (skip) {
+              cdr(list) = cons(nil, buffer[index] ? read_list(1) : nil);
+            } else {
+              cdr(list) = nil;
+            }
+            return list;
           } else if (buffer[index] == '.') {
             index++;
             if (!(cdr(list) = read_node())) {

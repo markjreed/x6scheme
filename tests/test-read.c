@@ -3,19 +3,20 @@
 #include <stdio.h>
 
 int main() {
-  char *test_cases[] = { "foo", "(foo)", "(foo bar)", "(+ 4 (* 2 19))", "()", "nil", (char *)0 };
+  char *test_cases[] = { "()", "(())", "(() foo)", "(foo () bar)", "" };
   char i;
   node_t *node;
 
-  for (i=0; test_cases[i]; ++i) {
-    printf("Parsing: %s\n", test_cases[i]);
+  for (i=0; i<4; ++i) {
+    printf("%d. Parsing: %s\n", i+1, test_cases[i]);
     init_parser(test_cases[i]);
     node = read_node();
     if (!node) {
       printf("Error: %d\n", parse_error());
     } else {
-      print_node(node);
+      printf("%s:", "Result"); print_node(node);
     }
+    putchar('\n');
   }
   return 0;
 }
