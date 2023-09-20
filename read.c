@@ -38,45 +38,100 @@ static int rn_level = 0;
 node_t *read_node() {
   node_t *result;
 #ifdef DEBUG
-  char i
+  char i;
   for (i=0; i<rn_level; ++i) {
     chrout('>');
   }
-  printf("into read_node(\"%s\")\n", buffer+index);
   rn_level++;
+  printf("into read_node(\"%s\"); result unset\n", buffer+index);
 #endif
 
   skip_space();
   if (!buffer[index]) {
     _error = et_ok;
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("read_node: end of buffer; result = NULL\n");
+#endif 
     result = NULL;
   } else {
     if (buffer[index] >= '0' && buffer[index] <= '9') {
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("read_node: result = read_integer()\n");
+#endif
       result = read_integer(10);
     } else if (buffer[index] == '-' && buffer[index + 1] &&
                buffer[index + 1] >= '0' && buffer[index + 1] <= '9') {
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("read_node: result = read_integer()\n");
+#endif
       result = read_integer(10);
     } else {
       switch (buffer[index]) {
       case ')':
         _error = et_syntax;
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("read_node: ')' at start of expr, result=NULL, syntax error\n");
+#endif
         result = NULL;
         break;
       case '(':
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("read_node: '(' at start of expr, result=read_list()\n");
+#endif
         result = read_list(0);
         break;
       case '$':
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("read_node: '$' at start of expr, result=read_integer(16)\n");
+#endif
         index++;
         result = read_integer(16);
         break;
       case '%':
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("read_node: '%' at start of expr, result=read_integer(2)\n");
+#endif
         index++;
         result = read_integer(2);
         break;
       case '\'':
         index++;
-        return cons(make_symbol_node("quote"), cons(read_node(), nil));
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("read_node: ', returning (quote read_node())\n");
+#endif
+        result = cons(make_symbol_node("quote"), cons(read_node(), nil));
+        break;
       default:
+#ifdef DEBUG
+  for (i=0; i<rn_level; ++i) {
+    chrout('>');
+  }
+  printf("read_node: result = read_symbol()\n");
+#endif
         result = read_symbol();
       }
     }

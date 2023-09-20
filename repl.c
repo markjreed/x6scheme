@@ -7,6 +7,9 @@
 #include "read.h"
 #include "symbol.h"
 #include "types.h"
+#ifdef DEBUG
+#include <stdio.h>
+#endif
 
 int main() {
   char buffer[81];
@@ -23,8 +26,18 @@ int main() {
     if (!getline(buffer, sizeof(buffer)))
       break;
     chomp(buffer);
+#ifdef DEBUG
+printf("line read: %s\n", buffer);
+#endif
     init_parser(buffer);
-    while (expr = read_node()) {
+    while (
+#ifdef DEBUG
+    printf("top of repl\n"),
+#endif
+           expr = read_node()) {
+#ifdef DEBUG
+      print_node(expr);
+#endif
       result = eval(expr, env);
       if (!result)
         break;

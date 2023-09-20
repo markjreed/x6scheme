@@ -12,6 +12,13 @@ node_t *cons(node_t *const car_value, node_t *const cdr_value) {
   return node;
 }
 
+int length(node_t *head) {
+  int count = 0;
+  for (count=0; pairp(head) && !nilp(head); count++, head=cdr(head))
+    ;
+  return count;
+}
+  
 void pnhelper(node_t *head, char level) {
   node_t *p = head;
   char new_tail = 0;

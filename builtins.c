@@ -6,6 +6,9 @@
 #include "types.h"
 #include <cx16.h>
 #include <stdint.h>
+#ifdef DEBUG
+#include <stdio.h>
+#endif
 #include <stdlib.h>
 
 static char colors[] = {144, 5,   28,  159, 156, 30,  31,  158,
@@ -13,6 +16,9 @@ static char colors[] = {144, 5,   28,  159, 156, 30,  31,  158,
 
 node_t *builtin_asc(node_t *args) {
   if (nilp(args) || !nilp(cdr(args))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -26,6 +32,9 @@ node_t *builtin_asc(node_t *args) {
 node_t *builtin_chr(node_t *args) {
   char buffer[2];
   if (nilp(args) || !nilp(cdr(args))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -40,6 +49,9 @@ node_t *builtin_chr(node_t *args) {
 
 node_t *builtin_clear(node_t *args) {
   if (!nilp(args)) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -49,6 +61,9 @@ node_t *builtin_clear(node_t *args) {
 node_t *builtin_color(node_t *args) {
   int8_t fg, bg;
   if (nilp(args)) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -63,6 +78,9 @@ node_t *builtin_color(node_t *args) {
   }
   if (!nilp(cdr(args))) {
     if (!nilp(cdr(cdr(args)))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
       _eval_error = et_arity;
       return NULL;
     }
@@ -98,6 +116,9 @@ node_t *builtin_exit(node_t *args) {
 node_t *builtin_free(node_t *args) {
   node_t *result = make_integer_node(0);
   if (!nilp(args)) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -108,6 +129,9 @@ node_t *builtin_free(node_t *args) {
 
 node_t *builtin_car(node_t *args) {
   if (nilp(args) || !nilp(cdr(args))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -125,6 +149,9 @@ node_t *builtin_car(node_t *args) {
 
 node_t *builtin_cdr(node_t *args) {
   if (nilp(args) || !nilp(cdr(args))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -142,6 +169,9 @@ node_t *builtin_cdr(node_t *args) {
 
 node_t *builtin_cons(node_t *args) {
   if (nilp(args) || (!nilp(cdr(args)) && !nilp(cdr(cdr(args))))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -183,6 +213,9 @@ node_t *builtin_mul(node_t *args) {
 node_t *builtin_sub(node_t *args) {
   node_t *result, *p;
   if (nilp(args)) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -207,6 +240,9 @@ node_t *builtin_sub(node_t *args) {
 node_t *builtin_div(node_t *args) {
   node_t *result, *p;
   if (nilp(args)) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -233,6 +269,9 @@ node_t *builtin_peek(node_t *args) {
   uint16_t addr;
   uint8_t value;
   if (nilp(args) || !nilp(cdr(args))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -259,6 +298,9 @@ node_t *builtin_poke(node_t *args) {
   uint16_t addr;
   uint8_t old, new;
   if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -297,6 +339,9 @@ node_t *builtin_vpeek(node_t *args) {
   uint32_t addr;
   uint8_t value;
   if (nilp(args) || !nilp(cdr(args))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -319,6 +364,9 @@ node_t *builtin_vpoke(node_t *args) {
   uint32_t addr;
   uint8_t old, new;
   if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -374,6 +422,9 @@ jump_t sys_jump = {76, 0x0000};
 node_t *builtin_sys(node_t *args) {
   node_t *p;
   if (nilp(args)) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -413,6 +464,9 @@ node_t *builtin_sys(node_t *args) {
     args = cdr(args);
   }
   if (!nilp(args)) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -446,6 +500,21 @@ node_t *builtin_list(node_t *args) {
   return args;
 }
 
+node_t *builtin_length(node_t *args) {
+  if (nilp(args) || !nilp(cdr(args))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (!pairp(car(args))) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  return make_integer_node(length(car(args)));
+}
+
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("+"), make_native_node("+", builtin_add));
   make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
@@ -471,6 +540,7 @@ void load_builtins(node_t *env) {
                make_native_node("exit", builtin_exit));
   make_binding(env, make_symbol_node("free"),
                make_native_node("free", builtin_free));
+  make_binding(env, make_symbol_node("length"), make_native_node("length",builtin_length));
   make_binding(env, make_symbol_node("list"), make_native_node("list",builtin_list));
   make_binding(env, make_symbol_node("nil"), nil);
   make_binding(env, make_symbol_node("peek"),

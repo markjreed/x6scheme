@@ -6,6 +6,9 @@
 #include "symbol.h"
 #include "types.h"
 #include <stdint.h>
+#ifdef DEBUG
+#include <stdio.h>
+#endif
 #include <stdlib.h>
 #include <string.h>
 
@@ -55,6 +58,9 @@ node_t *apply(node_t *fn, node_t *args) {
   for (arg_names = car(cdr(closure)); !nilp(arg_names);
        arg_names = cdr(arg_names)) {
     if (nilp(args)) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
       _eval_error = et_arity;
       return NULL;
     }
@@ -62,6 +68,9 @@ node_t *apply(node_t *fn, node_t *args) {
     args = cdr(args);
   }
   if (!nilp(args)) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
     _eval_error = et_arity;
     return NULL;
   }
@@ -77,6 +86,10 @@ node_t *apply(node_t *fn, node_t *args) {
 node_t *eval(node_t *expr, node_t *env) {
   node_t *op, *args;
   _eval_error = et_ok;
+#ifdef DEBUG
+  printf("Into eval:");
+  print_node(expr);
+#endif 
 
   if (expr->type == nt_symbol) {
     node_t *result = lookup(env, expr);
@@ -101,6 +114,9 @@ node_t *eval(node_t *expr, node_t *env) {
   if (op->type == nt_symbol) {
     if (0 == strcasecmp(op->value.symbol->string, "quote")) {
       if (nilp(args) || !nilp(cdr(args))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
         _eval_error = et_arity;
         return NULL;
       }
@@ -109,6 +125,9 @@ node_t *eval(node_t *expr, node_t *env) {
     } else if (0 == strcasecmp(op->value.symbol->string, "define")) {
       node_t *sym, *val;
       if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
         _eval_error = et_arity;
         return NULL;
       }
@@ -131,10 +150,14 @@ node_t *eval(node_t *expr, node_t *env) {
       return sym;
     } else if (0 == strcasecmp(op->value.symbol->string, "lambda")) {
       if (nilp(args) || nilp(cdr(args))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
         _eval_error = et_arity;
         return NULL;
       }
       return make_closure_node("lambda", env, car(args), cdr(args));
+    } else if (0 == strcasecmp(op->value.symbol->string, "if")) {
     } else {
       node_t *p;
       if (!(op = eval(op, env))) {
@@ -148,6 +171,9 @@ node_t *eval(node_t *expr, node_t *env) {
         p = cdr(p);
       }
 
+#ifdef DEBUG
+      printf("about to call apply:"); print_node(cons(op, args));
+#endif 
       return apply(op, args);
     }
   }
