@@ -149,6 +149,34 @@ printf("arity error %s:%d", __FILE__, __LINE__);
       if (_eval_error)
         return NULL;
       return sym;
+    } else if (0 == strcasecmp(op->value.symbol->string, "set!")) {
+      node_t *sym, *old, *new;
+      if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
+        _eval_error = et_arity;
+        return NULL;
+      }
+      sym = car(args);
+      old = lookup(env, sym);
+      if (!old) {
+        _eval_error = et_undefined;
+        _undefined_symbol = car(args);
+        return NULL;
+      }
+      new = eval(cadr(args), env);
+      if (!new) {
+        return NULL;
+      }
+      if (new->type == nt_function &&
+          new->value.function.name == intern("lambda")) {
+        new->value.function.name = sym->value.symbol;
+      }
+      _eval_error = make_binding(env, sym, new);
+      if (_eval_error)
+        return NULL;
+      return old;
     } else if (0 == strcasecmp(op->value.symbol->string, "lambda")
              ||0 == strcmp(op->value.symbol->string, "&")) {
       if (nilp(args) || nilp(cdr(args))) {
