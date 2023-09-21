@@ -595,6 +595,83 @@ node_t *builtin_jiffies(node_t *args) {
 #endif
   return make_integer_node(jiffies);
 }
+node_t *builtin_bitwise_and(node_t *args) {
+  node_t *result = make_integer_node(-1);
+  node_t *p;
+  for (p = args; !nilp(p); p = cdr(p)) {
+    if (car(p)->type != nt_integer) {
+      _eval_error = et_type;
+      free(result);
+      return NULL;
+    }
+    result->value.integer &= car(p)->value.integer;
+  }
+  return result;
+}
+
+node_t *builtin_bitwise_ior(node_t *args) {
+  node_t *result = make_integer_node(0);
+  node_t *p;
+  for (p = args; !nilp(p); p = cdr(p)) {
+    if (car(p)->type != nt_integer) {
+      _eval_error = et_type;
+      free(result);
+      return NULL;
+    }
+    result->value.integer |= car(p)->value.integer;
+  }
+  return result;
+}
+
+node_t *builtin_bitwise_xor(node_t *args) {
+  node_t *result = make_integer_node(0);
+  node_t *p;
+  for (p = args; !nilp(p); p = cdr(p)) {
+    if (car(p)->type != nt_integer) {
+      _eval_error = et_type;
+      free(result);
+      return NULL;
+    }
+    result->value.integer ^= car(p)->value.integer;
+  }
+  return result;
+}
+
+node_t *builtin_bitwise_not(node_t *args) {
+  if (nilp(args) || !nilp(cdr(args))) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (car(args)->type != nt_integer) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  return make_integer_node(~car(args)->value.integer);
+}
+
+node_t *builtin_arithmetic_shift(node_t *args) {
+  long integer, bit_count, result;
+  if (nilp(args) || nilp(cdr(args)) || !nilp(cddr(args))) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (car(args)->type != nt_integer ||
+      cadr(args)->type != nt_integer) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  integer = car(args)->value.integer;
+  bit_count = cadr(args)->value.integer;
+  if (bit_count <-31 || bit_count >31) {
+    result = 0;
+  }
+  else if (bit_count < 0) {
+    result = integer >> abs(bit_count);
+  } else {
+    result = integer << bit_count;
+  }
+  return make_integer_node(result);
+}
 
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
@@ -609,8 +686,18 @@ void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("="), make_native_node("=", builtin_eqn));
   make_binding(env, make_symbol_node("apply"),
                make_native_node("apply", builtin_apply));
+  make_binding(env, make_symbol_node("arithmetic-shift"),
+               make_native_node("arithmetic-shift", builtin_arithmetic_shift));
   make_binding(env, make_symbol_node("banner"),
                make_native_node("banner", builtin_banner));
+  make_binding(env, make_symbol_node("bitwise-and"),
+               make_native_node("bitwise_and", builtin_bitwise_and));
+  make_binding(env, make_symbol_node("bitwise-ior"),
+               make_native_node("bitwise_ior", builtin_bitwise_ior));
+  make_binding(env, make_symbol_node("bitwise-xor"),
+               make_native_node("bitwise_xor", builtin_bitwise_xor));
+  make_binding(env, make_symbol_node("bitwise-not"),
+               make_native_node("bitwise_not", builtin_bitwise_xor));
   make_binding(env, make_symbol_node("car"),
                make_native_node("car", builtin_car));
   make_binding(env, make_symbol_node("cdr"),
