@@ -503,6 +503,61 @@ printf("arity error %s:%d", __FILE__, __LINE__);
   return p;
 }
 
+node_t *builtin_call(node_t *args) {
+  node_t *addr, *axyp, *regs, *p;
+  int16_t *reg;
+  if (nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (!pairp(args)) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  addr = car(args);
+  if (nilp(addr)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (addr->type != nt_integer) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  if (addr->value.integer < -32768L || addr->value.integer > 65535L) {
+    _eval_error = et_range;
+    return NULL;
+  }
+  axyp = cadr(args);
+  if (!nilp(axyp) && !pairp(axyp)) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  regs = caddr(args);
+  if (!pairp(regs) && !nilp(args)) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  for (p=regs, reg=(int16_t *)2; !nilp(p); p=cdr(p), reg++) {
+    if (car(p)->type != nt_integer) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    if (car(p)->value.integer < -32768L || car(p)->value.integer >65535L) {
+      _eval_error = et_range;
+      return NULL;
+    }
+    *reg = (int16_t)car(p)->value.integer;
+  }
+  axyp = builtin_sys(cons(addr, axyp));
+  regs = nil;
+  for (reg=(int16_t *)32; reg>=0; --reg) {
+    regs = cons(make_integer_node((long)*((uint16_t *)reg)), regs);
+    if (0 == reg)
+      break;
+  }
+  return(cons(axyp,regs));
+}
+
 #ifdef __CX16__
 node_t *builtin_screen_mode(node_t *args) {
   return builtin_sys(cons(make_integer_node(0xff5f), args));
@@ -698,6 +753,8 @@ void load_builtins(node_t *env) {
                make_native_node("bitwise_xor", builtin_bitwise_xor));
   make_binding(env, make_symbol_node("bitwise-not"),
                make_native_node("bitwise_not", builtin_bitwise_xor));
+  make_binding(env, make_symbol_node("call"),
+               make_native_node("call", builtin_call));
   make_binding(env, make_symbol_node("car"),
                make_native_node("car", builtin_car));
   make_binding(env, make_symbol_node("cdr"),
@@ -727,6 +784,8 @@ void load_builtins(node_t *env) {
                make_native_node("poke", builtin_poke));
   make_binding(env, make_symbol_node("sys"),
                make_native_node("sys", builtin_sys));
+  make_binding(env, make_symbol_node("call"),
+               make_native_node("call", builtin_call));
 #if defined(__CX16__)
   make_binding(env, make_symbol_node("screen-mode"),
                make_native_node("screen-mode", builtin_screen_mode));
