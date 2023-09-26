@@ -2,24 +2,23 @@
 #define _TYPES_H_ 1
 #include <stdint.h>
 
-typedef enum node_type_t {
-  nt_nil,
-  nt_integer,
-  nt_symbol,
-  nt_pair,
-  nt_function
-} node_type_t;
+typedef char node_type_t;
+#define nt_nil      0
+#define nt_integer  1
+#define nt_symbol   2
+#define nt_pair     4
+#define nt_closure  8
+#define nt_builtin  9
 
 extern char *node_types[];
 
-typedef enum error_t {
-  et_ok = 0,
-  et_syntax,
-  et_arity,
-  et_type,
-  et_undefined,
-  et_range
-} error_t;
+typedef char error_t;
+#define  et_ok        0
+#define  et_syntax    1
+#define  et_arity     2
+#define  et_type      3
+#define  et_undefined 4
+#define  et_range     5
 
 struct node_t;
 typedef struct pair_t {
@@ -33,22 +32,15 @@ typedef struct symbol_t {
   char needs_pipes;
 } symbol_t;
 
-typedef struct function_t {
-  struct symbol_t *name;
-  char is_native;
-  union {
-    struct node_t *(*native)();
-    struct node_t *closure;
-  } body;
-} function_t;
+typedef struct node_t *(*function_t)();
 
 typedef struct node_t {
   node_type_t type;
   union {
     struct pair_t pair;
     struct symbol_t *symbol;
+    function_t function;
     long integer;
-    struct function_t function;
   } value;
 } node_t;
 
@@ -60,6 +52,6 @@ typedef struct jump_t {
 node_t *make_node(node_type_t type);
 node_t *make_integer_node(const long value);
 node_t *make_symbol_node(const char *value);
-node_t *make_native_node(const char *name, node_t *(*func)(node_t *));
-node_t *make_closure_node(char *name, node_t *env, node_t *args, node_t *body);
+node_t *make_closure_node(node_t *env, node_t *args, node_t *body);
+node_t *make_builtin_node(function_t func);
 #endif

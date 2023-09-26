@@ -734,64 +734,63 @@ void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("#f"), nil);
   make_binding(env, make_symbol_node("false"), nil);
 
-  make_binding(env, make_symbol_node("+"), make_native_node("+", builtin_add));
-  make_binding(env, make_symbol_node("-"), make_native_node("-", builtin_sub));
-  make_binding(env, make_symbol_node("*"), make_native_node("*", builtin_mul));
-  make_binding(env, make_symbol_node("/"), make_native_node("/", builtin_div));
-  make_binding(env, make_symbol_node("="), make_native_node("=", builtin_eqn));
-  make_binding(env, make_symbol_node("apply"),
-               make_native_node("apply", builtin_apply));
+  make_binding(env, make_symbol_node("+"), make_builtin_node(builtin_add));
+  make_binding(env, make_symbol_node("-"), make_builtin_node(builtin_sub));
+  make_binding(env, make_symbol_node("*"), make_builtin_node(builtin_mul));
+  make_binding(env, make_symbol_node("/"), make_builtin_node(builtin_div));
+  make_binding(env, make_symbol_node("="), make_builtin_node(builtin_eqn));
+  make_binding(env, make_symbol_node("apply"), make_builtin_node(builtin_apply));
   make_binding(env, make_symbol_node("arithmetic-shift"),
-               make_native_node("arithmetic-shift", builtin_arithmetic_shift));
+               make_builtin_node(builtin_arithmetic_shift));
   make_binding(env, make_symbol_node("banner"),
-               make_native_node("banner", builtin_banner));
+               make_builtin_node(builtin_banner));
   make_binding(env, make_symbol_node("bitwise-and"),
-               make_native_node("bitwise_and", builtin_bitwise_and));
+               make_builtin_node(builtin_bitwise_and));
   make_binding(env, make_symbol_node("bitwise-ior"),
-               make_native_node("bitwise_ior", builtin_bitwise_ior));
+               make_builtin_node(builtin_bitwise_ior));
   make_binding(env, make_symbol_node("bitwise-xor"),
-               make_native_node("bitwise_xor", builtin_bitwise_xor));
+               make_builtin_node(builtin_bitwise_xor));
   make_binding(env, make_symbol_node("bitwise-not"),
-               make_native_node("bitwise_not", builtin_bitwise_xor));
+               make_builtin_node(builtin_bitwise_xor));
   make_binding(env, make_symbol_node("call"),
-               make_native_node("call", builtin_call));
+               make_builtin_node(builtin_call));
   make_binding(env, make_symbol_node("car"),
-               make_native_node("car", builtin_car));
+               make_builtin_node(builtin_car));
   make_binding(env, make_symbol_node("cdr"),
-               make_native_node("cdr", builtin_cdr));
+               make_builtin_node(builtin_cdr));
   make_binding(env, make_symbol_node("char->integer"),
-               make_native_node("asc", builtin_asc));
+               make_builtin_node(builtin_asc));
   make_binding(env, make_symbol_node("clear"),
-               make_native_node("clear", builtin_clear));
+               make_builtin_node(builtin_clear));
   make_binding(env, make_symbol_node("color"),
-               make_native_node("color", builtin_color));
+               make_builtin_node(builtin_color));
   make_binding(env, make_symbol_node("cons"),
-               make_native_node("cons", builtin_cons));
+               make_builtin_node(builtin_cons));
   make_binding(env, make_symbol_node("exit"),
-               make_native_node("exit", builtin_exit));
+               make_builtin_node(builtin_exit));
   make_binding(env, make_symbol_node("free"),
-               make_native_node("free", builtin_free));
+               make_builtin_node(builtin_free));
   make_binding(env, make_symbol_node("integer->char"),
-               make_native_node("chr", builtin_chr));
+               make_builtin_node(builtin_chr));
   make_binding(env, make_symbol_node("jiffies"),
-               make_native_node("jiffies", builtin_jiffies));
-  make_binding(env, make_symbol_node("length"), make_native_node("length",builtin_length));
-  make_binding(env, make_symbol_node("list"), make_native_node("list",builtin_list));
-  make_binding(env, make_symbol_node("nil?"), make_native_node("nil?", builtin_nilp));
+               make_builtin_node(builtin_jiffies));
+  make_binding(env, make_symbol_node("length"), make_builtin_node(builtin_length));
+  make_binding(env, make_symbol_node("list"), make_builtin_node(builtin_list));
+  make_binding(env, make_symbol_node("nil?"), make_builtin_node(builtin_nilp));
   make_binding(env, make_symbol_node("peek"),
-               make_native_node("peek", builtin_peek));
+               make_builtin_node(builtin_peek));
   make_binding(env, make_symbol_node("poke"),
-               make_native_node("poke", builtin_poke));
+               make_builtin_node(builtin_poke));
   make_binding(env, make_symbol_node("sys"),
-               make_native_node("sys", builtin_sys));
+               make_builtin_node(builtin_sys));
   make_binding(env, make_symbol_node("call"),
-               make_native_node("call", builtin_call));
+               make_builtin_node(builtin_call));
 #if defined(__CX16__)
   make_binding(env, make_symbol_node("screen-mode"),
-               make_native_node("screen-mode", builtin_screen_mode));
+               make_builtin_node(builtin_screen_mode));
   make_binding(env, make_symbol_node("vpeek"),
-               make_native_node("vpeek", builtin_vpeek));
+               make_builtin_node(builtin_vpeek));
   make_binding(env, make_symbol_node("vpoke"),
-               make_native_node("vpoke", builtin_vpoke));
+               make_builtin_node(builtin_vpoke));
 #endif
 }

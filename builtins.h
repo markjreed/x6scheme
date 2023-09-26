@@ -4,5 +4,6 @@
 
 void load_builtins(node_t *env);
 node_t *builtin_banner(node_t *args);
+node_t *builtin_free(node_t *args);
 
 #endif

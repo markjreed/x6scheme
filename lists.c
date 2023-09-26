@@ -53,13 +53,12 @@ void pnhelper(node_t *head, char level) {
     }
     return;
 
-  case nt_function:
-    chrout('<');
-    if (head->value.function.is_native)
-      putstr("system ");
-    putstr("function ");
-    putstr(head->value.function.name->string);
-    chrout('>');
+  case nt_builtin:
+    putstr("<system function>");
+    return;
+
+  case nt_closure:
+    putstr("<function>");
     return;
 
   case nt_pair:

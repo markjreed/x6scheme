@@ -6,7 +6,11 @@
 #include <stddef.h>
 #include <stdlib.h>
 
-#define HEAP_SIZE 1000
+#ifdef DEBUG
+#define HEAP_SIZE 500
+#else
+#define HEAP_SIZE 1400
+#endif
 
 static block_t _heap[HEAP_SIZE];
 static int next_block = HEAP_SIZE - 1;
@@ -56,9 +60,7 @@ void mark_reachable(node_t *head) {
       return;
     }
     block->marked = 1;
-    if (head->type == nt_function && !head->value.function.is_native)
-      mark_reachable(head->value.function.body.closure);
-    else if (head->type != nt_pair)
+    if (head->type != nt_closure && head->type != nt_pair)
       break;
     mark_reachable(car(head));
     assert(cdr(head) != head);

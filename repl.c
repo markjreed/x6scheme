@@ -17,8 +17,8 @@ int main() {
   node_t *expr;
   node_t *env = make_env(nil);
 
-  load_builtins(env);
   (void)builtin_banner(nil);
+  load_builtins(env);
 
   for (;; gc(env)) {
     chrout('>');

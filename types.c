@@ -19,18 +19,14 @@ node_t *make_symbol_node(const char *value) {
   return node;
 }
 
-node_t *make_native_node(const char *name, node_t *(*func)(node_t *)) {
-  node_t *node = make_node(nt_function);
-  node->value.function.name = intern(name);
-  node->value.function.is_native = 1;
-  node->value.function.body.native = func;
+node_t *make_builtin_node(function_t func) {
+  node_t *node = make_node(nt_builtin);
+  node->value.function = func;
   return node;
 }
 
-node_t *make_closure_node(char *name, node_t *env, node_t *args, node_t *body) {
-  node_t *node = make_node(nt_function);
-  node->value.function.name = intern(name);
-  node->value.function.is_native = 0;
-  node->value.function.body.closure = cons(env, cons(args, body));
+node_t *make_closure_node(node_t *env, node_t *args, node_t *body) {
+  node_t *node = cons(env, cons(args, body));
+  node->type = nt_closure;
   return node;
 }

@@ -41,21 +41,17 @@ node_t *copy_list(node_t *list) {
 }
 
 node_t *apply(node_t *fn, node_t *args) {
-  node_t *env, *arg_names, *body, *closure, *result;
-  function_t *func;
+  node_t *env, *arg_names, *body, *result;
 
-  if (fn->type != nt_function) {
+  if (fn->type != nt_builtin && fn->type != nt_closure) {
     _eval_error = et_type;
     return NULL;
   }
-  func = &(fn->value.function);
+  if (fn->type == nt_builtin)
+    return (fn->value.function)(args);
 
-  if (func->is_native)
-    return (*func->body.native)(args);
-
-  closure = func->body.closure;
-  env = make_env(car(closure));
-  for (arg_names = cadr(closure); !nilp(arg_names);
+  env = make_env(car(fn));
+  for (arg_names = cadr(fn); !nilp(arg_names);
        arg_names = cdr(arg_names)) {
     if (nilp(args)) {
 #ifdef DEBUG
@@ -74,7 +70,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
     _eval_error = et_arity;
     return NULL;
   }
-  for (body = cdr(cdr(closure)); !nilp(body); body = cdr(body)) {
+  for (body = cddr(fn); !nilp(body); body = cdr(body)) {
     result = eval(car(body), env);
     if (!result) {
       return result;
@@ -93,6 +89,7 @@ node_t *eval(node_t *expr, node_t *env) {
 
   if (expr->type == nt_symbol) {
     node_t *result = lookup(env, expr);
+    //printf("evaling a symbol\n");
     if (!result) {
       _eval_error = et_undefined;
       _undefined_symbol = expr;
@@ -100,6 +97,7 @@ node_t *eval(node_t *expr, node_t *env) {
     }
     return result;
   } else if (expr->type != nt_pair) {
+    //printf("not a pair\n");
     return expr;
   }
 
@@ -109,9 +107,16 @@ node_t *eval(node_t *expr, node_t *env) {
   }
 
   op = car(expr);
+  //printf("op is "); print_node(op);
   args = cdr(expr);
 
-  if (op->type == nt_symbol) {
+  if (op->type == nt_closure || op->type == nt_builtin) {
+#ifdef DEBUG
+    putstr("Got a function!");
+#endif
+    return apply(op, args);
+  } else if (op->type == nt_symbol) {
+    //printf("op is a symbol\n");
     if (0 == strcasecmp(op->value.symbol->string, "quote")) {
       if (nilp(args) || !nilp(cdr(args))) {
 #ifdef DEBUG
@@ -141,10 +146,6 @@ printf("arity error %s:%d", __FILE__, __LINE__);
       if (!val) {
         return NULL;
       }
-      if (val->type == nt_function &&
-          val->value.function.name == intern("lambda")) {
-        val->value.function.name = sym->value.symbol;
-      }
       _eval_error = make_binding(env, sym, val);
       if (_eval_error)
         return NULL;
@@ -169,10 +170,6 @@ printf("arity error %s:%d", __FILE__, __LINE__);
       if (!new) {
         return NULL;
       }
-      if (new->type == nt_function &&
-          new->value.function.name == intern("lambda")) {
-        new->value.function.name = sym->value.symbol;
-      }
       _eval_error = make_binding(env, sym, new);
       if (_eval_error)
         return NULL;
@@ -186,7 +183,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
         _eval_error = et_arity;
         return NULL;
       }
-      return make_closure_node("lambda", env, car(args), cdr(args));
+      return make_closure_node(env, car(args), cdr(args));
     } else if (0 == strcasecmp(op->value.symbol->string, "if")) {
       if (length(args) != 3) {
 #ifdef DEBUG
