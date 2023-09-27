@@ -3,4 +3,5 @@
 #include "types.h"
 
 symbol_t *intern(const char *string);
+int total_symbol_size(void);
 #endif

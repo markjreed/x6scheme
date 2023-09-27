@@ -53,3 +53,13 @@ symbol_t *intern(const char *string) {
   symbols = p;
   return p;
 }
+
+int total_symbol_size() {
+  symbol_t *s;
+  int total = 0;
+  for (s=symbols; s; s=s->next) {
+    total += strlen(s->string) + 1;
+  }
+  return total;
+}
+

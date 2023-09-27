@@ -3,6 +3,7 @@
 #include "heap.h"
 #include "lists.h"
 #include "nonstdio.h"
+#include "symbol.h"
 #include "types.h"
 #if defined(__CX16__)
 #include <cx16.h>
@@ -728,6 +729,10 @@ node_t *builtin_arithmetic_shift(node_t *args) {
   return make_integer_node(result);
 }
 
+node_t *builtin_total_symbol_size(node_t *dummy) {
+  node_t *result = dummy;
+  return make_integer_node(total_symbol_size());
+}
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
   make_binding(env, make_symbol_node("true"), true = make_symbol_node("#t"));
