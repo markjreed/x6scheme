@@ -1,3 +1,4 @@
+#include "debug.h"
 #include "environment.h"
 #include "eval.h"
 #include "heap.h"
@@ -89,9 +90,11 @@ node_t *eval(node_t *expr, node_t *env) {
 
   if (expr->type == nt_symbol) {
     node_t *result = lookup(env, expr);
+    debug_printf("looking up '%s'\n", expr->value.symbol->string);
     //printf("evaling a symbol\n");
     if (!result) {
       _eval_error = et_undefined;
+        putstr("undefined symbol is:");print_node(expr);
       _undefined_symbol = expr;
       return NULL;
     }
@@ -163,7 +166,8 @@ printf("arity error %s:%d", __FILE__, __LINE__);
       old = lookup(env, sym);
       if (!old) {
         _eval_error = et_undefined;
-        _undefined_symbol = car(args);
+        putstr("undefined symbol is:");print_node(sym);
+        _undefined_symbol = sym;
         return NULL;
       }
       new = eval(cadr(args), env);

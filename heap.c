@@ -9,7 +9,7 @@
 #ifdef DEBUG
 #define HEAP_SIZE 500
 #else
-#define HEAP_SIZE 1400
+#define HEAP_SIZE 900
 #endif
 
 static block_t _heap[HEAP_SIZE];

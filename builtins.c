@@ -275,6 +275,27 @@ printf("arity error %s:%d", __FILE__, __LINE__);
   return result;
 }
 
+node_t *builtin_mod(node_t *args) {
+  node_t *result, *p;
+  if (nilp(args) || nilp(cdr(args))) {
+#ifdef DEBUG
+printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
+    _eval_error = et_arity;
+    return NULL;
+  }
+  result = make_integer_node(car(args)->value.integer);
+  for (p=cdr(args); !nilp(p); p = cdr(p)) {
+    if (car(p)->type != nt_integer) {
+      _eval_error = et_type;
+      free(result);
+      return NULL;
+    }
+    result->value.integer %= car(p)->value.integer;
+  }
+  return result;
+}
+
 node_t *builtin_peek(node_t *args) {
   node_t *p;
   uint16_t addr;
@@ -743,6 +764,7 @@ void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("-"), make_builtin_node(builtin_sub));
   make_binding(env, make_symbol_node("*"), make_builtin_node(builtin_mul));
   make_binding(env, make_symbol_node("/"), make_builtin_node(builtin_div));
+  make_binding(env, make_symbol_node("mod"), make_builtin_node(builtin_mod));
   make_binding(env, make_symbol_node("="), make_builtin_node(builtin_eqn));
   make_binding(env, make_symbol_node("apply"), make_builtin_node(builtin_apply));
   make_binding(env, make_symbol_node("arithmetic-shift"),
