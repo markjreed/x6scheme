@@ -41,3 +41,20 @@ error_t make_binding(node_t *env, node_t *symbol, node_t *value) {
   }
   return et_ok;
 }
+
+void remove_binding(node_t *env, node_t *symbol) {
+  node_t *binding;
+  node_t *bindings = cdr(env);
+  node_t *prev = env;
+
+  while (!nilp(bindings)) {
+    node_t *binding = car(bindings);
+    node_t *sym = car(binding);
+    if (sym->value.symbol == symbol->value.symbol) {
+      cdr(prev) = cdr(binding);
+      return;
+    }
+    prev = bindings;
+    bindings = cdr(bindings);
+  }
+}
