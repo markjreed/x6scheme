@@ -6,11 +6,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 
-#ifdef DEBUG
-#define HEAP_SIZE 500
-#else
 #define HEAP_SIZE 900
-#endif
 
 static block_t _heap[HEAP_SIZE];
 static int next_block = HEAP_SIZE - 1;
