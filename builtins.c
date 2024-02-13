@@ -618,7 +618,7 @@ node_t *builtin_nilp(node_t *args) {
   }
 }
 
-node_t *builtin_eqn(node_t *args) {
+node_t *builtin_lt(node_t *args) {
   node_t *result = true;
   char first = 1;
   long value;
@@ -628,12 +628,96 @@ node_t *builtin_eqn(node_t *args) {
       _eval_error = et_type;
       return NULL;
     }
-    if (first) {
-      value = car(args)->value.integer;
-      first = 0;
-    } else if (car(args)->value.integer != value) {
+    if (!first && value >= car(args)->value.integer) {
       result = nil;
       break;
+    } else {
+      value = car(args)->value.integer;
+      first = 0;
+    }
+  }
+  return result;
+}
+
+node_t *builtin_le(node_t *args) {
+  node_t *result = true;
+  char first = 1;
+  long value;
+
+  for (; pairp(args) && !nilp(args); args = cdr(args)) {
+    if (car(args)->type != nt_integer) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    if (!first && value > car(args)->value.integer) {
+      result = nil;
+      break;
+    } else {
+      value = car(args)->value.integer;
+      first = 0;
+    }
+  }
+  return result;
+}
+
+node_t *builtin_eq(node_t *args) {
+  node_t *result = true;
+  char first = 1;
+  long value;
+
+  for (; pairp(args) && !nilp(args); args = cdr(args)) {
+    if (car(args)->type != nt_integer) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    if (!first && value != car(args)->value.integer) {
+      result = nil;
+      break;
+    } else {
+      value = car(args)->value.integer;
+      first = 0;
+    }
+  }
+  return result;
+}
+
+node_t *builtin_ge(node_t *args) {
+  node_t *result = true;
+  char first = 1;
+  long value;
+
+  for (; pairp(args) && !nilp(args); args = cdr(args)) {
+    if (car(args)->type != nt_integer) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    if (!first && value < car(args)->value.integer) {
+      result = nil;
+      break;
+    } else {
+      value = car(args)->value.integer;
+      first = 0;
+    }
+  }
+  return result;
+}
+
+node_t *builtin_gt(node_t *args) {
+  node_t *result = true;
+  char first = 1;
+  long value;
+
+  for (; pairp(args) && !nilp(args); args = cdr(args)) {
+    if (car(args)->type != nt_integer) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    if (!first && value <= car(args)->value.integer) {
+      result = nil;
+      break;
+    } else {
+      value = car(args)->value.integer;
+      first = 0;
     }
   }
   return result;
@@ -765,7 +849,11 @@ void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("*"), make_builtin_node(builtin_mul));
   make_binding(env, make_symbol_node("/"), make_builtin_node(builtin_div));
   make_binding(env, make_symbol_node("mod"), make_builtin_node(builtin_mod));
-  make_binding(env, make_symbol_node("="), make_builtin_node(builtin_eqn));
+  make_binding(env, make_symbol_node("<"), make_builtin_node(builtin_lt));
+  make_binding(env, make_symbol_node("<="), make_builtin_node(builtin_le));
+  make_binding(env, make_symbol_node("="), make_builtin_node(builtin_eq));
+  make_binding(env, make_symbol_node(">="), make_builtin_node(builtin_ge));
+  make_binding(env, make_symbol_node(">"), make_builtin_node(builtin_gt));
   make_binding(env, make_symbol_node("apply"), make_builtin_node(builtin_apply));
   make_binding(env, make_symbol_node("arithmetic-shift"),
                make_builtin_node(builtin_arithmetic_shift));
