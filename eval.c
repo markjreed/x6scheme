@@ -90,7 +90,9 @@ node_t *eval(node_t *expr, node_t *env) {
 
   if (expr->type == nt_symbol) {
     node_t *result = lookup(env, expr);
+#ifdef DEBUG
     debug_printf("looking up '%s'\n", expr->value.symbol->string);
+#endif
     //printf("evaling a symbol\n");
     if (!result) {
       _eval_error = et_undefined;

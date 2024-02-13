@@ -628,6 +628,54 @@ node_t *builtin_lt(node_t *args) {
       _eval_error = et_type;
       return NULL;
     }
+    if (first) {
+      value = car(args)->value.integer;
+      first = 0;
+    } else {
+      if (value >= car(args)->value.integer) {
+           result = nil;
+           break;
+      }
+      value = car(args)->value.integer;
+    }
+  }
+  return result;
+}
+
+node_t *builtin_le(node_t *args) {
+  node_t *result = true;
+  char first = 1;
+  long value;
+
+  for (; pairp(args) && !nilp(args); args = cdr(args)) {
+    if (car(args)->type != nt_integer) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    if (first) {
+      value = car(args)->value.integer;
+      first = 0;
+    } else {
+      if (value > car(args)->value.integer) {
+           result = nil;
+           break;
+      }
+      value = car(args)->value.integer;
+    }
+  }
+  return result;
+}
+
+node_t *builtin_eq(node_t *args) {
+  node_t *result = true;
+  char first = 1;
+  long value;
+
+  for (; pairp(args) && !nilp(args); args = cdr(args)) {
+    if (car(args)->type != nt_integer) {
+      _eval_error = et_type;
+      return NULL;
+    }
     if (!first && value >= car(args)->value.integer) {
       result = nil;
       break;
@@ -723,6 +771,53 @@ node_t *builtin_gt(node_t *args) {
   return result;
 }
 
+node_t *builtin_ge(node_t *args) {
+  node_t *result = true;
+  char first = 1;
+  long value;
+
+  for (; pairp(args) && !nilp(args); args = cdr(args)) {
+    if (car(args)->type != nt_integer) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    if (first) {
+      value = car(args)->value.integer;
+      first = 0;
+    } else {
+      if (value < car(args)->value.integer) {
+           result = nil;
+           break;
+      }
+      value = car(args)->value.integer;
+    }
+  }
+  return result;
+}
+
+node_t *builtin_gt(node_t *args) {
+  node_t *result = true;
+  char first = 1;
+  long value;
+
+  for (; pairp(args) && !nilp(args); args = cdr(args)) {
+    if (car(args)->type != nt_integer) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    if (first) {
+      value = car(args)->value.integer;
+      first = 0;
+    } else {
+      if (value <= car(args)->value.integer) {
+           result = nil;
+           break;
+      }
+      value = car(args)->value.integer;
+    }
+  }
+  return result;
+}
 node_t *builtin_apply(node_t *args) {
   if (nilp(args)) {
     _eval_error = et_arity;
