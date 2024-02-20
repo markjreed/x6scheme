@@ -628,54 +628,6 @@ node_t *builtin_lt(node_t *args) {
       _eval_error = et_type;
       return NULL;
     }
-    if (first) {
-      value = car(args)->value.integer;
-      first = 0;
-    } else {
-      if (value >= car(args)->value.integer) {
-           result = nil;
-           break;
-      }
-      value = car(args)->value.integer;
-    }
-  }
-  return result;
-}
-
-node_t *builtin_le(node_t *args) {
-  node_t *result = true;
-  char first = 1;
-  long value;
-
-  for (; pairp(args) && !nilp(args); args = cdr(args)) {
-    if (car(args)->type != nt_integer) {
-      _eval_error = et_type;
-      return NULL;
-    }
-    if (first) {
-      value = car(args)->value.integer;
-      first = 0;
-    } else {
-      if (value > car(args)->value.integer) {
-           result = nil;
-           break;
-      }
-      value = car(args)->value.integer;
-    }
-  }
-  return result;
-}
-
-node_t *builtin_eq(node_t *args) {
-  node_t *result = true;
-  char first = 1;
-  long value;
-
-  for (; pairp(args) && !nilp(args); args = cdr(args)) {
-    if (car(args)->type != nt_integer) {
-      _eval_error = et_type;
-      return NULL;
-    }
     if (!first && value >= car(args)->value.integer) {
       result = nil;
       break;
@@ -771,53 +723,6 @@ node_t *builtin_gt(node_t *args) {
   return result;
 }
 
-node_t *builtin_ge(node_t *args) {
-  node_t *result = true;
-  char first = 1;
-  long value;
-
-  for (; pairp(args) && !nilp(args); args = cdr(args)) {
-    if (car(args)->type != nt_integer) {
-      _eval_error = et_type;
-      return NULL;
-    }
-    if (first) {
-      value = car(args)->value.integer;
-      first = 0;
-    } else {
-      if (value < car(args)->value.integer) {
-           result = nil;
-           break;
-      }
-      value = car(args)->value.integer;
-    }
-  }
-  return result;
-}
-
-node_t *builtin_gt(node_t *args) {
-  node_t *result = true;
-  char first = 1;
-  long value;
-
-  for (; pairp(args) && !nilp(args); args = cdr(args)) {
-    if (car(args)->type != nt_integer) {
-      _eval_error = et_type;
-      return NULL;
-    }
-    if (first) {
-      value = car(args)->value.integer;
-      first = 0;
-    } else {
-      if (value <= car(args)->value.integer) {
-           result = nil;
-           break;
-      }
-      value = car(args)->value.integer;
-    }
-  }
-  return result;
-}
 node_t *builtin_apply(node_t *args) {
   if (nilp(args)) {
     _eval_error = et_arity;
@@ -834,11 +739,7 @@ node_t *builtin_apply(node_t *args) {
 }
 
 static long jiffies;
-node_t *builtin_jiffies(node_t *args) {
-  if (!nilp(args)) {
-    _eval_error = et_arity;
-    return NULL;
-  }
+long jiffy_clock() {
   __asm__("jsr $ffde");
   __asm__("sta %v", jiffies);
   __asm__("stx %v+1", jiffies);
@@ -849,7 +750,15 @@ node_t *builtin_jiffies(node_t *args) {
   __asm__("lda #$00");
   __asm__("sta %v+3", jiffies);
 #endif
-  return make_integer_node(jiffies);
+   return jiffies;
+}
+
+node_t *builtin_jiffies(node_t *args) {
+  if (!nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  return make_integer_node(jiffy_clock());
 }
 node_t *builtin_bitwise_and(node_t *args) {
   node_t *result = make_integer_node(-1);
@@ -929,6 +838,27 @@ node_t *builtin_arithmetic_shift(node_t *args) {
   return make_integer_node(result);
 }
 
+node_t *builtin_display(node_t *args) {
+  print_node(car(args));
+  return nil;
+}
+
+node_t *builtin_zerop(node_t *args) {
+  node_t *result = true;
+  if (nilp(args) || !nilp(cdr(args))) {
+    _eval_error = et_arity;
+    return NULL;
+  }
+  if (car(args)->type != nt_integer) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  if (car(args)->value.integer != 0) {
+     result = nil;
+  }
+  return result;
+}
+
 node_t *builtin_total_symbol_size(node_t *dummy) {
   node_t *result = dummy;
   return make_integer_node(total_symbol_size());
@@ -1002,5 +932,9 @@ void load_builtins(node_t *env) {
                make_builtin_node(builtin_vpeek));
   make_binding(env, make_symbol_node("vpoke"),
                make_builtin_node(builtin_vpoke));
+  make_binding(env, make_symbol_node("display"),
+               make_builtin_node(builtin_display));
+  make_binding(env, make_symbol_node("zero?"),
+               make_builtin_node(builtin_zerop));
 #endif
 }

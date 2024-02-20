@@ -9,5 +9,6 @@ typedef struct spec_t {
 void load_builtins(node_t *env);
 node_t *builtin_banner(node_t *args);
 node_t *builtin_free(node_t *args);
+long jiffy_clock();
 
 #endif

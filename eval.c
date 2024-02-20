@@ -1,4 +1,5 @@
 #include "debug.h"
+#include "builtins.h"
 #include "environment.h"
 #include "eval.h"
 #include "heap.h"
@@ -82,6 +83,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
 
 node_t *eval(node_t *expr, node_t *env) {
   node_t *op, *args;
+  long t1;
   _eval_error = et_ok;
 #ifdef DEBUG
   printf("Into eval:");
