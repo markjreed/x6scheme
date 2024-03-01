@@ -85,10 +85,10 @@ node_t *eval(node_t *expr, node_t *env) {
   node_t *op, *args;
   long t1;
   _eval_error = et_ok;
-#ifdef DEBUG
-  printf("Into eval:");
+  putstr("Into eval(");
+  putlong(expr);
+  putstr("):");
   print_node(expr);
-#endif 
 
   if (expr->type == nt_symbol) {
     node_t *result = lookup(env, expr);

@@ -865,7 +865,9 @@ node_t *builtin_total_symbol_size(node_t *dummy) {
 }
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
-  make_binding(env, make_symbol_node("true"), true = make_symbol_node("#t"));
+  true = make_symbol_node("#t");
+  make_binding(env, make_symbol_node("#t"), true);
+  make_binding(env, make_symbol_node("true"), true);
   make_binding(env, make_symbol_node("#f"), nil);
   make_binding(env, make_symbol_node("false"), nil);
 
