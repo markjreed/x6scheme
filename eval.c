@@ -85,10 +85,12 @@ node_t *eval(node_t *expr, node_t *env) {
   node_t *op, *args;
   long t1;
   _eval_error = et_ok;
+#ifdef DEBUG
   putstr("Into eval(");
   putlong(expr);
   putstr("):");
   print_node(expr);
+#endif 
 
   if (expr->type == nt_symbol) {
     node_t *result = lookup(env, expr);
@@ -135,6 +137,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
       _eval_error = et_ok;
       return car(args);
     } else if (0 == strcasecmp(op->value.symbol->string, "define")
+            || 0 == strcasecmp(op->value.symbol->string, "d")
             || 0 == strcasecmp(op->value.symbol->string, "def")) {
       node_t *sym, *val;
       if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {

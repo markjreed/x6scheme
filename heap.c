@@ -24,9 +24,11 @@ int blocks_available() {
 
 node_t *make_node(node_type_t type) {
   block_t *block;
+#ifdef DEBUG
   putstr("making node type ");
   putlong(type);
   putln("");
+#endif
   if (free_list) {
     block = free_list;
     free_list = free_list->next;
