@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 
-#define HEAP_SIZE 1
+#define HEAP_SIZE 1000
 
 static block_t _heap[HEAP_SIZE];
 static int next_block = HEAP_SIZE - 1;
