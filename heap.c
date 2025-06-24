@@ -1,15 +1,14 @@
 // heap allocator with mark/sweep garbage collecting
 #include "heap.h"
 #include "lists.h"
-#include "nonstdio.h"
 #include "panic.h"
 #include <assert.h>
 #include <stddef.h>
 #include <stdlib.h>
 
-#define HEAP_SIZE 1000
+#define HEAP_SIZE 1024
 
-static block_t _heap[HEAP_SIZE];
+static block_t *_heap = (block_t *)0xA000;
 static int next_block = HEAP_SIZE - 1;
 static block_t *free_list = (block_t *)0;
 static block_t *heap_top = (block_t *)0;
@@ -24,11 +23,6 @@ int blocks_available() {
 
 node_t *make_node(node_type_t type) {
   block_t *block;
-#ifdef DEBUG
-  putstr("making node type ");
-  putlong(type);
-  putln("");
-#endif
   if (free_list) {
     block = free_list;
     free_list = free_list->next;

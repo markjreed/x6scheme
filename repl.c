@@ -7,9 +7,9 @@
 #include "read.h"
 #include "symbol.h"
 #include "types.h"
-//#ifdef DEBUG
+#ifdef DEBUG
 #include <stdio.h>
-//#endif
+#endif
 
 int main() {
   char buffer[81];
@@ -18,9 +18,7 @@ int main() {
   node_t *env = make_env(nil);
 
   (void)builtin_banner(nil);
-  printf("before load_builtins(), %d blocks available\n", blocks_available());
   load_builtins(env);
-  printf("after load_builtins(), %d blocks available\n", blocks_available());
 
   for (;; gc(env)) {
     chrout('>');

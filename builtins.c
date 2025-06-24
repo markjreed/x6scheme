@@ -13,7 +13,6 @@
 #include <stdio.h>
 #endif
 #include <stdlib.h>
-#include "debug.h"
 
 static char colors[] = {144, 5,   28,  159, 156, 30,  31,  158,
                         129, 249, 150, 151, 152, 153, 154, 155};
@@ -740,7 +739,11 @@ node_t *builtin_apply(node_t *args) {
 }
 
 static long jiffies;
-long jiffy_clock() {
+node_t *builtin_jiffies(node_t *args) {
+  if (!nilp(args)) {
+    _eval_error = et_arity;
+    return NULL;
+  }
   __asm__("jsr $ffde");
   __asm__("sta %v", jiffies);
   __asm__("stx %v+1", jiffies);
@@ -751,15 +754,7 @@ long jiffy_clock() {
   __asm__("lda #$00");
   __asm__("sta %v+3", jiffies);
 #endif
-   return jiffies;
-}
-
-node_t *builtin_jiffies(node_t *args) {
-  if (!nilp(args)) {
-    _eval_error = et_arity;
-    return NULL;
-  }
-  return make_integer_node(jiffy_clock());
+  return make_integer_node(jiffies);
 }
 node_t *builtin_bitwise_and(node_t *args) {
   node_t *result = make_integer_node(-1);
@@ -839,41 +834,13 @@ node_t *builtin_arithmetic_shift(node_t *args) {
   return make_integer_node(result);
 }
 
-node_t *builtin_display(node_t *args) {
-  print_node(car(args));
-  return nil;
-}
-
-node_t *builtin_zerop(node_t *args) {
-  node_t *result = true;
-  if (nilp(args) || !nilp(cdr(args))) {
-    _eval_error = et_arity;
-    return NULL;
-  }
-  if (car(args)->type != nt_integer) {
-    _eval_error = et_type;
-    return NULL;
-  }
-  if (car(args)->value.integer != 0) {
-     result = nil;
-  }
-  return result;
-}
-
 node_t *builtin_total_symbol_size(node_t *dummy) {
   node_t *result = dummy;
   return make_integer_node(total_symbol_size());
 }
-
-node_t *builtin_dump_ast(node_t *node) {
-    dump_ast(node, 0);
-}
-
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
-  true = make_symbol_node("#t");
-  make_binding(env, true, true);
-  make_binding(env, make_symbol_node("true"), true);
+  make_binding(env, make_symbol_node("true"), true = make_symbol_node("#t"));
   make_binding(env, make_symbol_node("#f"), nil);
   make_binding(env, make_symbol_node("false"), nil);
 
@@ -940,11 +907,5 @@ void load_builtins(node_t *env) {
                make_builtin_node(builtin_vpeek));
   make_binding(env, make_symbol_node("vpoke"),
                make_builtin_node(builtin_vpoke));
-  make_binding(env, make_symbol_node("display"),
-               make_builtin_node(builtin_display));
-  make_binding(env, make_symbol_node("zero?"),
-               make_builtin_node(builtin_zerop));
-  make_binding(env, make_symbol_node("dump-ast"),
-               make_builtin_node(builtin_dump_ast));
 #endif
 }
