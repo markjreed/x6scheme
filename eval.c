@@ -160,7 +160,9 @@ top:
   /* --- self-evaluating and symbol lookup --- */
   if (expr->type == nt_symbol) {
     result = lookup(env, expr);
+#ifdef DEBUG
     debug_printf("looking up '%s'\n", expr->value.symbol->string);
+#endif
     if (result)
       return result;
     /* Not in the environment: if it names a builtin, materialize a
