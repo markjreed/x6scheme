@@ -44,6 +44,39 @@ static node_t *apply_builtin(node_t *fn, node_t *args) {
 }
 
 /*
+ * Evaluate each element of an argument list, returning a NEW list of the
+ * results.  We must NOT evaluate in place: the argument list is part of a
+ * stored expression (e.g. a lambda body) that is reused on every call, so
+ * overwriting its cars would corrupt the program (replacing parameter
+ * symbols with the values from the first call).
+ *
+ * Returns the fresh list, or NULL with _eval_error set on failure.
+ * A nil argument list yields nil.
+ */
+static node_t *eval_args(node_t *args, node_t *env) {
+  node_t *head, *tail, *val, *cell;
+
+  if (nilp(args))
+    return nil;
+
+  head = nil;
+  tail = nil;
+  while (!nilp(args)) {
+    val = eval(car(args), env);
+    if (!val)
+      return NULL;
+    cell = cons(val, nil);
+    if (nilp(head))
+      head = cell;
+    else
+      cdr(tail) = cell;
+    tail = cell;
+    args = cdr(args);
+  }
+  return head;
+}
+
+/*
  * eval — iterative via goto for tail-call optimization.
  *
  * Any recursive call that is in tail position is replaced with:
@@ -57,7 +90,7 @@ static node_t *apply_builtin(node_t *fn, node_t *args) {
  */
 node_t *eval(node_t *expr, node_t *env) {
   /* All locals declared at top for C89 compliance (cc65). */
-  node_t *op, *args, *result, *sym, *val, *p;
+  node_t *op, *args, *result, *sym, *val;
   node_t *fn, *arg_names, *body;
   symbol_t *opsym;
 
@@ -96,26 +129,14 @@ top:
 
   /* --- already-resolved operator (e.g. ((lambda ...) args)) --- */
   if (op->type == nt_builtin) {
-    /* evaluate args in-place, then call */
-    p = args;
-    while (!nilp(p)) {
-      val = eval(car(p), env);
-      if (!val) return NULL;
-      car(p) = val;
-      p = cdr(p);
-    }
+    args = eval_args(args, env);
+    if (!args && _eval_error) return NULL;
     return apply_builtin(op, args);
   }
 
   if (op->type == nt_closure) {
-    /* evaluate args in-place, then tail-call via goto */
-    p = args;
-    while (!nilp(p)) {
-      val = eval(car(p), env);
-      if (!val) return NULL;
-      car(p) = val;
-      p = cdr(p);
-    }
+    args = eval_args(args, env);
+    if (!args && _eval_error) return NULL;
     fn = op;
     goto apply_closure;
   }
@@ -212,19 +233,14 @@ top:
     goto top;
 
   } else {
-    /* Named function call: look up the operator, evaluate args in-place,
-       then tail-call if it's a closure or call builtin directly. */
+    /* Named function call: look up the operator, evaluate args into a
+       fresh list, then tail-call if it's a closure or call builtin. */
     op = eval(op, env);
     if (!op) return NULL;
 
     if (op->type == nt_builtin) {
-      p = args;
-      while (!nilp(p)) {
-        val = eval(car(p), env);
-        if (!val) return NULL;
-        car(p) = val;
-        p = cdr(p);
-      }
+      args = eval_args(args, env);
+      if (!args && _eval_error) return NULL;
       return apply_builtin(op, args);
     }
 
@@ -233,13 +249,8 @@ top:
       return NULL;
     }
 
-    p = args;
-    while (!nilp(p)) {
-      val = eval(car(p), env);
-      if (!val) return NULL;
-      car(p) = val;
-      p = cdr(p);
-    }
+    args = eval_args(args, env);
+    if (!args && _eval_error) return NULL;
     fn = op;
     goto apply_closure;
   }

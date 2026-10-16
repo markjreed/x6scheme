@@ -45,11 +45,6 @@ typedef struct node_t {
   } value;
 } node_t;
 
-typedef struct jump_t {
-  char jmp_opcode;
-  uint16_t address;
-} jump_t;
-
 node_t *make_node(node_type_t type);
 node_t *make_integer_node(const long value);
 node_t *make_symbol_node(const char *value);

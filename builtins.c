@@ -8,6 +8,7 @@
 #if defined(__CX16__)
 #include <cx16.h>
 #endif
+#include <6502.h>
 #include <stdint.h>
 #include <stdlib.h>
 #ifdef DEBUG
@@ -445,11 +446,24 @@ uint8_t get_byte(node_t *args) {
   return value;
 }
 
-uint8_t sys_acc = 0, sys_xreg = 0, sys_yreg = 0, sys_psr = 0;
-jump_t sys_jump = {76, 0x0000};
-
+/*
+ * (sys addr [a [x [y [flags]]]])
+ *
+ * Call an arbitrary machine-code address with the CPU registers and flags
+ * set from the (optional) arguments, and return a list of the register and
+ * flag values on return: (a x y flags).
+ *
+ * Uses cc65's library routine _sys() (from <6502.h>) instead of a
+ * hand-rolled inline-asm trampoline.  _sys handles the calling convention
+ * correctly: it preserves the special B/unused status bits, restores a
+ * clean flag state afterwards, and is the same mechanism cc65's own runtime
+ * uses to call machine-code routines.  The hand-rolled plp/php trampoline
+ * was the source of the register/flag corruption on return.
+ */
 node_t *builtin_sys(node_t *args) {
   node_t *p;
+  struct regs r;
+
   if (nilp(args)) {
 #ifdef DEBUG
 printf("arity error %s:%d", __FILE__, __LINE__);
@@ -466,30 +480,33 @@ printf("arity error %s:%d", __FILE__, __LINE__);
     _eval_error = et_range;
     return NULL;
   }
-  sys_jump.address = p->value.integer;
+
+  /* Clean defaults each call: flags = 0 => interrupts on, decimal off. */
+  r.a = 0;
+  r.x = 0;
+  r.y = 0;
+  r.flags = 0;
+  r.pc = (unsigned)(p->value.integer & 0xffffL);
+
   args = cdr(args);
   if (!nilp(args)) {
-    sys_acc = get_byte(args);
-    if (_eval_error)
-      return NULL;
+    r.a = get_byte(args);
+    if (_eval_error) return NULL;
     args = cdr(args);
   }
   if (!nilp(args)) {
-    sys_xreg = get_byte(args);
-    if (_eval_error)
-      return NULL;
+    r.x = get_byte(args);
+    if (_eval_error) return NULL;
     args = cdr(args);
   }
   if (!nilp(args)) {
-    sys_yreg = get_byte(args);
-    if (_eval_error)
-      return NULL;
+    r.y = get_byte(args);
+    if (_eval_error) return NULL;
     args = cdr(args);
   }
   if (!nilp(args)) {
-    sys_psr = get_byte(args);
-    if (_eval_error)
-      return NULL;
+    r.flags = get_byte(args);
+    if (_eval_error) return NULL;
     args = cdr(args);
   }
   if (!nilp(args)) {
@@ -499,32 +516,13 @@ printf("arity error %s:%d", __FILE__, __LINE__);
     _eval_error = et_arity;
     return NULL;
   }
-  /* Set up registers + flags, call through the trampoline, then save
-     the returned registers + flags.  This MUST be a single __asm__ block:
-     with -O, cc65 treats separate __asm__ statements as independent and
-     will delete a "dead" `lda sys_psr` whose only consumer is the
-     following `pha`, corrupting the stack that `plp` then pops. */
-  __asm__("lda %v\n"      /* A = saved processor status */
-          "\tpha\n"       /* stash it for plp below */
-          "\tlda %v\n"    /* A = accumulator argument */
-          "\tldx %v\n"    /* X register argument */
-          "\tldy %v\n"    /* Y register argument */
-          "\tplp\n"       /* restore flags from stashed status */
-          "\tjsr %v\n"    /* JSR into the {JMP addr} trampoline */
-          "\tphp\n"       /* capture returned flags */
-          "\tcld\n"       /* defensively clear decimal mode */
-          "\tsta %v\n"    /* save returned accumulator */
-          "\tstx %v\n"    /* save returned X */
-          "\tsty %v\n"    /* save returned Y */
-          "\tpla\n"       /* retrieve captured flags */
-          "\tsta %v",     /* save returned processor status */
-          sys_psr, sys_acc, sys_xreg, sys_yreg,
-          sys_jump, sys_acc, sys_xreg, sys_yreg, sys_psr);
 
-  p = cons(make_integer_node((long)sys_acc),
-           cons(make_integer_node((long)sys_xreg),
-                cons(make_integer_node((long)sys_yreg),
-                     cons(make_integer_node((long)sys_psr), nil))));
+  _sys(&r);  /* call r.pc with A/X/Y/flags; results written back into r */
+
+  p = cons(make_integer_node((long)r.a),
+           cons(make_integer_node((long)r.x),
+                cons(make_integer_node((long)r.y),
+                     cons(make_integer_node((long)r.flags), nil))));
   return p;
 }
 
