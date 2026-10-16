@@ -106,13 +106,18 @@ top:
   if (expr->type == nt_symbol) {
     result = lookup(env, expr);
     debug_printf("looking up '%s'\n", expr->value.symbol->string);
-    if (!result) {
-      _eval_error = et_undefined;
-      putstr("undefined symbol is:"); print_node(expr);
-      _undefined_symbol = expr;
-      return NULL;
-    }
-    return result;
+    if (result)
+      return result;
+    /* Not in the environment: if it names a builtin, materialize a
+       builtin node on demand (so builtins can be passed as values, e.g.
+       (apply + '(1 2))). This is the only place a builtin node is ever
+       allocated, and only when a builtin is used as a first-class value. */
+    if (expr->value.symbol->builtin)
+      return make_builtin_node(expr->value.symbol->builtin);
+    _eval_error = et_undefined;
+    putstr("undefined symbol is:"); print_node(expr);
+    _undefined_symbol = expr;
+    return NULL;
   }
 
   if (expr->type != nt_pair) {
@@ -233,10 +238,25 @@ top:
     goto top;
 
   } else {
-    /* Named function call: look up the operator, evaluate args into a
-       fresh list, then tail-call if it's a closure or call builtin. */
-    op = eval(op, env);
-    if (!op) return NULL;
+    /* Named function call. Resolve the operator in this order:
+         1. a binding in the environment (lets users shadow/define)
+         2. the symbol's builtin function pointer (zero-heap builtins)
+       then evaluate args into a fresh list and apply. */
+    result = lookup(env, op);
+    if (result) {
+      op = result;
+    } else if (opsym->builtin) {
+      /* Builtin not shadowed by an env binding: call it directly,
+         no builtin node ever allocated. */
+      args = eval_args(args, env);
+      if (!args && _eval_error) return NULL;
+      return opsym->builtin(args);
+    } else {
+      _eval_error = et_undefined;
+      putstr("undefined symbol is:"); print_node(op);
+      _undefined_symbol = op;
+      return NULL;
+    }
 
     if (op->type == nt_builtin) {
       args = eval_args(args, env);

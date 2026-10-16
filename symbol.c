@@ -25,11 +25,10 @@ char issymalpha(char ch) {
   return result;
 }
 
-symbol_t *intern(const char *string) {
-  symbol_t *p;
+/* Compute whether a symbol name needs |pipe| quoting when printed. */
+static char compute_needs_pipes(const char *string) {
+  const char *s = string;
   char needs_pipes;
-  char *s = (char *)string;
-
   if (!(needs_pipes = !issymalpha(*s++))) {
     while (*s) {
       if (!issymalpha(*s) && !isdigit(*s)) {
@@ -39,18 +38,54 @@ symbol_t *intern(const char *string) {
       s++;
     }
   }
+  return needs_pipes;
+}
+
+/* Find an existing interned symbol matching 'string', or NULL. */
+static symbol_t *find_symbol(const char *string, char needs_pipes) {
+  symbol_t *p;
   for (p = symbols; p; p = p->next) {
     if (needs_pipes == p->needs_pipes) {
-      if (0==strcmp(p->string, string) ||
-           (!needs_pipes && 0==strcasecmp(p->string, string)))
-      return p;
+      if (0 == strcmp(p->string, string) ||
+          (!needs_pipes && 0 == strcasecmp(p->string, string)))
+        return p;
     }
   }
-  p = (symbol_t *)malloc(sizeof(symbol_t));
-  p->string = s = strdup(string);
+  return (symbol_t *)0;
+}
+
+/* Allocate and link a new symbol. If 'copy' is set, strdup the name;
+   otherwise store the pointer directly (for static string literals). */
+static symbol_t *new_symbol(const char *string, char needs_pipes, char copy) {
+  symbol_t *p = (symbol_t *)malloc(sizeof(symbol_t));
+  p->string = copy ? strdup(string) : (char *)string;
   p->needs_pipes = needs_pipes;
+  p->builtin = (function_t)0;
   p->next = symbols;
   symbols = p;
+  return p;
+}
+
+symbol_t *intern(const char *string) {
+  char needs_pipes = compute_needs_pipes(string);
+  symbol_t *p = find_symbol(string, needs_pipes);
+  if (p)
+    return p;
+  return new_symbol(string, needs_pipes, 1 /* copy */);
+}
+
+/*
+ * Register a builtin: intern its (static, literal) name and attach the
+ * function pointer.  Costs no node-heap blocks — the binding lives in the
+ * symbol itself.  The name is NOT strdup'd, since builtin names are string
+ * literals that live in program space for the life of the program.
+ */
+symbol_t *intern_builtin(const char *string, function_t fn) {
+  char needs_pipes = compute_needs_pipes(string);
+  symbol_t *p = find_symbol(string, needs_pipes);
+  if (!p)
+    p = new_symbol(string, needs_pipes, 0 /* don't copy literal */);
+  p->builtin = fn;
   return p;
 }
 

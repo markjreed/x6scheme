@@ -1,0 +1,76 @@
+#include "argcheck.h"
+#include "eval.h"
+#include "lists.h"
+#include "types.h"
+
+/* Does 'node' satisfy spec type char 't'? 'a' = any. */
+int spec_type_ok(node_t *node, char t) {
+  switch (t) {
+  case 'i': return node->type == nt_integer;
+  case 's': return node->type == nt_symbol;
+  case 'p': return node->type == nt_pair || node->type == nt_nil;
+  case 'a': return 1;
+  default:  return 1;
+  }
+}
+
+int check_args(node_t *args, const char *spec) {
+  const char *s = spec;
+  char t;
+
+  while (*s) {
+    if (*s == '?') {
+      /* Optional single argument of the following type. */
+      t = *++s;
+      if (!t)
+        break;              /* malformed spec; treat as done */
+      ++s;
+      if (nilp(args))
+        return 1;           /* absent is fine */
+      if (!spec_type_ok(car(args), t)) {
+        _eval_error = et_type;
+        return 0;
+      }
+      args = cdr(args);
+      /* After an optional arg, nothing more is required; but allow the
+         spec to continue describing further optionals. */
+      continue;
+    }
+
+    if (*s == '*') {
+      /* Variadic rest: zero or more of the following type. */
+      t = *++s;
+      if (!t)
+        break;
+      ++s;
+      while (!nilp(args)) {
+        if (!spec_type_ok(car(args), t)) {
+          _eval_error = et_type;
+          return 0;
+        }
+        args = cdr(args);
+      }
+      /* '*' consumes everything; anything after it in the spec is ignored. */
+      return 1;
+    }
+
+    /* Required argument of type *s. */
+    t = *s++;
+    if (nilp(args)) {
+      _eval_error = et_arity;
+      return 0;
+    }
+    if (!spec_type_ok(car(args), t)) {
+      _eval_error = et_type;
+      return 0;
+    }
+    args = cdr(args);
+  }
+
+  /* Spec exhausted: any leftover args are an arity error. */
+  if (!nilp(args)) {
+    _eval_error = et_arity;
+    return 0;
+  }
+  return 1;
+}

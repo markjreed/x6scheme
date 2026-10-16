@@ -1,4 +1,4 @@
-x6scheme: repl.c builtins.c chomp.c debug.c environment.c eval.c lists.c read.c symbol.c types.c heap.c panic.c nonstdio.c
+x6scheme: repl.c builtins.c argcheck.c chomp.c debug.c environment.c eval.c lists.c read.c symbol.c types.c heap.c panic.c nonstdio.c
 	cl65 -I. $${DEBUG:+-DDEBUG=1} -O -t cx16 -o $@ $^
 
 debug: clean

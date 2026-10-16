@@ -27,13 +27,14 @@ typedef struct pair_t {
   struct node_t *cdr;
 } pair_t;
 
+typedef struct node_t *(*function_t)();
+
 typedef struct symbol_t {
   char *string;
   struct symbol_t *next;
+  function_t builtin;   /* non-NULL => this symbol names a builtin function */
   char needs_pipes;
 } symbol_t;
-
-typedef struct node_t *(*function_t)();
 
 typedef struct node_t {
   node_type_t type;
