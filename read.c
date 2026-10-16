@@ -24,6 +24,15 @@ void init_parser(char *const string) {
   index = 0;
 }
 
+/* Append more input to the existing buffer (in place) and clear the error
+   so read_node() can continue from where it left off.
+   'more' must point into the same buffer at the current write position —
+   the REPL handles the actual strcat; we just reset the error state. */
+void extend_parser(char *const more) {
+  (void)more;  /* buffer pointer unchanged; content already appended */
+  _error = et_ok;
+}
+
 #define isspace(c) ((c) == ' ' || (c) == '\t' || (c) == 160)
 void skip_space() {
   while (buffer[index] && isspace(buffer[index])) {
@@ -162,7 +171,7 @@ node_t *read_list(char skip) {
   if (!skip && buffer[index] != '(') {
     _error = et_syntax;
   } else if (!buffer[index]) {
-    _error = et_syntax;
+    _error = et_incomplete;
   }
   if (!_error) {
 
@@ -183,7 +192,6 @@ node_t *read_list(char skip) {
     } else {
       list = make_node(nt_pair);
       if (!(car(list) = read_node())) {
-        free(list);
         _error = et_syntax;
         list = NULL;
       }
@@ -199,7 +207,7 @@ node_t *read_list(char skip) {
       if (!_error) {
         skip_space();
         if (!buffer[index]) {
-          _error = et_syntax;
+          _error = et_incomplete;
           list = NULL;
         } else {
           if (buffer[index] == ')') {
@@ -230,7 +238,6 @@ node_t *read_list(char skip) {
   printf("improper list: setting cdr to read_node()\n");
 #endif
             if (!(cdr(list) = read_node())) {
-              free(list);
               _error = et_syntax;
               list = NULL;
             }
@@ -242,7 +249,6 @@ node_t *read_list(char skip) {
   printf("proper list: setting cdr to read_list(1)\n");
 #endif
             if (!(cdr(list) = read_list(1))) {
-              free(list);
               _error = et_syntax;
               list = NULL;
             } else {
@@ -289,7 +295,6 @@ node_t *read_integer(char base) {
     }
     if (digit < 0 || digit >= base) {
       _error = et_range;
-      free(node);
       return NULL;
     }
     node->value.integer = node->value.integer * base + digit;

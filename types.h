@@ -13,12 +13,13 @@ typedef char node_type_t;
 extern char *node_types[];
 
 typedef char error_t;
-#define  et_ok        0
-#define  et_syntax    1
-#define  et_arity     2
-#define  et_type      3
-#define  et_undefined 4
-#define  et_range     5
+#define  et_ok         0
+#define  et_syntax     1
+#define  et_arity      2
+#define  et_type       3
+#define  et_undefined  4
+#define  et_range      5
+#define  et_incomplete 6  /* expression spans multiple lines; need more input */
 
 struct node_t;
 typedef struct pair_t {

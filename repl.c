@@ -10,9 +10,16 @@
 #ifdef DEBUG
 #include <stdio.h>
 #endif
+#include <string.h>
+
+/* Total input buffer. Large enough for multi-line expressions.
+   80 chars per line * up to 8 continuation lines = 640 + some slack. */
+#define INPUT_BUF_SIZE 640
 
 int main() {
-  char buffer[81];
+  char buffer[INPUT_BUF_SIZE];
+  char *tail;       /* points to end of current content for appending */
+  char linebuf[81]; /* scratch buffer for one line of input */
   node_t *result = (node_t *)0;
   node_t *expr;
   node_t *env = make_env(nil);
@@ -22,24 +29,43 @@ int main() {
   eval_init();
 
   for (;; gc(env)) {
+    /* --- Read first line --- */
     chrout('>');
     chrout(' ');
-    if (!getline(buffer, sizeof(buffer)))
+    if (!getline(linebuf, sizeof(linebuf)))
       break;
-    chomp(buffer);
-#ifdef DEBUG
-printf("line read: %s\n", buffer);
-#endif
-    if (buffer[0] == '>') {
-      init_parser(buffer+1);
-    } else {
-      init_parser(buffer);
-    }
-    while (
-#ifdef DEBUG
-    printf("top of repl\n"),
-#endif
-           expr = read_node()) {
+    chomp(linebuf);
+
+    /* Strip leading '>' (paste-back mode) */
+    if (linebuf[0] == '>')
+      strcpy(buffer, linebuf + 1);
+    else
+      strcpy(buffer, linebuf);
+
+    init_parser(buffer);
+
+    /* --- Read + continue loop --- */
+    for (;;) {
+      expr = read_node();
+
+      if (parse_error() == et_incomplete) {
+        /* Expression isn't finished — prompt for another line. */
+        tail = buffer + strlen(buffer);
+        if (tail < buffer + INPUT_BUF_SIZE - 2) {
+          *tail++ = ' ';   /* separate tokens across line boundary */
+          *tail   = '\0';
+        }
+        putstr(".. ");
+        if (!getline(tail, (int)(buffer + INPUT_BUF_SIZE - tail)))
+          break;
+        chomp(tail);
+        extend_parser(tail);
+        continue;  /* retry read_node from the same position */
+      }
+
+      if (!expr)
+        break;  /* et_ok + NULL = end of input on this buffer */
+
 #ifdef DEBUG
       print_node(expr);
 #endif
@@ -47,6 +73,8 @@ printf("line read: %s\n", buffer);
       if (!result)
         break;
     }
+
+    /* --- Error reporting --- */
     if (parse_error() == et_syntax) {
       putln("Syntax error");
       continue;
@@ -68,7 +96,7 @@ printf("line read: %s\n", buffer);
       putln("Wrong argument type");
       break;
     case et_undefined:
-      putstr("Undefined symbol:");
+      putstr("Undefined symbol: ");
       print_node(undefined_symbol());
       break;
     case et_range:
