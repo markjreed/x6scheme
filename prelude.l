@@ -68,9 +68,10 @@
 
 ; (Trimmed from the prelude to save heap: list-ref, member, cadddr, foldr.
 ;  Re-add if needed — they cost ~15-40 heap blocks each.)
-
-; NOTE: the register-access (r, r@, r!), call machinery (call, callsys),
-; and graphics routines (screen, gr, frame, rect, ring, oval, line) used to
-; live here but are now zero-heap C builtins (see builtins.c). They poke the
-; KERNAL parameter words at zero-page 2,4,6,... and invoke the routine
-; directly — far cheaper than the old arg! per-element recursion.
+(def even? (lambda (n) (zero? (mod n 2))))
+(def odd? (lambda (n) (not (even? n))))
+(def fib (lambda (n) 
+    (if (< n 0) 
+        (if (even? n) (- (fib (- n))) (fib (- n)))
+        (if (< n 2) n
+            (+ (fib (- n 1)) (fib (- n 2)))))))
