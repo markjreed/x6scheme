@@ -1,6 +1,7 @@
 #include "types.h"
 
 extern error_t _eval_error;
+void eval_init(void);
 node_t *eval(node_t *expr, node_t *env);
 node_t *apply(node_t *fn, node_t *args);
 void free_list(node_t *list);

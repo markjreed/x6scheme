@@ -2,7 +2,6 @@
 #include "lists.h"
 #include "nonstdio.h"
 #include "types.h"
-#include <stdlib.h>
 static node_t nil_node = {nt_nil};
 node_t *const nil = &nil_node;
 
@@ -21,8 +20,6 @@ int length(node_t *head) {
 }
   
 void pnhelper(node_t *head, char level) {
-  node_t *p = head;
-  char new_tail = 0;
   char *s;
 
   if (!head)

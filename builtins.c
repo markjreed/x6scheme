@@ -9,10 +9,10 @@
 #include <cx16.h>
 #endif
 #include <stdint.h>
+#include <stdlib.h>
 #ifdef DEBUG
 #include <stdio.h>
 #endif
-#include <stdlib.h>
 
 static char colors[] = {144, 5,   28,  159, 156, 30,  31,  158,
                         129, 249, 150, 151, 152, 153, 154, 155};
@@ -133,8 +133,8 @@ printf("arity error %s:%d", __FILE__, __LINE__);
     _eval_error = et_arity;
     return NULL;
   }
-  result->value.integer =
-      blocks_available() * sizeof(block_t) + _heapmaxavail();
+  result->value.integer = (long)blocks_available() * (long)sizeof(block_t)
+                        + (long)__heapmaxavail();
   return result;
 }
 
@@ -199,7 +199,6 @@ node_t *builtin_add(node_t *args) {
   for (p = args; !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
-      free(result);
       return NULL;
     }
     result->value.integer += car(p)->value.integer;
@@ -213,7 +212,6 @@ node_t *builtin_mul(node_t *args) {
   for (p = args; !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
-      free(result);
       return NULL;
     }
     result->value.integer *= car(p)->value.integer;
@@ -240,7 +238,6 @@ printf("arity error %s:%d", __FILE__, __LINE__);
   for (; !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
-      free(result);
       return NULL;
     }
     result->value.integer -= car(p)->value.integer;
@@ -267,7 +264,6 @@ printf("arity error %s:%d", __FILE__, __LINE__);
   for (; !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
-      free(result);
       return NULL;
     }
     result->value.integer /= car(p)->value.integer;
@@ -288,7 +284,6 @@ printf("arity error %s:%d", __FILE__, __LINE__);
   for (p=cdr(args); !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
-      free(result);
       return NULL;
     }
     result->value.integer %= car(p)->value.integer;
@@ -572,7 +567,7 @@ node_t *builtin_call(node_t *args) {
   }
   axyp = builtin_sys(cons(addr, axyp));
   regs = nil;
-  for (reg=(int16_t *)32; reg>=0; --reg) {
+  for (reg=(int16_t *)32; ; --reg) {
     regs = cons(make_integer_node((long)*((uint16_t *)reg)), regs);
     if (0 == reg)
       break;
@@ -762,7 +757,6 @@ node_t *builtin_bitwise_and(node_t *args) {
   for (p = args; !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
-      free(result);
       return NULL;
     }
     result->value.integer &= car(p)->value.integer;
@@ -776,7 +770,6 @@ node_t *builtin_bitwise_ior(node_t *args) {
   for (p = args; !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
-      free(result);
       return NULL;
     }
     result->value.integer |= car(p)->value.integer;
@@ -790,7 +783,6 @@ node_t *builtin_bitwise_xor(node_t *args) {
   for (p = args; !nilp(p); p = cdr(p)) {
     if (car(p)->type != nt_integer) {
       _eval_error = et_type;
-      free(result);
       return NULL;
     }
     result->value.integer ^= car(p)->value.integer;
@@ -810,6 +802,9 @@ node_t *builtin_bitwise_not(node_t *args) {
   return make_integer_node(~car(args)->value.integer);
 }
 
+/* Simple abs implementation for 6502 (no stdlib.h guarantee) */
+static long my_abs(long x) { return x < 0 ? -x : x; }
+
 node_t *builtin_arithmetic_shift(node_t *args) {
   long integer, bit_count, result;
   if (nilp(args) || nilp(cdr(args)) || !nilp(cddr(args))) {
@@ -827,7 +822,7 @@ node_t *builtin_arithmetic_shift(node_t *args) {
     result = 0;
   }
   else if (bit_count < 0) {
-    result = integer >> abs(bit_count);
+    result = integer >> my_abs(bit_count);
   } else {
     result = integer << bit_count;
   }
@@ -866,7 +861,7 @@ void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("bitwise-xor"),
                make_builtin_node(builtin_bitwise_xor));
   make_binding(env, make_symbol_node("bitwise-not"),
-               make_builtin_node(builtin_bitwise_xor));
+               make_builtin_node(builtin_bitwise_not));
   make_binding(env, make_symbol_node("call"),
                make_builtin_node(builtin_call));
   make_binding(env, make_symbol_node("car"),
@@ -898,8 +893,6 @@ void load_builtins(node_t *env) {
                make_builtin_node(builtin_poke));
   make_binding(env, make_symbol_node("sys"),
                make_builtin_node(builtin_sys));
-  make_binding(env, make_symbol_node("call"),
-               make_builtin_node(builtin_call));
 #if defined(__CX16__)
   make_binding(env, make_symbol_node("screen-mode"),
                make_builtin_node(builtin_screen_mode));

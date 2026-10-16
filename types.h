@@ -27,7 +27,7 @@ typedef struct pair_t {
 } pair_t;
 
 typedef struct symbol_t {
-  unsigned char *string;
+  char *string;
   struct symbol_t *next;
   char needs_pipes;
 } symbol_t;

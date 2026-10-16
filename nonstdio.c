@@ -1,9 +1,9 @@
 /* implement the I/O primitives we need so that we don't bloat our code with
  * stdio
  */
-// input/output primitives
 #include "nonstdio.h"
 #include <cbm.h>
+#include <stdlib.h>
 
 // clear ST since we aren't using the libc routines that do so automatically
 void init_io() {
@@ -18,13 +18,12 @@ void init_io() {
 
 void chrout(unsigned char ch) { cbm_k_bsout(ch); }
 
-void putstr(unsigned char *s) {
-  register char *ptr = s;
+void putstr(char *s) {
   while (*s)
     chrout(*s++);
 }
 
-void putln(unsigned char *s) {
+void putln(char *s) {
   putstr(s);
   chrout('\n');
 }

@@ -1,12 +1,20 @@
-int chrin(void);
-void chrout(unsigned char ch);
-int getin(void);
-char *getline(char *buffer, int size);
+/* Non-stdio I/O primitives to avoid pulling in the full stdio library. */
+#ifndef _NONSTDIO_H_
+#define _NONSTDIO_H_ 1
+#include <stdint.h>
+
 void init_io(void);
+void chrout(unsigned char ch);
+void putstr(char *s);
+void putln(char *s);
+int getin(void);
+int chrin(void);
+char *getline(char *buffer, int size);
 void putb_hex(unsigned char val, unsigned char with_dollar);
-void putln(unsigned char *s);
 void putlong(long value);
-void putstr(unsigned char *s);
+
 #ifndef NULL
 #define NULL 0
+#endif
+
 #endif

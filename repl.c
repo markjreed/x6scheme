@@ -19,6 +19,7 @@ int main() {
 
   (void)builtin_banner(nil);
   load_builtins(env);
+  eval_init();
 
   for (;; gc(env)) {
     chrout('>');

@@ -11,36 +11,281 @@
 #include <stdio.h>
 #endif
 #include <stdlib.h>
-#include <string.h>
 
 error_t _eval_error;
 node_t *_undefined_symbol;
+
+/* Pre-interned special-form symbols for fast pointer-comparison dispatch. */
+static symbol_t *sym_quote;
+static symbol_t *sym_define;
+static symbol_t *sym_def;
+static symbol_t *sym_set;
+static symbol_t *sym_lambda;
+static symbol_t *sym_amp;
+static symbol_t *sym_if;
+
+void eval_init(void) {
+  sym_quote  = intern("quote");
+  sym_define = intern("define");
+  sym_def    = intern("def");
+  sym_set    = intern("set!");
+  sym_lambda = intern("lambda");
+  sym_amp    = intern("&");
+  sym_if     = intern("if");
+}
 
 error_t eval_error() { return _eval_error; }
 
 node_t *undefined_symbol() { return _undefined_symbol; }
 
-// make a shallow copy of a node/list
-node_t *copy_list(node_t *list) {
-  node_t *a, *p;
-
-  if (nilp(list))
-    return nil;
-
-  if (!listp(list))
-    return list;
-
-  a = cons(car(list), nil);
-  p = a;
-  list = cdr(list);
-  while (!nilp(list)) {
-    cdr(p) = cons(car(list), nil);
-    p = cdr(p);
-    list = cdr(list);
-  }
-  return a;
+/* apply a builtin directly — no TCO needed, it's a C call */
+static node_t *apply_builtin(node_t *fn, node_t *args) {
+  return (fn->value.function)(args);
 }
 
+/*
+ * eval — iterative via goto for tail-call optimization.
+ *
+ * Any recursive call that is in tail position is replaced with:
+ *   expr = <new-expr>; env = <new-env>; goto top;
+ *
+ * This covers:
+ *   - both branches of (if ...)
+ *   - all but the last expression in a lambda body (non-tail, still recurse)
+ *   - the last expression in a lambda body (tail, loop back)
+ *   - a direct closure call whose operator is already resolved
+ */
+node_t *eval(node_t *expr, node_t *env) {
+  /* All locals declared at top for C89 compliance (cc65). */
+  node_t *op, *args, *result, *sym, *val, *p;
+  node_t *fn, *arg_names, *body;
+  symbol_t *opsym;
+
+top:
+  _eval_error = et_ok;
+
+#ifdef DEBUG
+  printf("Into eval:");
+  print_node(expr);
+#endif
+
+  /* --- self-evaluating and symbol lookup --- */
+  if (expr->type == nt_symbol) {
+    result = lookup(env, expr);
+    debug_printf("looking up '%s'\n", expr->value.symbol->string);
+    if (!result) {
+      _eval_error = et_undefined;
+      putstr("undefined symbol is:"); print_node(expr);
+      _undefined_symbol = expr;
+      return NULL;
+    }
+    return result;
+  }
+
+  if (expr->type != nt_pair) {
+    return expr;  /* integer, builtin, closure — self-evaluating */
+  }
+
+  if (!listp(expr)) {
+    _eval_error = et_syntax;
+    return NULL;
+  }
+
+  op   = car(expr);
+  args = cdr(expr);
+
+  /* --- already-resolved operator (e.g. ((lambda ...) args)) --- */
+  if (op->type == nt_builtin) {
+    /* evaluate args in-place, then call */
+    p = args;
+    while (!nilp(p)) {
+      val = eval(car(p), env);
+      if (!val) return NULL;
+      car(p) = val;
+      p = cdr(p);
+    }
+    return apply_builtin(op, args);
+  }
+
+  if (op->type == nt_closure) {
+    /* evaluate args in-place, then tail-call via goto */
+    p = args;
+    while (!nilp(p)) {
+      val = eval(car(p), env);
+      if (!val) return NULL;
+      car(p) = val;
+      p = cdr(p);
+    }
+    fn = op;
+    goto apply_closure;
+  }
+
+  /* --- special forms and symbol-headed expressions --- */
+  if (op->type != nt_symbol) {
+    _eval_error = et_syntax;
+    return NULL;
+  }
+
+  opsym = op->value.symbol;
+
+  if (opsym == sym_quote) {
+    if (nilp(args) || !nilp(cdr(args))) {
+#ifdef DEBUG
+      printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
+      _eval_error = et_arity;
+      return NULL;
+    }
+    return car(args);
+
+  } else if (opsym == sym_define || opsym == sym_def) {
+    if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
+#ifdef DEBUG
+      printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
+      _eval_error = et_arity;
+      return NULL;
+    }
+    sym = car(args);
+    if (sym->type != nt_symbol) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    val = eval(cadr(args), env);
+    if (!val) return NULL;
+    _eval_error = make_binding(env, sym, val);
+    if (_eval_error) return NULL;
+    return sym;
+
+  } else if (opsym == sym_set) {
+    if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
+#ifdef DEBUG
+      printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
+      _eval_error = et_arity;
+      return NULL;
+    }
+    sym = car(args);
+    result = lookup(env, sym);
+    if (!result) {
+      _eval_error = et_undefined;
+      putstr("undefined symbol is:"); print_node(sym);
+      _undefined_symbol = sym;
+      return NULL;
+    }
+    val = eval(cadr(args), env);
+    if (!val) return NULL;
+    _eval_error = set_binding(env, sym, val);
+    if (_eval_error) {
+      _undefined_symbol = sym;
+      return NULL;
+    }
+    return result;
+
+  } else if (opsym == sym_lambda || opsym == sym_amp) {
+    if (nilp(args) || nilp(cdr(args))) {
+#ifdef DEBUG
+      printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
+      _eval_error = et_arity;
+      return NULL;
+    }
+    return make_closure_node(env, car(args), cdr(args));
+
+  } else if (opsym == sym_if) {
+    /* Check for exactly 3 args without calling length(). */
+    if (nilp(args) || nilp(cdr(args)) || nilp(cddr(args)) || !nilp(cdr(cddr(args)))) {
+#ifdef DEBUG
+      printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
+      _eval_error = et_arity;
+      return NULL;
+    }
+    /* Tail call: evaluate condition, then loop on the chosen branch. */
+    result = eval(car(args), env);
+    if (!result && _eval_error) return NULL;
+    if (!nilp(result)) {
+      expr = cadr(args);
+    } else {
+      expr = caddr(args);
+    }
+    goto top;
+
+  } else {
+    /* Named function call: look up the operator, evaluate args in-place,
+       then tail-call if it's a closure or call builtin directly. */
+    op = eval(op, env);
+    if (!op) return NULL;
+
+    if (op->type == nt_builtin) {
+      p = args;
+      while (!nilp(p)) {
+        val = eval(car(p), env);
+        if (!val) return NULL;
+        car(p) = val;
+        p = cdr(p);
+      }
+      return apply_builtin(op, args);
+    }
+
+    if (op->type != nt_closure) {
+      _eval_error = et_type;
+      return NULL;
+    }
+
+    p = args;
+    while (!nilp(p)) {
+      val = eval(car(p), env);
+      if (!val) return NULL;
+      car(p) = val;
+      p = cdr(p);
+    }
+    fn = op;
+    goto apply_closure;
+  }
+
+  /*
+   * apply_closure: bind formals to already-evaluated args, then
+   * iterate through the body, looping back to top for the last form.
+   * This is where lambda tail calls get their TCO.
+   */
+apply_closure:
+  /* fn = closure node: (captured-env . (formals . body...)) */
+  env = make_env(car(fn));
+  for (arg_names = cadr(fn); !nilp(arg_names); arg_names = cdr(arg_names)) {
+    if (nilp(args)) {
+#ifdef DEBUG
+      printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
+      _eval_error = et_arity;
+      return NULL;
+    }
+    make_binding(env, car(arg_names), car(args));
+    args = cdr(args);
+  }
+  if (!nilp(args)) {
+#ifdef DEBUG
+    printf("arity error %s:%d", __FILE__, __LINE__);
+#endif
+    _eval_error = et_arity;
+    return NULL;
+  }
+  /* Evaluate all but the last body form normally (non-tail). */
+  body = cddr(fn);
+  while (!nilp(cdr(body))) {
+    result = eval(car(body), env);
+    if (!result) return NULL;
+    body = cdr(body);
+  }
+  /* Last body form: tail call — loop back to top. */
+  expr = car(body);
+  goto top;
+}
+
+/*
+ * apply — kept for external callers (builtins.c uses it).
+ * Internally eval uses apply_closure directly via goto.
+ */
 node_t *apply(node_t *fn, node_t *args) {
   node_t *env, *arg_names, *body, *result;
 
@@ -51,13 +296,11 @@ node_t *apply(node_t *fn, node_t *args) {
   if (fn->type == nt_builtin)
     return (fn->value.function)(args);
 
+  /* For the external apply (e.g. builtin_apply), we still recurse into
+     eval for the body — TCO inside eval handles any tail calls within. */
   env = make_env(car(fn));
-  for (arg_names = cadr(fn); !nilp(arg_names);
-       arg_names = cdr(arg_names)) {
+  for (arg_names = cadr(fn); !nilp(arg_names); arg_names = cdr(arg_names)) {
     if (nilp(args)) {
-#ifdef DEBUG
-printf("arity error %s:%d", __FILE__, __LINE__);
-#endif
       _eval_error = et_arity;
       return NULL;
     }
@@ -65,161 +308,13 @@ printf("arity error %s:%d", __FILE__, __LINE__);
     args = cdr(args);
   }
   if (!nilp(args)) {
-#ifdef DEBUG
-printf("arity error %s:%d", __FILE__, __LINE__);
-#endif
     _eval_error = et_arity;
     return NULL;
   }
+  result = nil;
   for (body = cddr(fn); !nilp(body); body = cdr(body)) {
     result = eval(car(body), env);
-    if (!result) {
-      return result;
-    }
+    if (!result) return result;
   }
   return result;
-}
-
-node_t *eval(node_t *expr, node_t *env) {
-  node_t *op, *args;
-  _eval_error = et_ok;
-#ifdef DEBUG
-  printf("Into eval:");
-  print_node(expr);
-#endif 
-
-  if (expr->type == nt_symbol) {
-    node_t *result = lookup(env, expr);
-    debug_printf("looking up '%s'\n", expr->value.symbol->string);
-    //printf("evaling a symbol\n");
-    if (!result) {
-      _eval_error = et_undefined;
-        putstr("undefined symbol is:");print_node(expr);
-      _undefined_symbol = expr;
-      return NULL;
-    }
-    return result;
-  } else if (expr->type != nt_pair) {
-    //printf("not a pair\n");
-    return expr;
-  }
-
-  if (!listp(expr)) {
-    _eval_error = et_syntax;
-    return NULL;
-  }
-
-  op = car(expr);
-  //printf("op is "); print_node(op);
-  args = cdr(expr);
-
-  if (op->type == nt_closure || op->type == nt_builtin) {
-#ifdef DEBUG
-    putstr("Got a function!");
-#endif
-    return apply(op, args);
-  } else if (op->type == nt_symbol) {
-    //printf("op is a symbol\n");
-    if (0 == strcasecmp(op->value.symbol->string, "quote")) {
-      if (nilp(args) || !nilp(cdr(args))) {
-#ifdef DEBUG
-printf("arity error %s:%d", __FILE__, __LINE__);
-#endif
-        _eval_error = et_arity;
-        return NULL;
-      }
-      _eval_error = et_ok;
-      return car(args);
-    } else if (0 == strcasecmp(op->value.symbol->string, "define")
-            || 0 == strcasecmp(op->value.symbol->string, "def")) {
-      node_t *sym, *val;
-      if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
-#ifdef DEBUG
-printf("arity error %s:%d", __FILE__, __LINE__);
-#endif
-        _eval_error = et_arity;
-        return NULL;
-      }
-      sym = car(args);
-      if (sym->type != nt_symbol) {
-        _eval_error = et_type;
-        return NULL;
-      }
-      val = eval(cadr(args), env);
-      if (!val) {
-        return NULL;
-      }
-      _eval_error = make_binding(env, sym, val);
-      if (_eval_error)
-        return NULL;
-      return sym;
-    } else if (0 == strcasecmp(op->value.symbol->string, "set!")) {
-      node_t *sym, *old, *new;
-      if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
-#ifdef DEBUG
-printf("arity error %s:%d", __FILE__, __LINE__);
-#endif
-        _eval_error = et_arity;
-        return NULL;
-      }
-      sym = car(args);
-      old = lookup(env, sym);
-      if (!old) {
-        _eval_error = et_undefined;
-        putstr("undefined symbol is:");print_node(sym);
-        _undefined_symbol = sym;
-        return NULL;
-      }
-      new = eval(cadr(args), env);
-      if (!new) {
-        return NULL;
-      }
-      _eval_error = make_binding(env, sym, new);
-      if (_eval_error)
-        return NULL;
-      return old;
-    } else if (0 == strcasecmp(op->value.symbol->string, "lambda")
-             ||0 == strcmp(op->value.symbol->string, "&")) {
-      if (nilp(args) || nilp(cdr(args))) {
-#ifdef DEBUG
-printf("arity error %s:%d", __FILE__, __LINE__);
-#endif
-        _eval_error = et_arity;
-        return NULL;
-      }
-      return make_closure_node(env, car(args), cdr(args));
-    } else if (0 == strcasecmp(op->value.symbol->string, "if")) {
-      if (length(args) != 3) {
-#ifdef DEBUG
-printf("arity error %s:%d", __FILE__, __LINE__);
-#endif
-        _eval_error = et_arity;
-        return NULL;
-      }
-      if (!nilp(eval(car(args), env))) {
-        return eval(cadr(args), env);
-      } else {
-        return eval(caddr(args), env);
-      }
-    } else {
-      node_t *p;
-      if (!(op = eval(op, env))) {
-        return NULL;
-      }
-      args = copy_list(args);
-      p = args;
-      while (!nilp(p)) {
-        if (!(car(p) = eval(car(p), env)))
-          return NULL;
-        p = cdr(p);
-      }
-
-#ifdef DEBUG
-      printf("about to call apply:"); print_node(cons(op, args));
-#endif 
-      return apply(op, args);
-    }
-  }
-  _eval_error = et_syntax;
-  return NULL;
 }
