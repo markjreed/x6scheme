@@ -23,6 +23,7 @@ static symbol_t *sym_set;
 static symbol_t *sym_lambda;
 static symbol_t *sym_amp;
 static symbol_t *sym_if;
+static symbol_t *sym_begin;
 
 void eval_init(void) {
   sym_quote  = intern("quote");
@@ -32,15 +33,27 @@ void eval_init(void) {
   sym_lambda = intern("lambda");
   sym_amp    = intern("&");
   sym_if     = intern("if");
+  sym_begin  = intern("begin");
 }
 
 error_t eval_error() { return _eval_error; }
 
 node_t *undefined_symbol() { return _undefined_symbol; }
 
+/* Call a builtin's C function. The evaluated argument list is not reachable
+   from the global env, so protect it as a GC root while the builtin runs
+   (builtins allocate result nodes and may trigger an emergency GC). */
+static node_t *call_fn(function_t fn, node_t *args) {
+  node_t *r;
+  gc_push_root(args);
+  r = fn(args);
+  gc_pop_root();
+  return r;
+}
+
 /* apply a builtin directly — no TCO needed, it's a C call */
 static node_t *apply_builtin(node_t *fn, node_t *args) {
-  return (fn->value.function)(args);
+  return call_fn(fn->value.function, args);
 }
 
 /*
@@ -61,11 +74,24 @@ static node_t *eval_args(node_t *args, node_t *env) {
 
   head = nil;
   tail = nil;
+  /* Protect, across the inner eval() calls (which may allocate heavily and
+     trigger an emergency GC): the source arg list + caller's env, and the
+     partial result list we're building. We re-point the second root to the
+     growing 'head' each iteration via pop/push. */
+  gc_push_root(args);
+  gc_push_root(env);
+  gc_push_root(head);          /* slot that tracks the partial result */
   while (!nilp(args)) {
+    gc_pop_root();             /* drop stale head */
+    gc_push_root(head);        /* protect current head during eval */
     val = eval(car(args), env);
-    if (!val)
+    if (!val) {
+      gc_pop_root(); gc_pop_root(); gc_pop_root();
       return NULL;
+    }
+    gc_push_root(val);         /* protect val across the cons allocation */
     cell = cons(val, nil);
+    gc_pop_root();
     if (nilp(head))
       head = cell;
     else
@@ -73,6 +99,7 @@ static node_t *eval_args(node_t *args, node_t *env) {
     tail = cell;
     args = cdr(args);
   }
+  gc_pop_root(); gc_pop_root(); gc_pop_root();
   return head;
 }
 
@@ -88,13 +115,41 @@ static node_t *eval_args(node_t *args, node_t *env) {
  *   - the last expression in a lambda body (tail, loop back)
  *   - a direct closure call whose operator is already resolved
  */
+static node_t *eval_inner(node_t *expr, node_t *env);
+
+/*
+ * Public eval: wraps eval_inner so the active environment is protected as a
+ * GC root for the whole call. eval is reentrant (it recurses for non-tail
+ * subexpressions), and because of lexical scoping a callee's frame does NOT
+ * chain back to its caller's frame — so protecting only the innermost
+ * frame (a single slot) would let a caller's frame be swept during a
+ * deeply-allocating callee. We therefore PUSH each active env onto the root
+ * stack, so the entire chain of in-flight call frames stays rooted.
+ *
+ * We still keep gc_cur_env pointing at the innermost env (updated here and
+ * at eval_inner's tail-call loop) as a convenience, but the push is what
+ * actually protects the whole chain.
+ */
 node_t *eval(node_t *expr, node_t *env) {
+  node_t *prev;
+  node_t *r;
+  gc_push_root(env);
+  prev = gc_set_cur_env(env);
+  r = eval_inner(expr, env);
+  gc_set_cur_env(prev);
+  gc_pop_root();
+  return r;
+}
+
+static node_t *eval_inner(node_t *expr, node_t *env) {
   /* All locals declared at top for C89 compliance (cc65). */
   node_t *op, *args, *result, *sym, *val;
   node_t *fn, *arg_names, *body;
   symbol_t *opsym;
 
 top:
+  /* On tail-call loops env may have changed; keep the GC root current. */
+  gc_set_cur_env(env);
   _eval_error = et_ok;
 
 #ifdef DEBUG
@@ -114,8 +169,10 @@ top:
        allocated, and only when a builtin is used as a first-class value. */
     if (expr->value.symbol->builtin)
       return make_builtin_node(expr->value.symbol->builtin);
+    /* Report via _eval_error/_undefined_symbol; the REPL prints the
+       user-facing message. (No printing here — eval is also called during
+       prelude load and from builtins, where stray output is noise.) */
     _eval_error = et_undefined;
-    putstr("undefined symbol is:"); print_node(expr);
     _undefined_symbol = expr;
     return NULL;
   }
@@ -195,7 +252,6 @@ top:
     result = lookup(env, sym);
     if (!result) {
       _eval_error = et_undefined;
-      putstr("undefined symbol is:"); print_node(sym);
       _undefined_symbol = sym;
       return NULL;
     }
@@ -237,6 +293,20 @@ top:
     }
     goto top;
 
+  } else if (opsym == sym_begin) {
+    /* (begin e1 e2 ... eN): evaluate each in order, return the last.
+       (begin) with no forms yields nil. All but the last are non-tail;
+       the last is a tail call (loop back to top) so begin is TCO-safe. */
+    if (nilp(args))
+      return nil;
+    while (!nilp(cdr(args))) {
+      result = eval(car(args), env);
+      if (!result) return NULL;
+      args = cdr(args);
+    }
+    expr = car(args);   /* last form: tail position */
+    goto top;
+
   } else {
     /* Named function call. Resolve the operator in this order:
          1. a binding in the environment (lets users shadow/define)
@@ -250,10 +320,9 @@ top:
          no builtin node ever allocated. */
       args = eval_args(args, env);
       if (!args && _eval_error) return NULL;
-      return opsym->builtin(args);
+      return call_fn(opsym->builtin, args);
     } else {
       _eval_error = et_undefined;
-      putstr("undefined symbol is:"); print_node(op);
       _undefined_symbol = op;
       return NULL;
     }
@@ -281,14 +350,19 @@ top:
    * This is where lambda tail calls get their TCO.
    */
 apply_closure:
-  /* fn = closure node: (captured-env . (formals . body...)) */
+  /* fn = closure node: (captured-env . (formals . body...)).
+     Protect the evaluated args and the new frame across make_binding
+     allocations (an emergency GC here must not reclaim them). */
+  gc_push_root(args);
   env = make_env(car(fn));
+  gc_push_root(env);
   for (arg_names = cadr(fn); !nilp(arg_names); arg_names = cdr(arg_names)) {
     if (nilp(args)) {
 #ifdef DEBUG
       printf("arity error %s:%d", __FILE__, __LINE__);
 #endif
       _eval_error = et_arity;
+      gc_pop_root(); gc_pop_root();
       return NULL;
     }
     make_binding(env, car(arg_names), car(args));
@@ -299,16 +373,26 @@ apply_closure:
     printf("arity error %s:%d", __FILE__, __LINE__);
 #endif
     _eval_error = et_arity;
+    gc_pop_root(); gc_pop_root();
     return NULL;
   }
+  gc_pop_root(); gc_pop_root();
+  /* The active frame is now this new env. Register it as the current-env
+     GC root BEFORE evaluating the body: the non-tail forms below recurse
+     into eval (which can trigger an emergency GC), and this frame — holding
+     the parameter bindings — is reachable only through gc_cur_env. Without
+     this, a GC during a non-final body form would sweep the frame and free
+     the parameters out from under the still-running body. */
+  gc_set_cur_env(env);
   /* Evaluate all but the last body form normally (non-tail). */
   body = cddr(fn);
   while (!nilp(cdr(body))) {
     result = eval(car(body), env);
     if (!result) return NULL;
+    gc_set_cur_env(env);   /* restore after the recursive eval changed it */
     body = cdr(body);
   }
-  /* Last body form: tail call — loop back to top. */
+  /* Last body form: tail call — loop back to top (which re-sets cur_env). */
   expr = car(body);
   goto top;
 }

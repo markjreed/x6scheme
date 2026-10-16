@@ -118,7 +118,14 @@ node_t *read_node() {
         pos++;
         result = read_integer(2);
         break;
-      case '\'':
+      case '\'': {
+        /* 'x  =>  (quote x). Build in explicit, ordered steps rather than
+           one nested cons: the argument-evaluation order of a single C
+           expression is unspecified, and read_node() has side effects
+           (advances the parser) plus allocates — so interleaving it with
+           make_symbol_node in one expression is unsafe. We also protect
+           the intermediates as GC roots across the allocations. */
+        node_t *qsym, *quoted, *tail;
         pos++;
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
@@ -126,8 +133,23 @@ node_t *read_node() {
   }
   printf("read_node: ', returning (quote read_node())\n");
 #endif
-        result = cons(make_symbol_node("quote"), cons(read_node(), nil));
+        qsym = make_symbol_node("quote");
+        gc_push_root(qsym);
+        quoted = read_node();          /* read the quoted datum */
+        if (!quoted) {                 /* propagate parse error/incomplete */
+          gc_pop_root();
+          result = NULL;
+          break;
+        }
+        gc_push_root(quoted);
+        tail = cons(quoted, nil);
+        gc_push_root(tail);
+        result = cons(qsym, tail);
+        gc_pop_root();
+        gc_pop_root();
+        gc_pop_root();
         break;
+      }
       default:
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
@@ -151,6 +173,7 @@ node_t *read_node() {
 
 node_t *read_list(char skip) {
   node_t *list = NULL;
+  char rooted = 0;   /* did we gc_push_root(list)? popped once at return */
 #ifdef DEBUG
   char i;
   for (i=0; i<rn_level; ++i) {
@@ -184,7 +207,14 @@ node_t *read_list(char skip) {
 #endif 
       list = nil;
     } else {
-      list = make_node(nt_pair);
+      /* Build the pair with cons so car/cdr start as nil — NEVER leave a
+         heap pair with uninitialized slots, or a GC triggered by the
+         recursive read_node() below would follow garbage pointers. Root it
+         across those allocating reads so it isn't swept out from under us.
+         The matching gc_pop_root() is at the single exit below. */
+      list = cons(nil, nil);
+      gc_push_root(list);
+      rooted = 1;
       if (!(car(list) = read_node())) {
         /* Preserve et_incomplete (needs more input) set by the child;
            only report a hard syntax error if none was set. */
@@ -268,6 +298,8 @@ node_t *read_list(char skip) {
   printf("read_list: returning "); print_node(list);
   rn_level--;
 #endif
+  if (rooted)
+    gc_pop_root();
   return list;
 }
 

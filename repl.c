@@ -28,6 +28,7 @@ int main() {
   (void)builtin_banner(nil);
   load_builtins(env);
   eval_init();
+  gc_set_base(env);   /* global env is always a GC root (for emergency gc) */
 
   /* Load the baked-in library. A failure here is a build-time bug in
      prelude.l, so report it clearly and stop rather than run with a
@@ -36,6 +37,13 @@ int main() {
     putln("FATAL: prelude failed to load");
     return 1;
   }
+
+  /* Collect the transient garbage produced while evaluating the prelude
+     before accepting user input. Otherwise the FIRST user expression runs
+     against a nearly-full heap (the loop's gc only runs AFTER each
+     iteration), which can panic unless the user happens to run a trivial
+     expression like (free) first. */
+  gc(env);
 
   for (;; gc(env)) {
     /* --- Read first line --- */

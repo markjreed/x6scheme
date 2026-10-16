@@ -116,8 +116,8 @@ int main(void) {
   expect_int (env, "(second '(10 20 30))", 20);
   expect_int (env, "(third '(10 20 30))", 30);
 
-  /* list algorithms */
-  expect_int (env, "(list-ref '(5 6 7 8) 2)", 7);
+  /* list algorithms (list-ref/foldr/member were trimmed from the prelude
+     to save heap — not tested here anymore) */
   expect_int (env, "(length (reverse '(1 2 3 4)))", 4);
   expect_int (env, "(car (reverse '(1 2 3)))", 3);
   expect_int (env, "(length (append '(1 2) '(3 4 5)))", 5);
@@ -125,9 +125,6 @@ int main(void) {
   expect_int (env, "(length (map inc '(1 2 3)))", 3);
   expect_int (env, "(length (filter positive? '(-1 2 -3 4)))", 2);
   expect_int (env, "(foldl + 0 '(1 2 3 4))", 10);
-  expect_int (env, "(foldr + 0 '(1 2 3 4))", 10);
-  expect_true(env, "(member 3 '(1 2 3 4))");
-  expect_nil (env, "(member 9 '(1 2 3 4))");
 
   /* user-defined function still works alongside prelude */
   run(env, "(def sq (lambda (x) (* x x)))");

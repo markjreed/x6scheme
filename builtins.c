@@ -36,10 +36,24 @@ node_t *builtin_chr(node_t *args) {
   return make_symbol_node(buffer);
 }
 
+node_t *builtin_chrout(node_t *args) {
+  long ch;
+  if (!check_args(args, "i"))
+    return NULL;
+  ch = car(args)->value.integer;
+  if (ch < -128 || ch > 255) {
+    _eval_error = et_range;
+    return NULL;
+  }
+  chrout(ch);
+  return make_integer_node(ch);
+}
+
 node_t *builtin_clear(node_t *args) {
   if (!check_args(args, ""))   /* no arguments */
     return NULL;
   chrout(147);
+  return make_integer_node(147);
 }
 
 node_t *builtin_color(node_t *args) {
@@ -189,6 +203,24 @@ node_t *builtin_mod(node_t *args) {
   return result;
 }
 
+node_t *builtin_lsb(node_t *args) {
+  node_t *result, *p;
+  if (!check_args(args, "i"))   /* one integer */
+    return NULL;
+  result = make_integer_node(0);
+  result->value.integer = abs(car(p)->value.integer & 0xff);
+  return result;
+}
+
+node_t *builtin_msb(node_t *args) {
+  node_t *result, *p;
+  if (!check_args(args, "i"))   /* one integer */
+    return NULL;
+  result = make_integer_node(0);
+  result->value.integer = abs(car(p)->value.integer >> 8);
+  return result;
+}
+
 node_t *builtin_peek(node_t *args) {
   node_t *p;
   uint16_t addr;
@@ -206,6 +238,26 @@ node_t *builtin_peek(node_t *args) {
     addr = p->value.integer;
   }
   value = *(uint8_t *)addr;
+  return make_integer_node((long)value);
+}
+
+node_t *builtin_peekw(node_t *args) {
+  node_t *p;
+  uint16_t addr;
+  uint16_t value;
+  if (!check_args(args, "i"))   /* one integer (address) */
+    return NULL;
+  p = car(args);
+  if (p->value.integer < -32768L || p->value.integer > 65535L) {
+    _eval_error = et_range;
+    return NULL;
+  }
+  if (p->value.integer < 0) {
+    addr = p->value.integer + 65536L;
+  } else {
+    addr = p->value.integer;
+  }
+  value = *(uint16_t *)addr;
   return make_integer_node((long)value);
 }
 
@@ -237,6 +289,33 @@ node_t *builtin_poke(node_t *args) {
   return p;
 }
 
+node_t *builtin_pokew(node_t *args) {
+  node_t *p;
+  uint16_t addr;
+  uint16_t old, new;
+  if (!check_args(args, "ii"))   /* address, value */
+    return NULL;
+  p = car(args);
+  if (p->value.integer < -32768L || p->value.integer > 65535L) {
+    _eval_error = et_range;
+    return NULL;
+  }
+  addr = p->value.integer;
+  p = cadr(args);
+  if (p->value.integer < -32768L || p->value.integer > 65535L) {
+    _eval_error = et_range;
+    return NULL;
+  }
+  if (p->value.integer < 0) {
+    new = p->value.integer + 65536;
+  } else {
+    new = p->value.integer;
+  }
+  old = *(uint16_t *)addr;
+  *(uint16_t *)addr = new;
+  p->value.integer = old;
+  return p;
+}
 #if defined(__CX16__)
 node_t *builtin_vpeek(node_t *args) {
   node_t *p;
@@ -372,43 +451,186 @@ printf("arity error %s:%d", __FILE__, __LINE__);
   return p;
 }
 
-node_t *builtin_call(node_t *args) {
-  node_t *addr, *axyp, *regs, *p;
-  int16_t *reg;
-  /* addr (integer), optional A/X/Y/P list, optional zero-page reg list */
-  if (!check_args(args, "i?p?p"))
+/* ------------------------------------------------------------------ */
+/* Register access + graphics, moved out of the prelude to save heap.  */
+/*                                                                      */
+/* The X16 KERNAL graphics routines read 16-bit parameters from zero-  */
+/* page words at addresses 2, 4, 6, ... ("register" N lives at 2+2*N). */
+/* These builtins pour a Scheme list into those words and then call    */
+/* the KERNAL routine via _sys — the same thing the old prelude        */
+/* (r/args!/arg!/call/callsys/frame/...) did, but in C with no node    */
+/* heap cost and no per-element arg! recursion.                         */
+/* ------------------------------------------------------------------ */
+
+/* zero-page word "register" N. */
+static uint16_t *reg_ptr(long n) {
+  return (uint16_t *)(size_t)(2 + 2 * n);
+}
+
+/* (r N) -> address of register N (2 + 2N). */
+node_t *builtin_r(node_t *args) {
+  if (!check_args(args, "i"))
     return NULL;
-  addr = car(args);
-  if (addr->value.integer < -32768L || addr->value.integer > 65535L) {
-    _eval_error = et_range;
+  return make_integer_node(2 + 2 * car(args)->value.integer);
+}
+
+/* (r@ N) -> word value of register N. */
+node_t *builtin_r_get(node_t *args) {
+  if (!check_args(args, "i"))
     return NULL;
-  }
-  axyp = cadr(args);
-  regs = caddr(args);
-  for (p=regs, reg=(int16_t *)2; !nilp(p); p=cdr(p), reg++) {
-    if (car(p)->type != nt_integer) {
+  return make_integer_node((long)*reg_ptr(car(args)->value.integer));
+}
+
+/* (r! N V) -> store word V into register N; returns V. */
+node_t *builtin_r_set(node_t *args) {
+  long v;
+  if (!check_args(args, "ii"))
+    return NULL;
+  v = cadr(args)->value.integer;
+  *reg_ptr(car(args)->value.integer) = (uint16_t)v;
+  return cadr(args);
+}
+
+/* Write each element of 'vals' (a list of integers) into zero-page
+   registers 0,1,2,... Returns et_ok, or sets _eval_error and returns
+   et_type on a non-integer element. */
+static error_t poke_args(node_t *vals) {
+  long n = 0;
+  while (!nilp(vals)) {
+    if (car(vals)->type != nt_integer) {
       _eval_error = et_type;
-      return NULL;
+      return et_type;
     }
-    if (car(p)->value.integer < -32768L || car(p)->value.integer >65535L) {
-      _eval_error = et_range;
-      return NULL;
-    }
-    *reg = (int16_t)car(p)->value.integer;
+    *reg_ptr(n++) = (uint16_t)car(vals)->value.integer;
+    vals = cdr(vals);
   }
-  axyp = builtin_sys(cons(addr, axyp));
-  regs = nil;
-  for (reg=(int16_t *)32; ; --reg) {
-    regs = cons(make_integer_node((long)*((uint16_t *)reg)), regs);
-    if (0 == reg)
-      break;
-  }
-  return(cons(axyp,regs));
+  return et_ok;
+}
+
+/* Invoke a KERNAL routine at 'addr' with A/X/Y all 0 and the given flags
+   byte (bit 0 = carry). Several X16 GRAPH routines use carry as a mode
+   flag (e.g. fill vs outline), matching the old prelude which passed the
+   fill flag as the sys "preg" (processor status) argument. */
+static void sys_call_f(uint16_t addr, uint8_t flags) {
+  struct regs rr;
+  rr.a = 0; rr.x = 0; rr.y = 0; rr.flags = flags;
+  rr.pc = addr;
+  _sys(&rr);
+}
+
+/* Invoke a KERNAL routine with A/X/Y/flags all 0. */
+static void sys_call(uint16_t addr) {
+  sys_call_f(addr, 0);
+}
+
+/* (call ADDR ARGLIST): poke ARGLIST into registers, then call ADDR. */
+node_t *builtin_lcall(node_t *args) {
+  if (!check_args(args, "i?p"))
+    return NULL;
+  if (poke_args(cadr(args)))
+    return NULL;
+  sys_call((uint16_t)(car(args)->value.integer & 0xffffL));
+  return nil;
+}
+
+/* (callsys ADDR ARGLIST A X Y P): poke ARGLIST, then call ADDR with the
+   given A/X/Y/flags register values. */
+node_t *builtin_lcallsys(node_t *args) {
+  struct regs rr;
+  if (!check_args(args, "i?piiii"))
+    return NULL;
+  if (poke_args(cadr(args)))
+    return NULL;
+  rr.pc    = (uint16_t)(car(args)->value.integer & 0xffffL);
+  rr.a     = (uint8_t)caddr(args)->value.integer;
+  rr.x     = (uint8_t)car(cdr(cddr(args)))->value.integer;       /* 4th */
+  rr.y     = (uint8_t)car(cddr(cddr(args)))->value.integer;      /* 5th */
+  rr.flags = (uint8_t)car(cdr(cddr(cddr(args))))->value.integer; /* 6th */
+  _sys(&rr);
+  return nil;
 }
 
 #ifdef __CX16__
-node_t *builtin_screen_mode(node_t *args) {
-  return builtin_sys(cons(make_integer_node(0xff5f), args));
+/* (screen MODE): KERNAL screen_mode at $ff5f with A = MODE. */
+node_t *builtin_screen(node_t *args) {
+  struct regs rr;
+  if (!check_args(args, "i"))
+    return NULL;
+  rr.a = (uint8_t)car(args)->value.integer;
+  rr.x = 0; rr.y = 0; rr.flags = 0; rr.pc = 0xff5f;
+  _sys(&rr);
+  return nil;
+}
+
+/* (gr): switch to 320x200 graphics (screen 128) then clear via $ff20. */
+node_t *builtin_gr(node_t *args) {
+  struct regs rr;
+  if (!check_args(args, ""))
+    return NULL;
+  /* screen 128 */
+  rr.a = 128; rr.x = 0; rr.y = 0; rr.flags = 0; rr.pc = 0xff5f;
+  _sys(&rr);
+  /* GRAPH_clear ($ff20) with reg 0 = 0 */
+  *reg_ptr(0) = 0;
+  sys_call(0xff20);
+  return nil;
+}
+
+/*
+ * Shared rectangle-based primitive. The KERNAL routine at 'addr' reads
+ * x,y,width,height from registers 0..3. 'colr' sets the draw color via
+ * GRAPH_set_colors ($ff29): outline uses stroke only; filled sets both
+ * stroke and fill. 'fill' selects outline (0) vs filled (1).
+ */
+static node_t *draw_rect_prim(node_t *args, uint16_t addr, char fill) {
+  struct regs rr;
+  long x, y, w, h, colr;
+  if (!check_args(args, "iiiii"))   /* x y width height color */
+    return NULL;
+  x = car(args)->value.integer;
+  y = cadr(args)->value.integer;
+  w = caddr(args)->value.integer;
+  h = car(cdr(cddr(args)))->value.integer;
+  colr = car(cddr(cddr(args)))->value.integer;
+
+  /* Set the draw color(s) via GRAPH_set_colors ($ff29). The old prelude
+     did (sys $ff29 color) for outline and (sys $ff29 color color) for
+     filled — i.e. A = stroke color always, and for filled shapes X = the
+     same color too. */
+  rr.a = (uint8_t)colr;
+  rr.x = fill ? (uint8_t)colr : 0;
+  rr.y = 0; rr.flags = 0; rr.pc = 0xff29;
+  _sys(&rr);
+
+  *reg_ptr(0) = (uint16_t)x;
+  *reg_ptr(1) = (uint16_t)y;
+  *reg_ptr(2) = (uint16_t)w;
+  *reg_ptr(3) = (uint16_t)h;
+  /* Call the draw routine with carry = fill, exactly as the old prelude
+     passed preg (processor status) = fill to callsys. */
+  sys_call_f(addr, fill ? 0x01 : 0x00);
+  return nil;
+}
+
+node_t *builtin_frame(node_t *args) { return draw_rect_prim(args, 0xff2f, 0); }
+node_t *builtin_rect (node_t *args) { return draw_rect_prim(args, 0xff2f, 1); }
+node_t *builtin_ring (node_t *args) { return draw_rect_prim(args, 0xff35, 0); }
+node_t *builtin_oval (node_t *args) { return draw_rect_prim(args, 0xff35, 1); }
+
+/* (line X1 Y1 X2 Y2 COLOR): set stroke color, poke 4 coords, draw. */
+node_t *builtin_line(node_t *args) {
+  struct regs rr;
+  if (!check_args(args, "iiiii"))
+    return NULL;
+  rr.a = (uint8_t)car(cddr(cddr(args)))->value.integer;  /* color (5th) */
+  rr.x = 0; rr.y = 0; rr.flags = 0; rr.pc = 0xff29;
+  _sys(&rr);
+  *reg_ptr(0) = (uint16_t)car(args)->value.integer;
+  *reg_ptr(1) = (uint16_t)cadr(args)->value.integer;
+  *reg_ptr(2) = (uint16_t)caddr(args)->value.integer;
+  *reg_ptr(3) = (uint16_t)car(cdr(cddr(args)))->value.integer;
+  sys_call(0xff2c);
+  return nil;
 }
 #endif
 
@@ -586,25 +808,40 @@ static const builtin_reg_t builtin_table[] = {
   { "bitwise-ior", builtin_bitwise_ior },
   { "bitwise-xor", builtin_bitwise_xor },
   { "bitwise-not", builtin_bitwise_not },
-  { "call", builtin_call },
+  { "call", builtin_lcall },
+  { "callsys", builtin_lcallsys },
   { "car", builtin_car },
   { "cdr", builtin_cdr },
   { "char->integer", builtin_asc },
   { "clear", builtin_clear },
   { "color", builtin_color },
   { "cons", builtin_cons },
+  { "write-char", builtin_chrout },
   { "exit", builtin_exit },
   { "free", builtin_free },
   { "integer->char", builtin_chr },
   { "jiffies", builtin_jiffies },
   { "length", builtin_length },
   { "list", builtin_list },
+  { "lsb", builtin_lsb },
+  { "msb", builtin_msb },
   { "nil?", builtin_nilp },
   { "peek", builtin_peek },
+  { "peekw", builtin_peekw },
   { "poke", builtin_poke },
+  { "pokew", builtin_pokew },
+  { "r", builtin_r },
+  { "r@", builtin_r_get },
+  { "r!", builtin_r_set },
   { "sys", builtin_sys },
 #if defined(__CX16__)
-  { "screen-mode", builtin_screen_mode },
+  { "frame", builtin_frame },
+  { "gr", builtin_gr },
+  { "line", builtin_line },
+  { "oval", builtin_oval },
+  { "rect", builtin_rect },
+  { "ring", builtin_ring },
+  { "screen", builtin_screen },
   { "vpeek", builtin_vpeek },
   { "vpoke", builtin_vpoke },
 #endif

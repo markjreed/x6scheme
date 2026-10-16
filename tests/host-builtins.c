@@ -79,6 +79,8 @@ static node_t *cmp(node_t *a, char mode) {
 static node_t *b_lt(node_t *a) { return cmp(a, 0); }
 static node_t *b_eq(node_t *a) { return cmp(a, 2); }
 static node_t *b_gt(node_t *a) { return cmp(a, 4); }
+/* host stub: just report a fixed "free" count so (free) is defined */
+static node_t *b_free(node_t *a) { (void)a; return make_integer_node(13500); }
 
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
@@ -95,4 +97,5 @@ void load_builtins(node_t *env) {
   intern_builtin("<", b_lt);
   intern_builtin("=", b_eq);
   intern_builtin(">", b_gt);
+  intern_builtin("free", b_free);
 }

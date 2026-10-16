@@ -1,5 +1,6 @@
 #include "prelude.h"
 #include "eval.h"
+#include "heap.h"
 #include "read.h"
 #include "lists.h"
 #include "types.h"
@@ -34,5 +35,13 @@ error_t run_prelude(node_t *env) {
     result = eval(expr, env);
     if (!result)
       return eval_error() ? eval_error() : et_ok;
+
+    /* Collect each form's transient garbage before loading the next, so a
+       long prelude can't exhaust the heap mid-load. Everything a (def ...)
+       needs to keep is already reachable from env by now. Note: read_node
+       walks a buffer of chars, not heap nodes, so collecting here does not
+       disturb parsing — but the expr we just evaluated is dead, and so is
+       all its intermediate garbage. */
+    gc(env);
   }
 }

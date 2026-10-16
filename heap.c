@@ -24,6 +24,46 @@ static int next_block = HEAP_SIZE - 1;
 static block_t *free_list = (block_t *)0;
 static block_t *heap_top = (block_t *)0;
 
+/*
+ * GC roots. The REPL registers the global environment as the base root.
+ * eval() and eval_args() push the nodes they are mid-way through building
+ * (which are not yet reachable from the global env) so an emergency GC
+ * triggered from make_node() won't free them. This is what lets collection
+ * happen DURING a single expression's evaluation, not just between REPL
+ * lines.
+ */
+#define MAX_GC_ROOTS 32
+static node_t *gc_roots[MAX_GC_ROOTS];
+static unsigned char gc_root_count = 0;
+static node_t *gc_base_root = (node_t *)0;   /* the global environment */
+
+void gc_set_base(node_t *env) { gc_base_root = env; }
+
+/* A single always-marked "current evaluation environment" slot, kept
+   current by eval(). The active frame chain is never reachable from the
+   global env, so it needs its own protected slot during evaluation. */
+static node_t *gc_cur_env = (node_t *)0;
+node_t *gc_get_cur_env(void) { return gc_cur_env; }
+node_t *gc_set_cur_env(node_t *env) {
+  node_t *prev = gc_cur_env;
+  gc_cur_env = env;
+  return prev;   /* return the previous value so callers can restore it */
+}
+
+void gc_push_root(node_t *n) {
+  if (gc_root_count < MAX_GC_ROOTS)
+    gc_roots[gc_root_count] = n;
+  /* If we overflow the root stack we still bump the count so the matching
+     pop stays balanced; the (rare) overflowed root simply isn't protected.
+     MAX_GC_ROOTS is sized above the interpreter's real nesting needs. */
+  gc_root_count++;
+}
+
+void gc_pop_root(void) {
+  if (gc_root_count)
+    gc_root_count--;
+}
+
 int blocks_available() {
   int count = next_block + 1;
   block_t *p;
@@ -32,13 +72,29 @@ int blocks_available() {
   return count;
 }
 
+/* Mark+sweep from the base root plus all pushed roots. Declared here;
+   defined after the mark/sweep helpers below. */
+static void gc_collect_roots(void);
+
 node_t *make_node(node_type_t type) {
   block_t *block;
   if (free_list) {
     block = free_list;
     free_list = free_list->next;
   } else if (next_block < 0) {
-    panic("out of memory");
+    /* Heap exhausted. Try an emergency collection using the registered
+       roots (global env + in-flight nodes), then retry once. Only panic
+       if that still leaves nothing. */
+    gc_collect_roots();
+    if (free_list) {
+      block = free_list;
+      free_list = free_list->next;
+    } else if (next_block < 0) {
+      panic("out of memory");
+      return (node_t *)0;   /* unreachable; panic does not return */
+    } else {
+      block = &(_heap[next_block--]);
+    }
   } else {
     block = &(_heap[next_block--]);
   }
@@ -106,6 +162,23 @@ void unmark_all() {
 
 void gc(node_t *env) {
   mark_reachable(env);
+  sweep_unreachable();
+  unmark_all();
+}
+
+/* Emergency / mid-expression collection: mark from the base root (global
+   env) and every pushed root, then sweep. Used by make_node when the heap
+   is exhausted. Safe to call any time the pushed roots accurately cover the
+   live-but-not-yet-env-reachable nodes. */
+static void gc_collect_roots(void) {
+  unsigned char i;
+  if (gc_base_root)
+    mark_reachable(gc_base_root);
+  if (gc_cur_env)
+    mark_reachable(gc_cur_env);
+  for (i = 0; i < gc_root_count && i < MAX_GC_ROOTS; i++)
+    if (gc_roots[i])
+      mark_reachable(gc_roots[i]);
   sweep_unreachable();
   unmark_all();
 }

@@ -10,12 +10,12 @@
 ; Comments start with ';' and run to end of line.
 
 ; --- list accessors beyond car/cdr ---
+(def before (free))
 (def caar   (lambda (l) (car (car l))))
 (def cadr   (lambda (l) (car (cdr l))))
 (def cdar   (lambda (l) (cdr (car l))))
 (def cddr   (lambda (l) (cdr (cdr l))))
 (def caddr  (lambda (l) (car (cdr (cdr l)))))
-(def cadddr (lambda (l) (car (cdr (cdr (cdr l))))))
 
 (def first  (lambda (l) (car l)))
 (def second (lambda (l) (cadr l)))
@@ -66,22 +66,11 @@
         acc
         (foldl f (f acc (car l)) (cdr l)))))
 
-(def foldr
-  (lambda (f acc l)
-    (if (nil? l)
-        acc
-        (f (car l) (foldr f acc (cdr l))))))
+; (Trimmed from the prelude to save heap: list-ref, member, cadddr, foldr.
+;  Re-add if needed — they cost ~15-40 heap blocks each.)
 
-(def list-ref
-  (lambda (l n)
-    (if (= n 0)
-        (car l)
-        (list-ref (cdr l) (- n 1)))))
-
-(def member
-  (lambda (x l)
-    (if (nil? l)
-        nil
-        (if (= x (car l))
-            l
-            (member x (cdr l))))))
+; NOTE: the register-access (r, r@, r!), call machinery (call, callsys),
+; and graphics routines (screen, gr, frame, rect, ring, oval, line) used to
+; live here but are now zero-heap C builtins (see builtins.c). They poke the
+; KERNAL parameter words at zero-page 2,4,6,... and invoke the routine
+; directly — far cheaper than the old arg! per-element recursion.
