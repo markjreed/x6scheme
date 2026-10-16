@@ -499,19 +499,27 @@ printf("arity error %s:%d", __FILE__, __LINE__);
     _eval_error = et_arity;
     return NULL;
   }
-  __asm__("lda %v", sys_psr);
-  __asm__("pha");
-  __asm__("lda %v", sys_acc);
-  __asm__("ldx %v", sys_xreg);
-  __asm__("ldy %v", sys_yreg);
-  __asm__("plp");
-  __asm__("jsr %v", sys_jump);
-  __asm__("php");
-  __asm__("sta %v", sys_acc);
-  __asm__("stx %v", sys_xreg);
-  __asm__("sty %v", sys_yreg);
-  __asm__("pla");
-  __asm__("sta %v", sys_psr);
+  /* Set up registers + flags, call through the trampoline, then save
+     the returned registers + flags.  This MUST be a single __asm__ block:
+     with -O, cc65 treats separate __asm__ statements as independent and
+     will delete a "dead" `lda sys_psr` whose only consumer is the
+     following `pha`, corrupting the stack that `plp` then pops. */
+  __asm__("lda %v\n"      /* A = saved processor status */
+          "\tpha\n"       /* stash it for plp below */
+          "\tlda %v\n"    /* A = accumulator argument */
+          "\tldx %v\n"    /* X register argument */
+          "\tldy %v\n"    /* Y register argument */
+          "\tplp\n"       /* restore flags from stashed status */
+          "\tjsr %v\n"    /* JSR into the {JMP addr} trampoline */
+          "\tphp\n"       /* capture returned flags */
+          "\tcld\n"       /* defensively clear decimal mode */
+          "\tsta %v\n"    /* save returned accumulator */
+          "\tstx %v\n"    /* save returned X */
+          "\tsty %v\n"    /* save returned Y */
+          "\tpla\n"       /* retrieve captured flags */
+          "\tsta %v",     /* save returned processor status */
+          sys_psr, sys_acc, sys_xreg, sys_yreg,
+          sys_jump, sys_acc, sys_xreg, sys_yreg, sys_psr);
 
   p = cons(make_integer_node((long)sys_acc),
            cons(make_integer_node((long)sys_xreg),
