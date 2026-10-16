@@ -13,30 +13,24 @@
 #include "types.h"
 
 static char *buffer;
-static uint8_t index;
+static uint16_t pos;   /* parser position; uint16_t so buffers may exceed 255 chars.
+                          (named 'pos', not 'index', to avoid colliding with the
+                          POSIX index() function on hosted builds.) */
 
 static error_t _error;
 error_t parse_error() { return _error; }
+uint16_t parser_pos(void) { return pos; }
 
 void init_parser(char *const string) {
   buffer = string;
   _error = et_ok;
-  index = 0;
-}
-
-/* Append more input to the existing buffer (in place) and clear the error
-   so read_node() can continue from where it left off.
-   'more' must point into the same buffer at the current write position —
-   the REPL handles the actual strcat; we just reset the error state. */
-void extend_parser(char *const more) {
-  (void)more;  /* buffer pointer unchanged; content already appended */
-  _error = et_ok;
+  pos = 0;
 }
 
 #define isspace(c) ((c) == ' ' || (c) == '\t' || (c) == 160)
 void skip_space() {
-  while (buffer[index] && isspace(buffer[index])) {
-    index++;
+  while (buffer[pos] && isspace(buffer[pos])) {
+    pos++;
   }
 }
 
@@ -52,11 +46,11 @@ node_t *read_node() {
     chrout('>');
   }
   rn_level++;
-  printf("into read_node(\"%s\"); result unset\n", buffer+index);
+  printf("into read_node(\"%s\"); result unset\n", buffer+pos);
 #endif
 
   skip_space();
-  if (!buffer[index]) {
+  if (!buffer[pos]) {
     _error = et_ok;
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
@@ -66,7 +60,7 @@ node_t *read_node() {
 #endif 
     result = NULL;
   } else {
-    if (buffer[index] >= '0' && buffer[index] <= '9') {
+    if (buffer[pos] >= '0' && buffer[pos] <= '9') {
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
     chrout('>');
@@ -74,8 +68,8 @@ node_t *read_node() {
   printf("read_node: result = read_integer()\n");
 #endif
       result = read_integer(10);
-    } else if (buffer[index] == '-' && buffer[index + 1] &&
-               buffer[index + 1] >= '0' && buffer[index + 1] <= '9') {
+    } else if (buffer[pos] == '-' && buffer[pos + 1] &&
+               buffer[pos + 1] >= '0' && buffer[pos + 1] <= '9') {
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
     chrout('>');
@@ -84,7 +78,7 @@ node_t *read_node() {
 #endif
       result = read_integer(10);
     } else {
-      switch (buffer[index]) {
+      switch (buffer[pos]) {
       case ')':
         _error = et_syntax;
 #ifdef DEBUG
@@ -111,7 +105,7 @@ node_t *read_node() {
   }
   printf("read_node: '$' at start of expr, result=read_integer(16)\n");
 #endif
-        index++;
+        pos++;
         result = read_integer(16);
         break;
       case '%':
@@ -121,11 +115,11 @@ node_t *read_node() {
   }
   printf("read_node: '%' at start of expr, result=read_integer(2)\n");
 #endif
-        index++;
+        pos++;
         result = read_integer(2);
         break;
       case '\'':
-        index++;
+        pos++;
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
     chrout('>');
@@ -162,26 +156,26 @@ node_t *read_list(char skip) {
   for (i=0; i<rn_level; ++i) {
     chrout('>');
   }
-  printf("into read_list(skip=%d): \"%s\")\n", skip, buffer+index);
+  printf("into read_list(skip=%d): \"%s\")\n", skip, buffer+pos);
   rn_level++;
 #endif 
 
   _error = et_ok;
   skip_space();
-  if (!skip && buffer[index] != '(') {
+  if (!skip && buffer[pos] != '(') {
     _error = et_syntax;
-  } else if (!buffer[index]) {
+  } else if (!buffer[pos]) {
     _error = et_incomplete;
   }
   if (!_error) {
 
     if (!skip) {
-      index++;
+      pos++;
       skip_space();
     }
 
-    if (buffer[index] == ')') {
-      index++;
+    if (buffer[pos] == ')') {
+      pos++;
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
     chrout('>');
@@ -192,25 +186,26 @@ node_t *read_list(char skip) {
     } else {
       list = make_node(nt_pair);
       if (!(car(list) = read_node())) {
-        _error = et_syntax;
+        /* Preserve et_incomplete (needs more input) set by the child;
+           only report a hard syntax error if none was set. */
+        if (_error == et_ok)
+          _error = et_syntax;
         list = NULL;
       }
-      if (nilp(car(list))) {
 #ifdef DEBUG
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("set car of list to nil\n");
-#endif
+      if (list && nilp(car(list))) {
+        for (i=0; i<rn_level; ++i) chrout('>');
+        printf("set car of list to nil\n");
       }
+#endif
 
       if (!_error) {
         skip_space();
-        if (!buffer[index]) {
+        if (!buffer[pos]) {
           _error = et_incomplete;
           list = NULL;
         } else {
-          if (buffer[index] == ')') {
+          if (buffer[pos] == ')') {
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
     chrout('>');
@@ -221,7 +216,7 @@ node_t *read_list(char skip) {
   }
   printf("car:"); print_node(car(list));
 #endif
-            index++;
+            pos++;
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
     chrout('>');
@@ -229,8 +224,8 @@ node_t *read_list(char skip) {
   printf("setting cdr to nil\n");
 #endif
               cdr(list) = nil;
-          } else if (buffer[index] == '.') {
-            index++;
+          } else if (buffer[pos] == '.') {
+            pos++;
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
     chrout('>');
@@ -238,7 +233,8 @@ node_t *read_list(char skip) {
   printf("improper list: setting cdr to read_node()\n");
 #endif
             if (!(cdr(list) = read_node())) {
-              _error = et_syntax;
+              if (_error == et_ok)
+                _error = et_syntax;
               list = NULL;
             }
           } else {
@@ -249,7 +245,8 @@ node_t *read_list(char skip) {
   printf("proper list: setting cdr to read_list(1)\n");
 #endif
             if (!(cdr(list) = read_list(1))) {
-              _error = et_syntax;
+              if (_error == et_ok)
+                _error = et_syntax;
               list = NULL;
             } else {
 #ifdef DEBUG
@@ -279,17 +276,17 @@ node_t *read_integer(char base) {
   int8_t digit = -1;
   int8_t negative = 0;
   skip_space();
-  if (buffer[index] == '-') {
+  if (buffer[pos] == '-') {
     negative = 1;
-    index++;
+    pos++;
   }
-  for (node = make_integer_node(0); buffer[index]; index++) {
-    if (buffer[index] >= '0' && buffer[index] <= '9') {
-      digit = buffer[index] - '0';
-    } else if (buffer[index] >= 'a' && buffer[index] <= 'z') {
-      digit = buffer[index] - 'a' + 10;
-    } else if (buffer[index] >= 'A' && buffer[index] <= 'Z') {
-      digit = buffer[index] - 'A' + 10;
+  for (node = make_integer_node(0); buffer[pos]; pos++) {
+    if (buffer[pos] >= '0' && buffer[pos] <= '9') {
+      digit = buffer[pos] - '0';
+    } else if (buffer[pos] >= 'a' && buffer[pos] <= 'z') {
+      digit = buffer[pos] - 'a' + 10;
+    } else if (buffer[pos] >= 'A' && buffer[pos] <= 'Z') {
+      digit = buffer[pos] - 'A' + 10;
     } else {
       break;
     }
@@ -310,8 +307,8 @@ node_t *read_symbol() {
   char copy[80];
   char p = 0;
   skip_space();
-  while (buffer[index] && p < sizeof(copy)) {
-    char ch = buffer[index++];
+  while (buffer[pos] && p < sizeof(copy)) {
+    char ch = buffer[pos++];
     if (backslash) {
       copy[p++] = ch;
       backslash = 0;
@@ -330,7 +327,7 @@ node_t *read_symbol() {
       continue;
     }
     if (isspace(ch) || ch == '.' || ch == '(' || ch == ')') {
-      index--;
+      pos--;
       break;
     }
     copy[p++] = tolower(ch);

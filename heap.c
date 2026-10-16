@@ -8,7 +8,18 @@
 
 #define HEAP_SIZE 1024
 
+/*
+ * The heap occupies the 8KB banked-RAM window at $A000 on the cx16 target.
+ * For host-side testing (no fixed memory map), HEAP_BASE can be overridden
+ * to point at a normal static buffer so the interpreter core can run and be
+ * tested natively.
+ */
+#ifdef HEAP_HOSTED
+static block_t _heap_storage[HEAP_SIZE];
+static block_t *_heap = _heap_storage;
+#else
 static block_t *_heap = (block_t *)0xA000;
+#endif
 static int next_block = HEAP_SIZE - 1;
 static block_t *free_list = (block_t *)0;
 static block_t *heap_top = (block_t *)0;

@@ -4,6 +4,7 @@
 #include "eval.h"
 #include "heap.h"
 #include "nonstdio.h"
+#include "prelude.h"
 #include "read.h"
 #include "symbol.h"
 #include "types.h"
@@ -28,6 +29,14 @@ int main() {
   load_builtins(env);
   eval_init();
 
+  /* Load the baked-in library. A failure here is a build-time bug in
+     prelude.l, so report it clearly and stop rather than run with a
+     partially-loaded library. */
+  if (run_prelude(env) != et_ok) {
+    putln("FATAL: prelude failed to load");
+    return 1;
+  }
+
   for (;; gc(env)) {
     /* --- Read first line --- */
     chrout('>');
@@ -49,7 +58,10 @@ int main() {
       expr = read_node();
 
       if (parse_error() == et_incomplete) {
-        /* Expression isn't finished — prompt for another line. */
+        /* Expression isn't finished — prompt for and append another line,
+           then re-parse the whole accumulated buffer from the start. The
+           parser doesn't resume a half-read list in place, so restarting
+           from the beginning is the robust way to complete it. */
         tail = buffer + strlen(buffer);
         if (tail < buffer + INPUT_BUF_SIZE - 2) {
           *tail++ = ' ';   /* separate tokens across line boundary */
@@ -59,8 +71,8 @@ int main() {
         if (!getline(tail, (int)(buffer + INPUT_BUF_SIZE - tail)))
           break;
         chomp(tail);
-        extend_parser(tail);
-        continue;  /* retry read_node from the same position */
+        init_parser(buffer);   /* re-parse the full accumulated expression */
+        continue;
       }
 
       if (!expr)
