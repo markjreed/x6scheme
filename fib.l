@@ -1,1 +1,6 @@
-(d f(&(n)(if(< n 0)(-(f(+ n 2))(f(+ n 1)))(if(< n 2)n(+(f(- n 2))(f(- n 1)))))))
+(def fib (lambda (n)
+    (if (< n 0)
+        (- (fib (+ n 2)) (fib (+ n 1)))
+        (if (< n 2) 
+            n
+            (+ (fib (- n 2)) (fib (- n 1)))))))
