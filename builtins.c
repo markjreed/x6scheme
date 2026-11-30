@@ -103,7 +103,7 @@ node_t *builtin_free(node_t *args) {
     return NULL;
   result = make_integer_node(0);
   result->value.integer = (long)blocks_available() * (long)sizeof(block_t)
-                        + (long)__heapmaxavail();
+                        + (long)_heapmaxavail();
   return result;
 }
 
