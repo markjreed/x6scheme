@@ -17,13 +17,23 @@ static node_t *find_local_binding(node_t *env, node_t *symbol) {
 
 /* Search the full environment chain (current frame + all parents). */
 node_t *find_binding(node_t *env, node_t *symbol) {
-  node_t *binding = find_local_binding(env, symbol);
-  if (!nilp(binding))
-    return binding;
-  env = car(env);  /* walk to parent */
-  if (nilp(env))
+  symbol_t *sym = symbol->value.symbol;
+  node_t *bindings, *binding;
+
+  /* Never bound anywhere => cannot be found; skip the walk entirely. */
+  if (!sym->bound)
     return nil;
-  return find_binding(env, symbol);
+  /* Iterative (not recursive) walk: recursion is expensive under cc65's
+     software stack. */
+  while (!nilp(env)) {
+    for (bindings = cdr(env); !nilp(bindings); bindings = cdr(bindings)) {
+      binding = car(bindings);
+      if (car(binding)->value.symbol == sym)
+        return binding;
+    }
+    env = car(env);  /* parent */
+  }
+  return nil;
 }
 
 node_t *lookup(node_t *env, node_t *symbol) {
@@ -37,6 +47,7 @@ node_t *lookup(node_t *env, node_t *symbol) {
    Does NOT walk the parent chain - gives proper shadowing semantics. */
 error_t make_binding(node_t *env, node_t *symbol, node_t *value) {
   node_t *binding = find_local_binding(env, symbol);
+  symbol->value.symbol->bound = 1;
   if (!nilp(binding)) {
     cdr(binding) = value;
   } else {

@@ -61,6 +61,7 @@ static symbol_t *new_symbol(const char *string, char needs_pipes, char copy) {
   p->string = copy ? strdup(string) : (char *)string;
   p->needs_pipes = needs_pipes;
   p->builtin = (function_t)0;
+  p->bound = 0;
   p->next = symbols;
   symbols = p;
   return p;

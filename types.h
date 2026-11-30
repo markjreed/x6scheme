@@ -34,6 +34,8 @@ typedef struct symbol_t {
   struct symbol_t *next;
   function_t builtin;   /* non-NULL => this symbol names a builtin function */
   char needs_pipes;
+  char bound;           /* set once make_binding has ever bound this symbol;
+                           if 0, no environment lookup can possibly succeed */
 } symbol_t;
 
 typedef struct node_t {

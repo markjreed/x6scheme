@@ -40,6 +40,42 @@ error_t eval_error() { return _eval_error; }
 
 node_t *undefined_symbol() { return _undefined_symbol; }
 
+/*
+ * Evaluate a non-pair expression (symbol lookup or self-evaluating atom)
+ * without the cost of the full eval() wrapper (root pushes etc.). Callers
+ * must already have env protected as a GC root. Returns NULL with
+ * _eval_error set if the symbol is undefined.
+ */
+static node_t *eval_atom(node_t *expr, node_t *env) {
+  node_t *result;
+  symbol_t *s;
+
+  _eval_error = et_ok;
+  if (expr->type != nt_symbol)
+    return expr;  /* integer, builtin, closure, nil: self-evaluating */
+
+  s = expr->value.symbol;
+  /* A symbol never passed to make_binding cannot be in any environment. */
+  if (s->bound) {
+    result = lookup(env, expr);
+    if (result)
+      return result;
+  }
+  /* Builtin used as a first-class value (e.g. (apply + '(1 2))):
+     materialize a builtin node on demand. */
+  if (s->builtin)
+    return make_builtin_node(s->builtin);
+  /* Report via _eval_error/_undefined_symbol; the REPL prints the message
+     (no printing here: eval also runs during prelude load and builtins). */
+  _eval_error = et_undefined;
+  _undefined_symbol = expr;
+  return NULL;
+}
+
+/* Evaluate x in env, skipping the eval() wrapper for atoms. */
+#define EVAL(x, env) \
+  ((x)->type == nt_pair ? eval((x), (env)) : eval_atom((x), (env)))
+
 /* Call a builtin's C function. The evaluated argument list is not reachable
    from the global env, so protect it as a GC root while the builtin runs
    (builtins allocate result nodes and may trigger an emergency GC). */
@@ -82,9 +118,14 @@ static node_t *eval_args(node_t *args, node_t *env) {
   gc_push_root(env);
   gc_push_root(head);          /* slot that tracks the partial result */
   while (!nilp(args)) {
+    if (args->type != nt_pair) {   /* improper argument list */
+      gc_pop_root(); gc_pop_root(); gc_pop_root();
+      _eval_error = et_syntax;
+      return NULL;
+    }
     gc_pop_root();             /* drop stale head */
     gc_push_root(head);        /* protect current head during eval */
-    val = eval(car(args), env);
+    val = EVAL(car(args), env);
     if (!val) {
       gc_pop_root(); gc_pop_root(); gc_pop_root();
       return NULL;
@@ -158,36 +199,11 @@ top:
 #endif
 
   /* --- self-evaluating and symbol lookup --- */
-  if (expr->type == nt_symbol) {
-    result = lookup(env, expr);
-#ifdef DEBUG
-    debug_printf("looking up '%s'\n", expr->value.symbol->string);
-#endif
-    if (result)
-      return result;
-    /* Not in the environment: if it names a builtin, materialize a
-       builtin node on demand (so builtins can be passed as values, e.g.
-       (apply + '(1 2))). This is the only place a builtin node is ever
-       allocated, and only when a builtin is used as a first-class value. */
-    if (expr->value.symbol->builtin)
-      return make_builtin_node(expr->value.symbol->builtin);
-    /* Report via _eval_error/_undefined_symbol; the REPL prints the
-       user-facing message. (No printing here — eval is also called during
-       prelude load and from builtins, where stray output is noise.) */
-    _eval_error = et_undefined;
-    _undefined_symbol = expr;
-    return NULL;
-  }
+  if (expr->type != nt_pair)
+    return eval_atom(expr, env);
 
-  if (expr->type != nt_pair) {
-    return expr;  /* integer, builtin, closure — self-evaluating */
-  }
-
-  if (!listp(expr)) {
-    _eval_error = et_syntax;
-    return NULL;
-  }
-
+  /* No up-front listp(expr) walk: improper argument lists are detected as
+     they are traversed (eval_args, and the special-form checks below). */
   op   = car(expr);
   args = cdr(expr);
 
@@ -214,7 +230,7 @@ top:
   opsym = op->value.symbol;
 
   if (opsym == sym_quote) {
-    if (nilp(args) || !nilp(cdr(args))) {
+    if (!listp(args) || nilp(args) || !nilp(cdr(args))) {
 #ifdef DEBUG
       printf("arity error %s:%d", __FILE__, __LINE__);
 #endif
@@ -224,7 +240,7 @@ top:
     return car(args);
 
   } else if (opsym == sym_define || opsym == sym_def) {
-    if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
+    if (!listp(args) || nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
 #ifdef DEBUG
       printf("arity error %s:%d", __FILE__, __LINE__);
 #endif
@@ -236,14 +252,14 @@ top:
       _eval_error = et_type;
       return NULL;
     }
-    val = eval(cadr(args), env);
+    val = EVAL(cadr(args), env);
     if (!val) return NULL;
     _eval_error = make_binding(env, sym, val);
     if (_eval_error) return NULL;
     return sym;
 
   } else if (opsym == sym_set) {
-    if (nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
+    if (!listp(args) || nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
 #ifdef DEBUG
       printf("arity error %s:%d", __FILE__, __LINE__);
 #endif
@@ -251,13 +267,17 @@ top:
       return NULL;
     }
     sym = car(args);
+    if (sym->type != nt_symbol) {
+      _eval_error = et_type;
+      return NULL;
+    }
     result = lookup(env, sym);
     if (!result) {
       _eval_error = et_undefined;
       _undefined_symbol = sym;
       return NULL;
     }
-    val = eval(cadr(args), env);
+    val = EVAL(cadr(args), env);
     if (!val) return NULL;
     _eval_error = set_binding(env, sym, val);
     if (_eval_error) {
@@ -267,7 +287,7 @@ top:
     return result;
 
   } else if (opsym == sym_lambda || opsym == sym_amp) {
-    if (nilp(args) || nilp(cdr(args))) {
+    if (!listp(args) || nilp(args) || nilp(cdr(args))) {
 #ifdef DEBUG
       printf("arity error %s:%d", __FILE__, __LINE__);
 #endif
@@ -278,7 +298,10 @@ top:
 
   } else if (opsym == sym_if) {
     /* Check for exactly 3 args without calling length(). */
-    if (nilp(args) || nilp(cdr(args)) || nilp(cddr(args)) || !nilp(cdr(cddr(args)))) {
+    /* Type-check each cell instead of walking with listp(): improper tails
+       fail the nt_pair test before any cdr() is taken. */
+    if (args->type != nt_pair || cdr(args)->type != nt_pair ||
+        cddr(args)->type != nt_pair || !nilp(cdr(cddr(args)))) {
 #ifdef DEBUG
       printf("arity error %s:%d", __FILE__, __LINE__);
 #endif
@@ -286,7 +309,7 @@ top:
       return NULL;
     }
     /* Tail call: evaluate condition, then loop on the chosen branch. */
-    result = eval(car(args), env);
+    result = EVAL(car(args), env);
     if (!result && _eval_error) return NULL;
     if (!nilp(result)) {
       expr = cadr(args);
@@ -299,10 +322,14 @@ top:
     /* (begin e1 e2 ... eN): evaluate each in order, return the last.
        (begin) with no forms yields nil. All but the last are non-tail;
        the last is a tail call (loop back to top) so begin is TCO-safe. */
+    if (!listp(args)) {
+      _eval_error = et_syntax;
+      return NULL;
+    }
     if (nilp(args))
       return nil;
     while (!nilp(cdr(args))) {
-      result = eval(car(args), env);
+      result = EVAL(car(args), env);
       if (!result) return NULL;
       args = cdr(args);
     }
@@ -314,7 +341,9 @@ top:
          1. a binding in the environment (lets users shadow/define)
          2. the symbol's builtin function pointer (zero-heap builtins)
        then evaluate args into a fresh list and apply. */
-    result = lookup(env, op);
+    /* Skip the environment walk for symbols that were never bound
+       (every builtin that hasn't been shadowed). */
+    result = opsym->bound ? lookup(env, op) : (node_t *)0;
     if (result) {
       op = result;
     } else if (opsym->builtin) {
@@ -389,7 +418,7 @@ apply_closure:
   /* Evaluate all but the last body form normally (non-tail). */
   body = cddr(fn);
   while (!nilp(cdr(body))) {
-    result = eval(car(body), env);
+    result = EVAL(car(body), env);
     if (!result) return NULL;
     gc_set_cur_env(env);   /* restore after the recursive eval changed it */
     body = cdr(body);
