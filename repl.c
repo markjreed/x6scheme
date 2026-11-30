@@ -17,10 +17,14 @@
    80 chars per line * up to 8 continuation lines = 640 + some slack. */
 #define INPUT_BUF_SIZE 640
 
+/* The line buffers are static, not locals: together they are ~720 bytes, which
+   exceeds the 256-byte reach of cc65's (sp),y addressing and also eats a third
+   of the 2K C stack that eval() recurses on. Large auto arrays misbehave under
+   some cc65 builds with -O. */
 int main() {
-  char buffer[INPUT_BUF_SIZE];
+  static char buffer[INPUT_BUF_SIZE];
   char *tail;       /* points to end of current content for appending */
-  char linebuf[81]; /* scratch buffer for one line of input */
+  static char linebuf[81]; /* scratch buffer for one line of input */
   node_t *result = (node_t *)0;
   node_t *expr;
   node_t *env = make_env(nil);
