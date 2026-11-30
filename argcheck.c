@@ -1,3 +1,6 @@
+/* No recursion in this file: static locals avoid cc65's slow software-stack
+   addressing. (Do not add recursive functions here.) */
+#pragma static-locals(on)
 #include "argcheck.h"
 #include "eval.h"
 #include "lists.h"

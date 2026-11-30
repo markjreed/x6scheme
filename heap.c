@@ -6,6 +6,9 @@
 #include <stddef.h>
 #include <stdlib.h>
 
+/* static locals avoid cc65's slow software-stack addressing; valid only for
+   non-recursive functions, so mark_reachable (recursive) is excluded. */
+#pragma static-locals(on)
 #define HEAP_SIZE 1024
 
 /*
@@ -114,6 +117,7 @@ void free_block(block_t *block) {
   }
 }
 
+#pragma static-locals(off)
 void mark_reachable(node_t *head) {
   block_t *block;
   while (!nilp(head)) {
@@ -131,6 +135,7 @@ void mark_reachable(node_t *head) {
   }
 }
 
+#pragma static-locals(on)
 void sweep_unreachable() {
   block_t *prev = (block_t *)0;
   block_t *block = heap_top;

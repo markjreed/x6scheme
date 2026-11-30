@@ -2,6 +2,9 @@
 #include "lists.h"
 #include "nonstdio.h"
 #include "types.h"
+/* static locals avoid cc65's slow software-stack addressing; only valid for
+   non-recursive functions, so pnhelper (recursive) is excluded below. */
+#pragma static-locals(on)
 static node_t nil_node = {nt_nil};
 node_t *const nil = &nil_node;
 
@@ -19,6 +22,7 @@ int length(node_t *head) {
   return count;
 }
   
+#pragma static-locals(off)
 void pnhelper(node_t *head, char level) {
   char *s;
 
@@ -81,6 +85,7 @@ void print_node(node_t *head) {
   chrout('\n');
 }
 
+#pragma static-locals(on)
 // true if head is a proper list
 char listp(node_t *head) {
   while (!nilp(head)) {
