@@ -8,10 +8,24 @@ ifeq ($(VERSION),)
 VERSION := $(shell cat version.txt)
 endif
 
-SOURCES = repl.c builtins.c argcheck.c chomp.c debug.c environment.c eval.c lists.c read.c symbol.c types.c heap.c panic.c nonstdio.c prelude.c prelude_run.c
+# debug.c (emulator debug-port output via vsnprintf) is linked into DEBUG
+# builds only: nothing else calls it, and it drags in cc65's printf code,
+# about 1.6 KB plus a 256-byte buffer.
+SOURCES = repl.c builtins.c argcheck.c chomp.c environment.c eval.c lists.c read.c symbol.c types.c heap.c panic.c nonstdio.c prelude.c prelude_run.c $(if $(DEBUG),debug.c)
+OBJECTS = $(SOURCES:.c=.o)
 
-x6scheme: $(SOURCES) .version
-	cl65 -I. $${DEBUG:+-DDEBUG=1} '-DX6_VERSION="$(VERSION)"' -Oi -t cx16 -o $@ $(SOURCES)
+# The eval hot path gets -Oi (inlining: faster, larger); everything else gets
+# -O, since code size comes straight out of the C heap that holds symbols.
+HOT = eval.c environment.c heap.c lists.c argcheck.c
+CFLAGS = -t cx16 -I. $(if $(DEBUG),-DDEBUG=1) '-DX6_VERSION="$(VERSION)"'
+
+x6scheme: $(OBJECTS)
+	cl65 -t cx16 -o $@ $(OBJECTS)
+
+# Every object depends on every header (simple and safe for a project this
+# size) and on .version, so a version change rebuilds the banner.
+%.o: %.c $(wildcard *.h) .version
+	cl65 -c $(CFLAGS) $(if $(filter $<,$(HOT)),-Oi,-O) -o $@ $<
 
 # Stamp file so a version change alone (new tag, dirty/clean) triggers a rebuild.
 .version: FORCE
