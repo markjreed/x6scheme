@@ -880,6 +880,35 @@ node_t *builtin_length(node_t *args) {
   return make_integer_node(length(car(args)));
 }
 
+/*
+ * (eq? a b), also registered as eqv?. Values with identity (pairs,
+ * closures, macros) are the same only if they're the same object. Atoms
+ * compare by value, because they're boxed in fresh nodes: two mentions of
+ * a symbol are different nodes for the same interned symbol, every integer
+ * is a new node, and a builtin used as a value gets a new node each time.
+ * nil and the unspecified value are single static nodes. Floats will need
+ * eqv? to also require the same type: (eqv? 2 2.0) is false.
+ */
+node_t *builtin_eqp(node_t *args) {
+  node_t *a, *b;
+  char same;
+  if (!check_args(args, "aa"))   /* exactly two arguments */
+    return NULL;
+  a = car(args);
+  b = cadr(args);
+  if (a == b)
+    return true;
+  if (a->type != b->type)
+    return nil;
+  switch (a->type) {
+  case nt_symbol:  same = a->value.symbol == b->value.symbol;     break;
+  case nt_integer: same = a->value.integer == b->value.integer;   break;
+  case nt_builtin: same = a->value.function == b->value.function; break;
+  default:         same = 0;                     /* distinct objects */
+  }
+  return same ? true : nil;
+}
+
 node_t *builtin_nilp(node_t *args) {
   if (!check_args(args, "a"))   /* one argument, any type */
     return NULL;
@@ -1034,6 +1063,8 @@ static const builtin_reg_t builtin_table[] = {
   { "<", builtin_lt },
   { "<=", builtin_le },
   { "=", builtin_eq },
+  { "eq?", builtin_eqp },
+  { "eqv?", builtin_eqp },
   { ">=", builtin_ge },
   { ">", builtin_gt },
   { "abs", builtin_abs },

@@ -1,5 +1,99 @@
 # x6scheme Fix Tasks
 
+## Current state and next steps (read this first)
+
+State as of v0.5.0 (branch `short-integers`, not yet merged to `main`):
+- v0.5.0 has 16-bit integers and `implode-symbol` (see the v0.5.0 entries
+  under "Later additions").
+- `version.txt` already says 0.6.0 (bumped for the next release, not yet
+  tagged).
+- Uncommitted on top of v0.5.0: `(eq? a b)`, also registered as `eqv?`,
+  in `builtins.c` (`builtin_eqp`; the numeric `=` is the existing
+  `builtin_eq`). Tested in the emulator: all cases correct, including
+  symbols from `implode-symbol` vs typed `|99999|`, integers by value,
+  builtins by function pointer, lists by identity, and arity errors.
+
+Under discussion, not started:
+1. One node per symbol. Today the reader calls `make_symbol_node` for
+   every mention, so each occurrence of a symbol costs a 5-byte node-heap
+   block (in code, data, `explode` results, and the prelude's definitions
+   all session). Most Lisps keep one object per symbol. Idea: embed the
+   node in `symbol_t` at intern time and have `make_symbol_node` return it.
+   GC: mark only nodes inside the heap's address range, which also covers
+   `nil` and `unspecified` and replaces the `head == unspecified` special
+   case in `mark_reachable`. Gains: no node-heap cost per mention, `eq?` on
+   symbols by pointer, symbol nodes never collected. Cost: `symbol_t` grows
+   from 9 to 14 bytes (~1.5 KB at ~300 symbols, partly in golden RAM). Plan:
+   measure free node blocks and symbol capacity before and after.
+2. `equal?` (recursive structural compare). Needed once there are
+   `member`/`assoc`-style list functions. `eq?` and `eqv?` can stay the
+   same function until floats exist; then `eqv?` must also require the same
+   type (`(eqv? 2 2.0)` is false) while `=` compares numerically.
+3. Floats (agreed plan, after the 16-bit integer step, which is done):
+   - New type, e.g. `nt_float`. Integers stay 16-bit; overflow promotes to
+     float instead of the current range error (the `int_add`/`int_sub`/
+     `int_mul`/`int_div` helpers in `builtins.c` are where to do it).
+   - Use the X16 ROM math library (ROM bank 4; jump table at `$FE00+`; set
+     `$01` = 4 around calls and restore). It works on 5-byte packed
+     Microsoft-format floats (40 bits, ~9 digits). Store only the top 4
+     bytes in the node (exponent + 24-bit mantissa, ~7 digits, like IEEE
+     single) so nodes stay 5 bytes; unpack into a 5-byte temp with a zero
+     low byte before each call. Full precision would need 6-byte nodes and
+     cut the heap to 1,365 blocks.
+   - Zero page: the math library uses `$A9-$D3`; cc65 uses `$22-$3B` here.
+   - Reading: avoid `VAL_1` (needs BASIC's zero page). Build the value with
+     `ZEROFC`, then `MUL10` + `FINLOG` per digit, `DIV10` per decimal
+     place. Printing: `FOUT` writes text at `$0100` (bottom of the 6502
+     stack page; safe because the depth guard keeps SP >= `$0140`).
+   - Conversions: `GIVAYF` (int16 -> float), `AYINT` (float -> int16),
+     `GETADR` (float -> unsigned 16, for addresses > 32767 such as `$9FB5`
+     once those read as floats), `FLOATC` (unsigned 16 -> float).
+   - Open question: should `(/ 7 2)` give 3.5 (and add `quotient`), or stay
+     integer division? Suggested: `/` gives a float when inexact.
+   - Then `jiffies` can return the full 24-bit count as an exact float.
+4. More free space (from a size analysis of v0.4.0; numbers are estimates):
+   - `read.c`: `isspace`/`is_dot_token` are macros expanded at every use;
+     make them functions (~400-500 bytes).
+   - REPL buffers in `repl.c` BSS: drop the 81-byte `linebuf` by reading
+     straight into `buffer`, and shrink `buffer` from 640 to ~256 now that
+     long code can go in files (~460 bytes).
+   - GC root stack: 192 slots; ~144 suffice at the 28-level depth limit
+     (96 bytes).
+   - `load.c`: drop the drive-status read (~250 bytes) and merge
+     `read_line` into the main loop (~400 bytes total); loses the DOS
+     message, just "File error".
+   - Symbol names in a spare RAM bank: names are only read in `intern`,
+     printing, `explode`/`implode` and `char->integer`; a bank switch is one
+     store to `$00`. Biggest gain for symbol space.
+   - Not worth it: shrinking the 2 KB C stack (~256 bytes, risky); a
+     multi-bank node heap (major redesign).
+   - Prelude as an external file: saves only ~250 bytes (the text is
+     already reclaimed after startup), but removes the size ceiling of
+     having it in the PRG. Suggested later: keep a small built-in core and
+     load an optional startup file such as `init.l` if present.
+5. REPL bug: a line with a complete form followed by an incomplete one,
+   e.g. `(display 1) (+ 1`, re-reads the whole buffer once the second form
+   is finished, so `(display 1)` runs twice. `load` doesn't have this bug:
+   it keeps only the unfinished form (`eval_complete_forms` in `load.c`);
+   the REPL could do the same.
+
+Testing setup (on any machine):
+- Build: `make` (cc65 from GitHub master; the old Homebrew 2.19 headers had
+  STATUS at `$0286`, current is `$0287`).
+- Emulator, headless: put the PRG and any `.l` files in a directory, then
+  `x16emu -fsroot DIR -bas in.bas -echo -warp`, where `in.bas` has
+  `LOAD"X6SCHEME"`, `RUN`, then one input line each. Output arrives on
+  stdout; the banner line contains `(exit)`, so filter from there. Pasted
+  lines must be under 80 characters; spell out `(quasiquote ...)` instead
+  of the backquote. Screenshots: add `-gif out.gif,wait` and
+  `(poke $9fb5 2)` ... `(poke $9fb5 0)`, then extract the last frame with
+  ImageMagick (`magick out.gif -coalesce fr-%03d.png`).
+- Host tests (prelude, begin, midgc, callchain, macro, qq, depth, rest):
+  see "Testing notes" at the end of this file.
+- Benchmark: `(def f (lambda (n) (if (< n 2) n (+ (f (- n 2)) (f (- n 1))))))`
+  timed with `(jiffies)` around `(f 12)`: 154 jiffies in v0.5.0 (158 with
+  32-bit integers). `(free)` at startup: 10,252 bytes in v0.5.0.
+
 ## Bugs
 - [x] 1. Fix `free()` on heap-pool nodes — removed bogus `free(result)` calls from `builtin_add/sub/mul/div/mod/bitwise_and/ior/xor`.
 - [x] 2. Fix `define` to bind only in the current frame — `make_binding` now uses `find_local_binding`; only `set!` calls `set_binding` which walks parents.
@@ -44,6 +138,17 @@
 - [x] Macros (v0.1.0) — `(defmacro name (formals...) body...)` creates an `nt_macro` node (same layout as a closure; GC marks it like one; prints as `<macro>`). A call binds the formals to the UNEVALUATED argument forms, evaluates the body in a fresh frame, then evaluates the resulting expansion in the caller's env as a tail call. GC hardening came with it: `make_binding`, `make_closure_node`, the REPL and `run_prelude` now root their intermediates, new `gc_root_mark`/`gc_root_reset` let `eval` restore the root stack on error returns, and a `GC_STRESS` build option collects before every allocation to expose unrooted nodes. `prelude.l` was reindented. Tests: `tests/test-macro.c`; the existing host tests were updated.
 - [x] Quasiquote and gensym (v0.1.1) — the reader accepts `` ` ``, `,` and `,@` (expanding to `quasiquote`, `unquote`, `unquote-splicing`; shared helper `read_prefixed` also handles `'`). `quasiquote` is a special form, `qq_expand` in `eval.c`: unchanged template structure is shared rather than copied, a trailing `,@` list is shared, and dotted tails like `` `(a . ,e) `` work. Nested quasiquote is not tracked (an inner one evaluates at the outer level). New `(gensym)` builtin returns a fresh uninterned symbol for macro temporaries. Tests: `tests/test-qq.c`.
 - [x] `explode` / `implode` (v0.1.2) — Lisp 1.5-style, in lieu of strings. A "character" is a one-character symbol, as with `integer->char`. `(explode 'abc)` => `(a b c)`; an integer explodes by its decimal text, `(explode -5)` => `(- |5|)`. `(implode LIST)` concatenates the names of symbols and the decimal text of integers; a result that spells a decimal integer is returned as an integer (`(+ 1 (implode (explode 41)))` => 42), otherwise an interned symbol; `(implode nil)` => nil. Type error for a non-list or nested list; range error past 127 characters or 9 digits. The text buffer is static (see the large-auto-array bug below). Verified in the emulator, within the symbol-memory limit below.
+- [x] `#t` evaluates to itself — the truth value is a symbol named `#t`, but only `true` was bound to it, so typing `#t` was "Undefined symbol". `load_builtins` now binds `#t` to itself.
+- [x] `display` and `newline` (v0.1.7) — `(display x)` prints for humans: symbols as raw names (no `|...|` quoting or verbatim prefix), no newline. `display_node()` in `lists.c` reuses the printer with a flag. `nonstdio.c` tracks whether the cursor is at column 0 (`fresh_line()`); printable characters clear the flag, CR and clear-screen set it, other control codes (colors) leave it. The REPL calls `fresh_line()` before printing a result or error, so output and the result don't run together.
+- [x] Unspecified value and `void` (v0.1.8) — `unspecified` is a single static node of type `nt_unspecified` (in `lists.c`, like `nil`); the REPL doesn't print it, it counts as true, and it prints as `#<void>` inside a list. `display`, `write-char`, `newline` and `color` return it, and `puts` in the prelude ends with `(void)`. `(void arg...)` evaluates its args and returns it. `mark_reachable` skips it, because marking sets a bit in the type byte and no sweep would clear it on a static node. `write-char` used to return its character code. `color` had no return statement at all (cc65 returned whatever was in the registers); a clang `-Wreturn-type` pass found no other missing returns.
+- [x] ISO mode (v0.2.0) — `init_io()` sends `$0F`, so the keyboard returns ASCII/ISO-8859-15 and the screen shows it; `|`, `` ` ``, `\` and lowercase now arrive as their ASCII codes. `charset.h` (included by `types.h` and `nonstdio.h`, outside their guards, since `#pragma charmap` is per file) switches cc65's literals to ASCII via `ascii_charmap.h`, except `'\n'` stays CR. `read.c` and `symbol.c` use their own ASCII tests instead of cc65's PETSCII `<ctype.h>`; `find_symbol` uses `strcmp` only (cc65's `strcasecmp` folds PETSCII case). The KERNAL color codes are unchanged in ISO mode; `colors[9]` was fixed from 249 to 149.
+- [x] `if` without an else part (v0.2.1) — `(if test then)` returns the unspecified value when test is false.
+- [x] Rest parameters (v0.3.0) — formals may be dotted, `(a b . rest)`, or a bare symbol, `args`; the tail symbol is bound to the remaining arguments. One helper, `bind_formals` in `eval.c`, replaces the three binding loops (`expand_macro`, `apply_closure`, `apply`). `apply` now also roots its args and frame while binding. `when` and `unless` are prelude macros: ``(defmacro when (c . body) `(if ,c (begin ,@body)))`` and `unless` with `(void)` in the true branch. Tests: `tests/test-rest.c` (also passes under `GC_STRESS`).
+- [x] `load` (v0.4.0) — `(load 'name)` reads device 8 (SD card, or `-fsroot` in the emulator) line by line and evaluates each top-level form in the global env as soon as it's complete, keeping only the unfinished form in a 1 KB buffer that's allocated only during the load. LF or CR line ends; nested loads up to 4 deep; returns unspecified. A missing file prints the DOS status (e.g. `62, FILE NOT FOUND,00,00`) and "File error" (new `et_io`); an error inside the file prints `In NAME, line N:` before the error. `read.c` gained `parser_save`/`parser_restore`, because load runs in the middle of the REPL's parse. `clear_status()` in `nonstdio.c` resets ST after file I/O, otherwise the stale EOF bit would end keyboard input. `gc_get_base()` gives load the global env. It uses cc65's thin `cbm_k_*` KERNAL wrappers, not stdio: of the 2,078 bytes added, the library part is ~160 bytes; the rest is `load.c` (1,169) and `read.c` growth (661). (`load.o` is 11 KB on disk, but that's relocation, line info and names; only 1,169 bytes reach the PRG.)
+- [x] Reader: dots, comments, line breaks (v0.4.0) — `.` is the dotted-pair marker only when whitespace follows it, so `fizzbuzz.l`, `a.b` and `...` are symbols, and a stray `(. a)` is a syntax error; a symbol named exactly `.` prints as `|.|`. `;` starts a comment to end of line. CR and LF are whitespace, and REPL continuation lines are joined with a newline (not a space) so a comment doesn't swallow the next line.
+- [x] 16-bit integers (v0.5.0) — `integer_t` is `int16_t` (`types.h`, with `INTEGER_MIN`/`INTEGER_MAX`); nodes stay 5 bytes. cc65's 32-bit runtime is no longer linked. PRG 31,294 -> 29,777 bytes; `(free)` at startup 8,783 -> 10,252; `(f 12)` 158 -> 154 jiffies. Overflow is "Value out of range" (`int_add`/`int_sub`/`int_mul`/`int_div`/`int_mod` in `builtins.c`, 16-bit operations only), as are division by zero and `(/ -32768 -1)`. Decimal literals must fit; hex/binary literals may use all 16 bits and wrap (`$9FB5` reads as -24651); `peek`/`poke`/`sys`/`call` treat addresses as unsigned. `putlong` became `putint`, and `int_to_text()` in `nonstdio.c` replaces `ltoa`. The REPL now reports reader errors other than syntax (a too-big literal used to print nothing). API changes: `(vpeek addr [bank])` and `(vpoke addr value [bank])` with `bank` (0/1) as VRAM bit 16, writing the VERA registers directly; `jiffies` returns the low 15 bits (wraps ~9 min); `peekw` of a value >= `$8000` is negative. Bugs fixed along the way: `abs`, `lsb` and `msb` read an uninitialized variable; `poke`/`pokew`/`vpoke` returned the old value by overwriting their argument node (which could be a literal in a function body); `sys` built its result list without GC roots. `arithmetic-shift` now keeps the sign on right shifts (`-1` stays `-1`) and range-checks left shifts.
+- [x] `implode-symbol` (v0.5.0) — like `implode`, but always returns a symbol, even if it looks like a number: `(implode-symbol '(9 9 9 9 9))` is the same symbol as typing `|99999|`. The empty list gives the empty-named symbol `||` (`implode` gives nil). Both share `implode_text()`; `implode` parses numbers with the reader's `read_integer` (saving and restoring the parser state), so the range rules match typed numbers.
+- [ ] `eq?` / `eqv?` (uncommitted, see "Current state" at the top).
 
 ## Known bugs / TODO
 - [x] NULL write on symbol-memory exhaustion (v0.1.2) — `new_symbol` and `gensym` didn't check `malloc`/`strdup`. On failure they wrote through NULL to `$0000`, which on the X16 is the RAM-bank register, so the node heap at `$A000` was switched out: garbage lists, then "Undefined symbol" with an empty name on every later line. `symbol.c` now allocates via `sym_alloc`/`sym_strdup`, which `panic("out of symbol memory")` instead. Still fatal, but no longer silent corruption.
@@ -66,7 +171,7 @@
 
 ## Stretch
 - [ ] 10. Hash the symbol intern table — replace the O(n) linked-list scan in `intern()` with a fixed-size open-addressing hash table.
-- [ ] `when`/`unless` (and `and`/`or`/`cond`) — now feasible as prelude macros using `defmacro` + quasiquote; no new special forms needed. Watch the prelude's heap footprint.
+- [~] `when`/`unless` done (v0.3.0, prelude macros). `and`/`or`/`cond` are still to do, the same way; watch the prelude's heap footprint.
 - [ ] Run the 5-byte-block build in the emulator over a longer session. The original note said only a compile and a `sizeof(block_t)==5` check were done; the later emulator runs of the macro/quasiquote work are not recorded here.
 - [x] `version.txt` updated to match the latest tag (0.1.2). Consider generating it from the tag in a release step so it can't drift again.
 - [ ] Reduce per-call allocation in the register-poking prelude helpers (args!/arg!/r!): one rect call cost ~236 transient blocks. Mid-expression GC now prevents OOM, but trimming the allocation would reduce GC churn.
@@ -97,5 +202,5 @@ Measured on the X16: `(fib 10)` went from 207 to 120 jiffies after items A-C.
 7. Hash the symbol table (helps read/prelude load only).
 
 ### Testing notes
-- Host tests (prelude, begin, midgc, callchain, macro, qq, depth) build with gcc/clang and `-fsanitize=address -DHEAP_HOSTED -I. -Itests`, linking `eval.c environment.c heap.c lists.c read.c symbol.c types.c prelude.c prelude_run.c argcheck.c` plus the test file. `test-prelude.c` and `test-depth.c` also need `tests/host-builtins.c`. Add `-DGC_STRESS` to collect before every allocation (slow; fine for callchain, too slow for deep fib). The other tests define their own `panic`, so don't link `panic.c` with them.
+- Host tests (prelude, begin, midgc, callchain, macro, qq, depth, rest) build with gcc/clang and `-fsanitize=address -DHEAP_HOSTED -I. -Itests`, linking `eval.c environment.c heap.c lists.c read.c symbol.c types.c prelude.c prelude_run.c argcheck.c` plus the test file. `test-prelude.c` and `test-depth.c` also need `tests/host-builtins.c`. Add `-DGC_STRESS` to collect before every allocation (slow; fine for callchain, too slow for deep fib). The other tests define their own `panic`, so don't link `panic.c` with them.
 - At the time of this pass, `make x6scheme` failed in the old checkout at `builtins.c(106)` with an undefined `__heapmaxavail`. It was unrelated to these changes.
