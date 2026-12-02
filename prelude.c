@@ -55,5 +55,5 @@ const char prelude[] =
   "(+ (fib (- n 1)) (fib (- n 2))))))) "
   "(def puts (lambda (chars) "
   "(if (not (nil? chars)) (begin (write-char (car chars)) (puts (cdr chars))) "
-  "nil))) "
+  "(void)))) "
   ;

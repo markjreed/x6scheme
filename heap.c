@@ -145,6 +145,10 @@ void free_block(block_t *block) {
 void mark_reachable(node_t *head) {
   node_type_t t;
   while (!nilp(head)) {
+    /* Static, not in the heap: marking would set a bit in its type byte
+       that no sweep ever clears. (nil is skipped by the loop test.) */
+    if (head == unspecified)
+      return;
     t = head->type;
     if (t & GC_MARK)
       return;

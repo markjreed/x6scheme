@@ -121,7 +121,8 @@ int main() {
     switch (eval_error()) {
     case et_ok:
       if (result) {
-        print_node(result);
+        if (result != unspecified)   /* (display ...), (void ...): no echo */
+          print_node(result);
         result = NULL;
       }
       continue;

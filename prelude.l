@@ -78,4 +78,4 @@
 
 (def puts (lambda (chars)
                   (if (not (nil? chars)) (begin (write-char (car chars)) (puts (cdr chars)))
-                      nil)))
+                      (void))))

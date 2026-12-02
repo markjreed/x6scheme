@@ -10,6 +10,7 @@ typedef char node_type_t;
 #define nt_closure  8
 #define nt_builtin  9
 #define nt_macro    10   /* same layout as nt_closure; args are not evaluated */
+#define nt_unspecified 11 /* the single static "no value" node; see lists.c */
 
 extern char *node_types[];
 

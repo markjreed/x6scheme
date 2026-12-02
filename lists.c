@@ -8,6 +8,13 @@
 static node_t nil_node = {nt_nil};
 node_t *const nil = &nil_node;
 
+/* The "unspecified" value: returned by display, write-char, newline and
+   void, and not printed by the REPL. Like nil it is a single static node,
+   not in the heap, so the GC must never mark it (see mark_reachable). It
+   counts as true in if, and prints as #<void> if it appears in a list. */
+static node_t unspecified_node = {nt_unspecified};
+node_t *const unspecified = &unspecified_node;
+
 node_t *cons(node_t *const car_value, node_t *const cdr_value) {
   node_t *node = make_node(nt_pair);
   node->value.pair.car = car_value;
@@ -57,6 +64,10 @@ void pnhelper(node_t *head, char level) {
     } else {
       putstr(head->value.symbol->string);
     }
+    return;
+
+  case nt_unspecified:
+    putstr("#<void>");
     return;
 
   case nt_builtin:

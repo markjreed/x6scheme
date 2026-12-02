@@ -9,6 +9,7 @@
 
 extern node_t *true;
 extern node_t *const nil;
+extern node_t *const unspecified;   /* "no value"; the REPL doesn't print it */
 #define false nil
 
 node_t *cons(node_t *const car_value, node_t *const cdr_value);

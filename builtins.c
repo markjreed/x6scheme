@@ -47,24 +47,32 @@ node_t *builtin_chrout(node_t *args) {
     return NULL;
   }
   chrout(ch);
-  return make_integer_node(ch);
+  return unspecified;
 }
 
 /* (display x) prints x for humans: symbols as their raw names, with no
-   |...| quoting and no newline. Returns x, like write-char. */
+   |...| quoting and no newline. */
 node_t *builtin_display(node_t *args) {
   if (!check_args(args, "a"))
     return NULL;
   display_node(car(args));
-  return car(args);
+  return unspecified;
 }
 
-/* (newline) starts a new output line. Returns nil. */
+/* (newline) starts a new output line. */
 node_t *builtin_newline(node_t *args) {
   if (!check_args(args, ""))
     return NULL;
   chrout('\n');
-  return nil;
+  return unspecified;
+}
+
+/* (void arg...) returns the unspecified value, which the REPL doesn't
+   print. Its arguments are evaluated as usual (it's an ordinary function)
+   and discarded, so (void (set! x 5)) runs for effect quietly. */
+node_t *builtin_void(node_t *args) {
+  (void)args;
+  return unspecified;
 }
 
 node_t *builtin_clear(node_t *args) {
@@ -993,6 +1001,7 @@ static const builtin_reg_t builtin_table[] = {
   { "write-char", builtin_chrout },
   { "display", builtin_display },
   { "newline", builtin_newline },
+  { "void", builtin_void },
   { "version", builtin_version },
   { "explode", builtin_explode },
   { "gensym", builtin_gensym },
