@@ -533,11 +533,12 @@ top:
     return make_closure_node(env, car(args), cdr(args));
 
   } else if (opsym == sym_if) {
-    /* Check for exactly 3 args without calling length(). */
-    /* Type-check each cell instead of walking with listp(): improper tails
-       fail the nt_pair test before any cdr() is taken. */
+    /* (if test then [else]): check for 2 or 3 args without calling
+       length(). Type-check each cell instead of walking with listp():
+       improper tails fail the nt_pair test before any cdr() is taken. */
     if (args->type != nt_pair || cdr(args)->type != nt_pair ||
-        cddr(args)->type != nt_pair || !nilp(cdr(cddr(args)))) {
+        (!nilp(cddr(args)) &&
+         (cddr(args)->type != nt_pair || !nilp(cdr(cddr(args)))))) {
 #ifdef DEBUG
       printf("arity error %s:%d", __FILE__, __LINE__);
 #endif
@@ -549,6 +550,8 @@ top:
     if (!result && _eval_error) return NULL;
     if (!nilp(result)) {
       expr = cadr(args);
+    } else if (nilp(cddr(args))) {
+      return unspecified;     /* false with no else part */
     } else {
       expr = caddr(args);
     }
