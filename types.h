@@ -43,18 +43,25 @@ typedef struct symbol_t {
                            if 0, no environment lookup can possibly succeed */
 } symbol_t;
 
+/* Integers are 16-bit: cc65's 32-bit long support costs ~1.1 KB of runtime
+   library plus bulky inline code, and is slow. Results that don't fit are
+   a range error (later: promoted to float). */
+typedef int16_t integer_t;
+#define INTEGER_MIN (-32767 - 1)
+#define INTEGER_MAX 32767
+
 typedef struct node_t {
   node_type_t type;
   union {
     struct pair_t pair;
     struct symbol_t *symbol;
     function_t function;
-    long integer;
+    integer_t integer;
   } value;
 } node_t;
 
 node_t *make_node(node_type_t type);
-node_t *make_integer_node(const long value);
+node_t *make_integer_node(const integer_t value);
 node_t *make_symbol_node(const char *value);
 node_t *make_closure_node(node_t *env, node_t *args, node_t *body);
 node_t *make_builtin_node(function_t func);

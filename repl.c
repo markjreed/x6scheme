@@ -114,11 +114,9 @@ int main() {
        result or error message on its own line. */
     fresh_line();
 
-    if (parse_error() == et_syntax) {
-      putln("Syntax error");
-      continue;
-    }
-    switch (eval_error()) {
+    /* A reader error (bad syntax, a number out of range) takes precedence:
+       nothing after it on the line was evaluated. */
+    switch (parse_error() != et_ok ? parse_error() : eval_error()) {
     case et_ok:
       if (result) {
         if (result != unspecified)   /* (display ...), (void ...): no echo */

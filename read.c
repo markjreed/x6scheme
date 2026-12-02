@@ -359,34 +359,44 @@ node_t *read_list(char skip) {
   return list;
 }
 
+/*
+ * Read an integer in the given base. Integers are 16-bit (see types.h):
+ *  - decimal must fit -32768..32767;
+ *  - hex ($) and binary (%) may use all 16 bits, up to $FFFF, and wrap to
+ *    the signed value, so addresses like $9FB5 can be written directly
+ *    (peek, poke and sys treat them as unsigned).
+ * Anything larger is a range error.
+ */
 node_t *read_integer(char base) {
-  node_t *node = NULL;
-  int8_t digit = -1;
-  int8_t negative = 0;
+  uint16_t mag = 0;
+  uint16_t limit;
+  int8_t digit;
+  char negative = 0;
+  char ch;
   skip_space();
   if (buffer[pos] == '-') {
     negative = 1;
     pos++;
   }
-  for (node = make_integer_node(0); buffer[pos]; pos++) {
-    if (buffer[pos] >= '0' && buffer[pos] <= '9') {
-      digit = buffer[pos] - '0';
-    } else if (buffer[pos] >= 'a' && buffer[pos] <= 'z') {
-      digit = buffer[pos] - 'a' + 10;
-    } else if (buffer[pos] >= 'A' && buffer[pos] <= 'Z') {
-      digit = buffer[pos] - 'A' + 10;
-    } else {
+  /* largest magnitude allowed */
+  limit = base != 10 ? 0xFFFFu : negative ? 0x8000u : 0x7FFFu;
+  for (; (ch = buffer[pos]); pos++) {
+    if (ch >= '0' && ch <= '9')
+      digit = ch - '0';
+    else if (ch >= 'a' && ch <= 'z')
+      digit = ch - 'a' + 10;
+    else if (ch >= 'A' && ch <= 'Z')
+      digit = ch - 'A' + 10;
+    else
       break;
-    }
-    if (digit < 0 || digit >= base) {
+    if (digit >= base ||
+        mag > (uint16_t)((limit - (uint16_t)digit) / (uint16_t)base)) {
       _error = et_range;
       return NULL;
     }
-    node->value.integer = node->value.integer * base + digit;
+    mag = mag * base + digit;
   }
-  if (negative)
-    node->value.integer = -node->value.integer;
-  return node;
+  return make_integer_node((integer_t)(negative ? 0u - mag : mag));
 }
 
 node_t *read_symbol() {

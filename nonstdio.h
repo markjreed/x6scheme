@@ -14,7 +14,8 @@ int getin(void);
 int chrin(void);
 char *getline(char *buffer, int size);
 void putb_hex(unsigned char val, unsigned char with_dollar);
-void putlong(long value);
+void putint(int value);
+char *int_to_text(int value, char *buf);  /* buf >= 7 bytes; returns start */
 
 #ifndef NULL
 #define NULL 0

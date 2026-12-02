@@ -4,6 +4,7 @@
 #include "argcheck.h"
 #include "lists.h"
 #include "nonstdio.h"
+#include "read.h"
 #include "symbol.h"
 #include "types.h"
 #if defined(__CX16__)
@@ -39,7 +40,7 @@ node_t *builtin_chr(node_t *args) {
 }
 
 node_t *builtin_chrout(node_t *args) {
-  long ch;
+  integer_t ch;
   if (!check_args(args, "i"))
     return NULL;
   ch = car(args)->value.integer;
@@ -117,7 +118,7 @@ node_t *builtin_color(node_t *args) {
    (which may carry a git "-N-gHASH-dirty" suffix) is shown in the banner. */
 node_t *builtin_version(node_t *args) {
   const char *p = X6_VERSION;
-  long part[3];
+  integer_t part[3];
   signed char i;
   char n = 0;
   node_t *list = nil;
@@ -179,8 +180,7 @@ node_t *builtin_explode(node_t *args) {
   if (car(args)->type == nt_symbol) {
     text = car(args)->value.symbol->string;
   } else if (car(args)->type == nt_integer) {
-    ltoa(car(args)->value.integer, atom_text, 10);
-    text = atom_text;
+    text = int_to_text(car(args)->value.integer, atom_text);
   } else {
     _eval_error = et_type;
     return NULL;
@@ -201,47 +201,65 @@ node_t *builtin_explode(node_t *args) {
   return list;
 }
 
-/* (implode LIST) => an atom whose print name is the concatenation of the
-   elements' names. Elements are symbols (of any length) or integers (their
-   decimal text). If the result looks like a decimal integer ("12", "-7")
-   it is returned as an integer, otherwise it is interned as a symbol. An
-   empty list gives nil. Results longer than IMPLODE_MAX-1 characters, or
-   integers of more than 9 digits, are range errors. */
-node_t *builtin_implode(node_t *args) {
+/* Concatenate the names of the list's elements into atom_text: symbols
+   (of any length) by name, integers by their decimal text. Returns the
+   length, or -1 with _eval_error set (et_type for a non-list or another
+   kind of element, et_range past IMPLODE_MAX-1 characters). */
+static int implode_text(node_t *args) {
   node_t *p, *e;
   const char *s;
-  char num[12];
-  int len = 0;
-  int n, i;
-  long value;
-  char neg;
+  char num[7];
+  int len = 0, n;
   if (!check_args(args, "p"))   /* one list (nil accepted) */
-    return NULL;
+    return -1;
   p = car(args);
   if (!listp(p)) {
     _eval_error = et_type;
-    return NULL;
+    return -1;
   }
   for (; !nilp(p); p = cdr(p)) {
     e = car(p);
     if (e->type == nt_symbol) {
       s = e->value.symbol->string;
     } else if (e->type == nt_integer) {
-      ltoa(e->value.integer, num, 10);
-      s = num;
+      s = int_to_text(e->value.integer, num);
     } else {
       _eval_error = et_type;
-      return NULL;
+      return -1;
     }
     n = (int)strlen(s);
     if (len + n >= IMPLODE_MAX) {
       _eval_error = et_range;
-      return NULL;
+      return -1;
     }
     memcpy(atom_text + len, s, n);
     len += n;
   }
   atom_text[len] = '\0';
+  return len;
+}
+
+/* (implode-symbol LIST) => the symbol whose name is the concatenation of
+   the elements' names, even if it looks like a number: the result of
+   (implode-symbol '(9 9 9 9 9)) is the symbol |99999|. An empty list gives
+   the empty-named symbol ||. */
+node_t *builtin_implode_symbol(node_t *args) {
+  if (implode_text(args) < 0)
+    return NULL;
+  return make_symbol_node(atom_text);
+}
+
+/* (implode LIST) => like implode-symbol, but a result that looks like a
+   decimal integer ("12", "-7") is returned as that integer, and an empty
+   list gives nil. A number outside -32768..32767 is a range error; use
+   implode-symbol to get it as a symbol instead. */
+node_t *builtin_implode(node_t *args) {
+  node_t *p;
+  int len, n, i;
+  char neg;
+  parser_state_t saved;
+  if ((len = implode_text(args)) < 0)
+    return NULL;
   if (len == 0)
     return nil;
   neg = (atom_text[0] == '-');
@@ -251,14 +269,16 @@ node_t *builtin_implode(node_t *args) {
       if (atom_text[n] < '0' || atom_text[n] > '9')
         break;
     if (n == len) {                      /* all digits: an integer */
-      if (len - i > 9) {
+      /* Parse it with the reader, so the range rules are the same as for
+         typed numbers. Implode can run in the middle of the REPL's or
+         load's parse, so save and restore the parser around it. */
+      parser_save(&saved);
+      init_parser(atom_text);
+      p = read_integer(10);
+      parser_restore(&saved);
+      if (!p)
         _eval_error = et_range;
-        return NULL;
-      }
-      value = 0;
-      for (n = i; n < len; ++n)
-        value = value * 10 + (atom_text[n] - '0');
-      return make_integer_node(neg ? -value : value);
+      return p;
     }
   }
   return make_symbol_node(atom_text);
@@ -281,14 +301,15 @@ node_t *builtin_exit(node_t *args) {
 }
 
 node_t *builtin_free(node_t *args) {
-  node_t *result;
+  unsigned int total;
   if (!check_args(args, ""))   /* no arguments */
     return NULL;
-  result = make_integer_node(0);
-  result->value.integer = (long)blocks_available() * (long)sizeof(block_t)
-                        + (long)_heapmaxavail()
-                        + (long)sym_arena_avail();
-  return result;
+  /* At most 8 KB of node heap plus a few KB of C heap and 1 KB of arena,
+     so the total fits in 15 bits; clamp just in case. */
+  total = (unsigned int)blocks_available() * sizeof(block_t)
+          + _heapmaxavail() + sym_arena_avail();
+  return make_integer_node(total > (unsigned int)INTEGER_MAX
+                           ? INTEGER_MAX : (integer_t)total);
 }
 
 node_t *builtin_car(node_t *args) {
@@ -315,13 +336,69 @@ node_t *builtin_cons(node_t *args) {
   return cons(car(args), cadr(args));
 }
 
+/*
+ * 16-bit integer arithmetic with overflow detection. Each helper computes
+ * *r and returns 1, or returns 0 (and sets et_range) if the true result
+ * doesn't fit in integer_t. Only 16-bit operations are used, so none of
+ * cc65's 32-bit runtime is linked. (When floats are added, these are where
+ * an overflowing result gets promoted instead.)
+ */
+static char overflow(void) {
+  _eval_error = et_range;
+  return 0;
+}
+
+static char int_add(integer_t a, integer_t b, integer_t *r) {
+  integer_t s = (integer_t)((uint16_t)a + (uint16_t)b);
+  if (((a ^ s) & (b ^ s)) < 0)       /* both operands' signs differ from s */
+    return overflow();
+  *r = s;
+  return 1;
+}
+
+static char int_sub(integer_t a, integer_t b, integer_t *r) {
+  integer_t d = (integer_t)((uint16_t)a - (uint16_t)b);
+  if (((a ^ b) & (a ^ d)) < 0)       /* signs differ and the result flipped */
+    return overflow();
+  *r = d;
+  return 1;
+}
+
+static char int_mul(integer_t a, integer_t b, integer_t *r) {
+  uint16_t ua = a < 0 ? 0u - (uint16_t)a : (uint16_t)a;
+  uint16_t ub = b < 0 ? 0u - (uint16_t)b : (uint16_t)b;
+  char neg = (a < 0) != (b < 0);
+  uint16_t limit = neg ? 0x8000u : 0x7FFFu;
+  if (ub && ua > limit / ub)
+    return overflow();
+  *r = (integer_t)(neg ? 0u - ua * ub : ua * ub);
+  return 1;
+}
+
+/* Truncating division, as in C. Division by zero and MIN / -1 (whose
+   result doesn't fit) are range errors. */
+static char int_div(integer_t a, integer_t b, integer_t *r) {
+  if (b == 0 || (b == -1 && a == INTEGER_MIN))
+    return overflow();
+  *r = a / b;
+  return 1;
+}
+
+static char int_mod(integer_t a, integer_t b, integer_t *r) {
+  if (b == 0)
+    return overflow();
+  *r = b == -1 ? 0 : a % b;          /* MIN % -1 is undefined in C */
+  return 1;
+}
+
 node_t *builtin_abs(node_t *args) {
-  node_t *result, *p;
+  integer_t n;
   if (!check_args(args, "i"))   /* one integer */
     return NULL;
-  result = make_integer_node(0);
-  result->value.integer = abs(car(p)->value.integer);
-  return result;
+  n = car(args)->value.integer;
+  if (n < 0 && !int_sub(0, n, &n))
+    return NULL;
+  return make_integer_node(n);
 }
 
 node_t *builtin_add(node_t *args) {
@@ -331,7 +408,9 @@ node_t *builtin_add(node_t *args) {
     return NULL;
   result = make_integer_node(0);
   for (p = args; !nilp(p); p = cdr(p))
-    result->value.integer += car(p)->value.integer;
+    if (!int_add(result->value.integer, car(p)->value.integer,
+                 &result->value.integer))
+      return NULL;
   return result;
 }
 
@@ -341,41 +420,35 @@ node_t *builtin_mul(node_t *args) {
     return NULL;
   result = make_integer_node(1);
   for (p = args; !nilp(p); p = cdr(p))
-    result->value.integer *= car(p)->value.integer;
+    if (!int_mul(result->value.integer, car(p)->value.integer,
+                 &result->value.integer))
+      return NULL;
   return result;
 }
 
-node_t *builtin_sub(node_t *args) {
+/* Shared left fold for - and /: (op a) applies to (identity, a), and
+   (op a b c ...) folds left from a. */
+static node_t *fold_left(node_t *args, integer_t identity,
+                         char (*op)(integer_t, integer_t, integer_t *)) {
   node_t *result, *p;
   if (!check_args(args, "i*i"))   /* one or more integers */
     return NULL;
   if (nilp(cdr(args))) {
-    result = make_integer_node(0);
+    result = make_integer_node(identity);
     p = args;
   } else {
     result = make_integer_node(car(args)->value.integer);
     p = cdr(args);
   }
   for (; !nilp(p); p = cdr(p))
-    result->value.integer -= car(p)->value.integer;
+    if (!op(result->value.integer, car(p)->value.integer,
+            &result->value.integer))
+      return NULL;
   return result;
 }
 
-node_t *builtin_div(node_t *args) {
-  node_t *result, *p;
-  if (!check_args(args, "i*i"))   /* one or more integers */
-    return NULL;
-  if (nilp(cdr(args))) {
-    result = make_integer_node(1);
-    p = args;
-  } else {
-    result = make_integer_node(car(args)->value.integer);
-    p = cdr(args);
-  }
-  for (; !nilp(p); p = cdr(p))
-    result->value.integer /= car(p)->value.integer;
-  return result;
-}
+node_t *builtin_sub(node_t *args) { return fold_left(args, 0, int_sub); }
+node_t *builtin_div(node_t *args) { return fold_left(args, 1, int_div); }
 
 node_t *builtin_mod(node_t *args) {
   node_t *result, *p;
@@ -383,166 +456,133 @@ node_t *builtin_mod(node_t *args) {
     return NULL;
   result = make_integer_node(car(args)->value.integer);
   for (p = cdr(args); !nilp(p); p = cdr(p))
-    result->value.integer %= car(p)->value.integer;
+    if (!int_mod(result->value.integer, car(p)->value.integer,
+                 &result->value.integer))
+      return NULL;
   return result;
 }
 
+/* (lsb n), (msb n): the low and high bytes of n as a 16-bit word. */
 node_t *builtin_lsb(node_t *args) {
-  node_t *result, *p;
   if (!check_args(args, "i"))   /* one integer */
     return NULL;
-  result = make_integer_node(0);
-  result->value.integer = abs(car(p)->value.integer & 0xff);
-  return result;
+  return make_integer_node((uint16_t)car(args)->value.integer & 0xff);
 }
 
 node_t *builtin_msb(node_t *args) {
-  node_t *result, *p;
   if (!check_args(args, "i"))   /* one integer */
     return NULL;
-  result = make_integer_node(0);
-  result->value.integer = abs(car(p)->value.integer >> 8);
-  return result;
+  return make_integer_node((uint16_t)car(args)->value.integer >> 8);
+}
+
+/*
+ * Memory access. Addresses are 16-bit integers treated as unsigned, so
+ * $9FB5 (which reads as -24651) and -1 ($FFFF) both work. Byte values may
+ * be -128..255; word values are any integer. poke and pokew return the
+ * old contents. peekw of a value >= $8000 returns it as a negative number.
+ */
+#define ADDR(node) ((uint16_t)(node)->value.integer)
+
+/* The byte value of an integer argument (-128..255), or -1 after setting
+   et_range. */
+static int byte_value(node_t *node) {
+  integer_t v = node->value.integer;
+  if (v < -128 || v > 255) {
+    _eval_error = et_range;
+    return -1;
+  }
+  return (uint8_t)v;
 }
 
 node_t *builtin_peek(node_t *args) {
-  node_t *p;
-  uint16_t addr;
-  uint8_t value;
   if (!check_args(args, "i"))   /* one integer (address) */
     return NULL;
-  p = car(args);
-  if (p->value.integer < -32768L || p->value.integer > 65535L) {
-    _eval_error = et_range;
-    return NULL;
-  }
-  if (p->value.integer < 0) {
-    addr = p->value.integer + 65536L;
-  } else {
-    addr = p->value.integer;
-  }
-  value = *(uint8_t *)addr;
-  return make_integer_node((long)value);
+  return make_integer_node(*(uint8_t *)ADDR(car(args)));
 }
 
 node_t *builtin_peekw(node_t *args) {
-  node_t *p;
-  uint16_t addr;
-  uint16_t value;
   if (!check_args(args, "i"))   /* one integer (address) */
     return NULL;
-  p = car(args);
-  if (p->value.integer < -32768L || p->value.integer > 65535L) {
-    _eval_error = et_range;
-    return NULL;
-  }
-  if (p->value.integer < 0) {
-    addr = p->value.integer + 65536L;
-  } else {
-    addr = p->value.integer;
-  }
-  value = *(uint16_t *)addr;
-  return make_integer_node((long)value);
+  return make_integer_node((integer_t)*(uint16_t *)ADDR(car(args)));
 }
 
 node_t *builtin_poke(node_t *args) {
-  node_t *p;
-  uint16_t addr;
-  uint8_t old, new;
+  uint8_t *addr;
+  uint8_t old;
+  int v;
   if (!check_args(args, "ii"))   /* address, value */
     return NULL;
-  p = car(args);
-  if (p->value.integer < -32768L || p->value.integer > 65535L) {
-    _eval_error = et_range;
+  if ((v = byte_value(cadr(args))) < 0)
     return NULL;
-  }
-  addr = p->value.integer;
-  p = cadr(args);
-  if (p->value.integer < -128 || p->value.integer > 255) {
-    _eval_error = et_range;
-    return NULL;
-  }
-  if (p->value.integer < 0) {
-    new = p->value.integer + 256;
-  } else {
-    new = p->value.integer;
-  }
-  old = *(uint8_t *)addr;
-  *(uint8_t *)addr = new;
-  p->value.integer = old;
-  return p;
+  addr = (uint8_t *)ADDR(car(args));
+  old = *addr;
+  *addr = (uint8_t)v;
+  return make_integer_node(old);
 }
 
 node_t *builtin_pokew(node_t *args) {
-  node_t *p;
-  uint16_t addr;
-  uint16_t old, new;
+  uint16_t *addr;
+  uint16_t old;
   if (!check_args(args, "ii"))   /* address, value */
     return NULL;
-  p = car(args);
-  if (p->value.integer < -32768L || p->value.integer > 65535L) {
-    _eval_error = et_range;
-    return NULL;
-  }
-  addr = p->value.integer;
-  p = cadr(args);
-  if (p->value.integer < -32768L || p->value.integer > 65535L) {
-    _eval_error = et_range;
-    return NULL;
-  }
-  if (p->value.integer < 0) {
-    new = p->value.integer + 65536;
-  } else {
-    new = p->value.integer;
-  }
-  old = *(uint16_t *)addr;
-  *(uint16_t *)addr = new;
-  p->value.integer = old;
-  return p;
+  addr = (uint16_t *)ADDR(car(args));
+  old = *addr;
+  *addr = (uint16_t)cadr(args)->value.integer;
+  return make_integer_node((integer_t)old);
 }
+
 #if defined(__CX16__)
-node_t *builtin_vpeek(node_t *args) {
-  node_t *p;
-  uint32_t addr;
-  uint8_t value;
-  if (!check_args(args, "i"))   /* one integer (VERA address) */
-    return NULL;
-  p = car(args);
-  addr = p->value.integer;
-  if (addr > 0x1ffffL) {
-    _eval_error = et_range;
-    return NULL;
+/*
+ * (vpeek addr [bank]), (vpoke addr value [bank]): VERA video memory. VRAM
+ * is 17 bits; addr is the low 16 bits and bank (0 or 1, default 0) is bit
+ * 16. Sets VERA data port 0's address directly, which avoids cc65's
+ * 32-bit vpeek()/vpoke() interface.
+ */
+/* The optional bank argument (0 or 1), or et_range. */
+static char vera_bank(node_t *args) {
+  integer_t bank = 0;
+  if (!nilp(args)) {
+    bank = car(args)->value.integer;
+    if (bank & ~1) {
+      _eval_error = et_range;
+      return 0;
+    }
   }
-  value = vpeek(addr);
-  return make_integer_node((long)value);
+  return (char)bank;
+}
+
+static void vera_select(uint16_t addr, char bank) {
+  VERA.control &= ~1;                 /* ADDRSEL = 0: use data port 0 */
+  VERA.address = addr;
+  VERA.address_hi = bank;             /* bit 16; no auto-increment */
+}
+
+node_t *builtin_vpeek(node_t *args) {
+  char bank;
+  if (!check_args(args, "i?i"))   /* address, optional bank */
+    return NULL;
+  bank = vera_bank(cdr(args));
+  if (_eval_error)
+    return NULL;
+  vera_select(ADDR(car(args)), bank);
+  return make_integer_node(VERA.data0);
 }
 
 node_t *builtin_vpoke(node_t *args) {
-  node_t *p;
-  uint32_t addr;
-  uint8_t old, new;
-  if (!check_args(args, "ii"))   /* VERA address, value */
+  char bank;
+  uint8_t old;
+  int v;
+  if (!check_args(args, "ii?i"))   /* address, value, optional bank */
     return NULL;
-  p = car(args);
-  if (p->value.integer < 0 || p->value.integer > 0x1ffffL) {
-    _eval_error = et_range;
+  if ((v = byte_value(cadr(args))) < 0)
     return NULL;
-  }
-  addr = p->value.integer;
-  p = cadr(args);
-  if (p->value.integer < -128 || p->value.integer > 255) {
-    _eval_error = et_range;
+  bank = vera_bank(cddr(args));
+  if (_eval_error)
     return NULL;
-  }
-  if (p->value.integer < 0) {
-    new = p->value.integer + 256;
-  } else {
-    new = p->value.integer;
-  }
-  old = vpeek(addr);
-  vpoke(new, addr);
-  p->value.integer = old;
-  return p;
+  vera_select(ADDR(car(args)), bank);
+  old = VERA.data0;                   /* increment is 0: address stays put */
+  VERA.data0 = (uint8_t)v;
+  return make_integer_node(old);
 }
 #endif
 
@@ -576,6 +616,25 @@ uint8_t get_byte(node_t *args) {
  * uses to call machine-code routines.  The hand-rolled plp/php trampoline
  * was the source of the register/flag corruption on return.
  */
+/* Build the list (*a *b *c *d) of byte values, back to front, rooting the
+   partial list and each new integer across the allocations. */
+static node_t *byte_list(unsigned char *a, unsigned char *b, unsigned char *c,
+                         unsigned char *d) {
+  unsigned char *vals[4];
+  signed char i;
+  node_t *list = nil, *num;
+  vals[0] = a; vals[1] = b; vals[2] = c; vals[3] = d;
+  for (i = 3; i >= 0; --i) {
+    gc_push_root(list);
+    num = make_integer_node(*vals[i]);
+    gc_push_root(num);
+    list = cons(num, list);
+    gc_pop_root();
+    gc_pop_root();
+  }
+  return list;
+}
+
 node_t *builtin_sys(node_t *args) {
   node_t *p;
   struct regs r;
@@ -585,17 +644,13 @@ node_t *builtin_sys(node_t *args) {
   if (!check_args(args, "i*i"))
     return NULL;
   p = car(args);
-  if (p->value.integer < -32768L || p->value.integer > 0xffffL) {
-    _eval_error = et_range;
-    return NULL;
-  }
 
   /* Clean defaults each call: flags = 0 => interrupts on, decimal off. */
   r.a = 0;
   r.x = 0;
   r.y = 0;
   r.flags = 0;
-  r.pc = (unsigned)(p->value.integer & 0xffffL);
+  r.pc = ADDR(p);
 
   args = cdr(args);
   if (!nilp(args)) {
@@ -628,11 +683,7 @@ printf("arity error %s:%d", __FILE__, __LINE__);
 
   _sys(&r);  /* call r.pc with A/X/Y/flags; results written back into r */
 
-  p = cons(make_integer_node((long)r.a),
-           cons(make_integer_node((long)r.x),
-                cons(make_integer_node((long)r.y),
-                     cons(make_integer_node((long)r.flags), nil))));
-  return p;
+  return byte_list(&r.a, &r.x, &r.y, &r.flags);
 }
 
 /* ------------------------------------------------------------------ */
@@ -647,8 +698,8 @@ printf("arity error %s:%d", __FILE__, __LINE__);
 /* ------------------------------------------------------------------ */
 
 /* zero-page word "register" N. */
-static uint16_t *reg_ptr(long n) {
-  return (uint16_t *)(size_t)(2 + 2 * n);
+static uint16_t *reg_ptr(integer_t n) {
+  return (uint16_t *)(uint16_t)(2 + 2 * n);
 }
 
 /* (r N) -> address of register N (2 + 2N). */
@@ -662,12 +713,12 @@ node_t *builtin_r(node_t *args) {
 node_t *builtin_r_get(node_t *args) {
   if (!check_args(args, "i"))
     return NULL;
-  return make_integer_node((long)*reg_ptr(car(args)->value.integer));
+  return make_integer_node((integer_t)*reg_ptr(car(args)->value.integer));
 }
 
 /* (r! N V) -> store word V into register N; returns V. */
 node_t *builtin_r_set(node_t *args) {
-  long v;
+  integer_t v;
   if (!check_args(args, "ii"))
     return NULL;
   v = cadr(args)->value.integer;
@@ -679,7 +730,7 @@ node_t *builtin_r_set(node_t *args) {
    registers 0,1,2,... Returns et_ok, or sets _eval_error and returns
    et_type on a non-integer element. */
 static error_t poke_args(node_t *vals) {
-  long n = 0;
+  integer_t n = 0;
   while (!nilp(vals)) {
     if (car(vals)->type != nt_integer) {
       _eval_error = et_type;
@@ -713,7 +764,7 @@ node_t *builtin_lcall(node_t *args) {
     return NULL;
   if (poke_args(cadr(args)))
     return NULL;
-  sys_call((uint16_t)(car(args)->value.integer & 0xffffL));
+  sys_call(ADDR(car(args)));
   return nil;
 }
 
@@ -725,7 +776,7 @@ node_t *builtin_lcallsys(node_t *args) {
     return NULL;
   if (poke_args(cadr(args)))
     return NULL;
-  rr.pc    = (uint16_t)(car(args)->value.integer & 0xffffL);
+  rr.pc    = ADDR(car(args));
   rr.a     = (uint8_t)caddr(args)->value.integer;
   rr.x     = (uint8_t)car(cdr(cddr(args)))->value.integer;       /* 4th */
   rr.y     = (uint8_t)car(cddr(cddr(args)))->value.integer;      /* 5th */
@@ -768,7 +819,7 @@ node_t *builtin_gr(node_t *args) {
  */
 static node_t *draw_rect_prim(node_t *args, uint16_t addr, char fill) {
   struct regs rr;
-  long x, y, w, h, colr;
+  integer_t x, y, w, h, colr;
   if (!check_args(args, "iiiii"))   /* x y width height color */
     return NULL;
   x = car(args)->value.integer;
@@ -849,7 +900,7 @@ node_t *builtin_nilp(node_t *args) {
  */
 static node_t *compare(node_t *args, char mode) {
   char first = 1;
-  long prev = 0, cur;
+  integer_t prev = 0, cur;
   char ok;
 
   if (!check_args(args, "*i"))   /* zero or more integers */
@@ -888,21 +939,17 @@ node_t *builtin_apply(node_t *args) {
   return apply(car(args), cadr(args));
 }
 
-static long jiffies;
+/* (jiffies): the 60 Hz clock (KERNAL RDTIM), as its low 15 bits, 0..32767.
+   It wraps about every 9 minutes; the difference of two readings is always
+   in range, and is negative if the clock wrapped in between (add 32768). */
+static uint16_t jiffies;
 node_t *builtin_jiffies(node_t *args) {
   if (!check_args(args, ""))   /* no arguments */
     return NULL;
-  __asm__("jsr $ffde");
+  __asm__("jsr $ffde");          /* RDTIM: A = low, X = middle, Y = high */
   __asm__("sta %v", jiffies);
   __asm__("stx %v+1", jiffies);
-  __asm__("sty %v+2", jiffies);
-#ifdef __CX16__
-  __asm__("stz %v+3", jiffies);
-#else
-  __asm__("lda #$00");
-  __asm__("sta %v+3", jiffies);
-#endif
-  return make_integer_node(jiffies);
+  return make_integer_node((integer_t)(jiffies & 0x7FFF));
 }
 /* Bitwise fold modes for the shared reducer. */
 #define BIT_AND 0
@@ -936,22 +983,25 @@ node_t *builtin_bitwise_not(node_t *args) {
   return make_integer_node(~car(args)->value.integer);
 }
 
-/* Simple abs implementation for 6502 (no stdlib.h guarantee) */
-static long my_abs(long x) { return x < 0 ? -x : x; }
-
+/* (arithmetic-shift n count): n * 2^count. A negative count shifts right,
+   keeping the sign (so -1 >> anything is -1). A left shift that loses
+   significant bits is a range error, like any other overflow. */
 node_t *builtin_arithmetic_shift(node_t *args) {
-  long integer, bit_count, result;
+  integer_t n, count, result;
   if (!check_args(args, "ii"))
     return NULL;
-  integer = car(args)->value.integer;
-  bit_count = cadr(args)->value.integer;
-  if (bit_count <-31 || bit_count >31) {
+  n = car(args)->value.integer;
+  count = cadr(args)->value.integer;
+  if (count < 0) {
+    result = count <= -15 ? (n < 0 ? -1 : 0) : n >> -count;
+  } else if (n == 0) {
     result = 0;
-  }
-  else if (bit_count < 0) {
-    result = integer >> my_abs(bit_count);
   } else {
-    result = integer << bit_count;
+    if (count >= 15)
+      return overflow(), (node_t *)0;
+    result = (integer_t)((uint16_t)n << count);
+    if ((result >> count) != n)       /* bits (or the sign) were lost */
+      return overflow(), (node_t *)0;
   }
   return make_integer_node(result);
 }
@@ -1011,6 +1061,7 @@ static const builtin_reg_t builtin_table[] = {
   { "explode", builtin_explode },
   { "gensym", builtin_gensym },
   { "implode", builtin_implode },
+  { "implode-symbol", builtin_implode_symbol },
   { "exit", builtin_exit },
   { "free", builtin_free },
   { "integer->char", builtin_chr },

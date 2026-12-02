@@ -7,7 +7,7 @@
 
 char *node_types[] = {"nil", "integer", "symbol", "pair", "function"};
 
-node_t *make_integer_node(const long value) {
+node_t *make_integer_node(const integer_t value) {
   node_t *node = make_node(nt_integer);
   node->value.integer = value;
   return node;

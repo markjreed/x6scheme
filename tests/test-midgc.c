@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-void putlong(long v){printf("%ld",v);}
+void putint(int v) { printf("%d", v); }
 void debug_printf(char*f,...){(void)f;}
 void debug_putc(char c){(void)c;}
 void debug_puts(char*s){(void)s;}

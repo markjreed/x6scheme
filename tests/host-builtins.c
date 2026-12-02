@@ -59,7 +59,7 @@ static node_t *b_length(node_t *a) {
   return make_integer_node(length(car(a)));
 }
 static node_t *cmp(node_t *a, char mode) {
-  char first = 1; long prev = 0, cur; char ok;
+  char first = 1; int prev = 0, cur; char ok;
   if (!check_args(a, "*i")) return NULL;
   for (; !nilp(a); a = cdr(a)) {
     cur = car(a)->value.integer;

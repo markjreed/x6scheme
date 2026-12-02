@@ -48,7 +48,7 @@ void pnhelper(node_t *head, char level) {
     return;
 
   case nt_integer:
-    putlong(head->value.integer);
+    putint(head->value.integer);
     return;
 
   case nt_symbol:

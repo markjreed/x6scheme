@@ -200,7 +200,7 @@ node_t *builtin_load(node_t *args) {
     putstr("In ");
     putstr((char *)name);
     putstr(", line ");
-    putlong(line);
+    putint(line);
     putln(":");
     return NULL;
   }

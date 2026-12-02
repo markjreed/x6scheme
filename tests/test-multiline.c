@@ -18,7 +18,7 @@
 void chrout(unsigned char ch) { putchar(ch); }
 void putstr(char *s) { fputs(s, stdout); }
 void putln(char *s) { fputs(s, stdout); putchar('\n'); }
-void putlong(long v) { printf("%ld", v); }
+void putint(int v) { printf("%d", v); }
 void debug_printf(char *fmt, ...) { (void)fmt; }
 void debug_putc(char ch) { (void)ch; }
 void debug_puts(char *s) { (void)s; }

@@ -118,30 +118,23 @@ void putb_hex(unsigned char value, unsigned char with_dollar) {
   _put_digit(value & 0xf);
 }
 
-void putlong(long value) {
-  char buffer[12];
-  char neg = 0;
-  char p = sizeof(buffer) - 1;
-  char digit;
-  buffer[p] = '\0';
+/* Format a signed 16-bit value in decimal into buf (at least 7 bytes:
+   "-32768" plus NUL) and return a pointer to the text, which ends at the
+   end of buf. Works on the magnitude as unsigned, so -32768 is fine. */
+char *int_to_text(int value, char *buf) {
+  char *p = buf + 6;
+  unsigned int mag = value < 0 ? 0u - (unsigned int)value : (unsigned int)value;
+  *p = '\0';
+  do {
+    *--p = (char)('0' + mag % 10);
+    mag /= 10;
+  } while (mag);
+  if (value < 0)
+    *--p = '-';
+  return p;
+}
 
-  if (value == 0) {
-    buffer[--p] = '0';
-  } else {
-    if (value < 0) {
-      neg = 1;
-      value = -value;
-    }
-
-    while (value > 0) {
-      digit = value % 10;
-      value /= 10;
-      buffer[--p] = digit + '0';
-    }
-
-    if (neg) {
-      buffer[--p] = '-';
-    }
-  }
-  putstr(buffer + p);
+void putint(int value) {
+  char buffer[7];
+  putstr(int_to_text(value, buffer));
 }

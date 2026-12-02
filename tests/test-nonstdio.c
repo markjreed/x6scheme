@@ -3,7 +3,7 @@
 int main() {
   char buffer[81];
   init_io();
-  putlong(-123L);
+  putint(-123);
   chrout('\n');
   putstr("Enter a line:");
   getline(buffer, 80);
