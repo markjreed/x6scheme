@@ -37,6 +37,13 @@
     * eval's active call-frame chain: because of lexical scoping a callee frame does NOT chain to its caller's frame, so a deeply-allocating first body form (e.g. callsys's (args! params)) could get the CALLER's frame swept. Fixed by having eval() push each invocation's env onto the GC root stack (whole chain rooted), and apply_closure set gc_cur_env to the new frame before/between body forms. Found with AddressSanitizer. Regression test: tests/test-callchain.c (real prelude rect/callsys/call + churn, clean under ASan).
 
 - [x] 5-byte heap blocks — `block_t` is now just a `node_t` (5 bytes); `next` and `marked` are gone. The mark bit is `0x40` in the type byte, free blocks have type `nt_free` (`0x20`) and are linked through their unused `value.pair.car`. Sweep is a single linear pass over the allocated region (`[fresh, heap_end)`), clearing marks and freeing unmarked blocks together, so `heap_top`, the per-block list and `unmark_all` are removed. The allocation index is a pointer to avoid multiplying by 5. `HEAP_SIZE` is 1638 blocks (8192/5) instead of 1024. Host tests (midgc, callchain, begin, prelude) pass under ASan; midgc also under UBSan; after prelude load the host test shows 1525 free blocks (was 911). cx16 build compiles and `sizeof(block_t)==5` was checked, but not yet run in the emulator. Counts quoted in earlier entries (1024 blocks, ~121/560 free) predate this change.
+- [x] Compiler flags / static locals (v0.0.3) — Makefile now builds with `-Oi` (inlining). `#pragma static-locals(on)` is enabled in `environment.c`, `argcheck.c`, `lists.c` (except recursive `pnhelper`) and `heap.c` (except recursive `mark_reachable`), keeping locals off cc65's software stack. Measured on the X16: `(fib 12)` 294 -> 199 jiffies and a 300-deep tail loop 291 -> 191 jiffies, about 32% faster, for ~3.5 KB more code. Do not add recursive functions to files where the pragma is on. `-Oirs` and `-Oir` gave the same timing as `-Oi`; `--inline-stdfuncs` is not a cl65 option and made no difference via `-Wc`. Building with `-DNDEBUG` (to drop the asserts in `mark_reachable`) made every REPL line print "Syntax error" for reasons not yet understood; reverted. Possibly a latent bug that depends on build layout.
+- [~] Global-value cache on symbols (`symbol_t.gbind` pointing at the global binding pair) — tried and ROLLED BACK. Correct, but only ~8% faster on calls to prelude functions and ~1% on `fib` (the user function sits at the head of the global alist anyway), so not worth the extra state and the `remove_binding` invalidation. Idea 1 under "Further ideas" is therefore low value.
+- [x] Version number (v0.0.5) — `version.txt` holds the fallback version; the Makefile takes the version from `git describe --tags --always --dirty` (leading `v` stripped, e.g. `0.1.1` or `0.1.1-2-gabc1234-dirty`), falling back to `version.txt` when there is no git. It is passed to the compiler as `-DX6_VERSION`, shown in the banner, and returned by the new `(version)` builtin as a list `(major minor patch)`. A `.version` stamp file forces a rebuild when only the version changes. `make version` prints it and `make snapshot` copies the executable to `x6scheme-<version>`. NOTE: `version.txt` still says 0.0.3 while the latest tag is v0.1.1, so builds without git will report the wrong version. Update it when tagging.
+- [x] Compound operators (v0.1.0) — `((lambda (x) ...) 5)` and other pair-valued operators now work: the operator is evaluated first. Previously this gave "Syntax error". A closure or builtin that is not otherwise referenced (anonymous lambda, value spliced into a macro expansion) is rooted for GC while its arguments are evaluated, and via a per-invocation "keep" root while its body runs.
+- [x] Macros (v0.1.0) — `(defmacro name (formals...) body...)` creates an `nt_macro` node (same layout as a closure; GC marks it like one; prints as `<macro>`). A call binds the formals to the UNEVALUATED argument forms, evaluates the body in a fresh frame, then evaluates the resulting expansion in the caller's env as a tail call. GC hardening came with it: `make_binding`, `make_closure_node`, the REPL and `run_prelude` now root their intermediates, new `gc_root_mark`/`gc_root_reset` let `eval` restore the root stack on error returns, and a `GC_STRESS` build option collects before every allocation to expose unrooted nodes. `prelude.l` was reindented. Tests: `tests/test-macro.c`; the existing host tests were updated.
+- [x] Quasiquote and gensym (v0.1.1) — the reader accepts `` ` ``, `,` and `,@` (expanding to `quasiquote`, `unquote`, `unquote-splicing`; shared helper `read_prefixed` also handles `'`). `quasiquote` is a special form, `qq_expand` in `eval.c`: unchanged template structure is shared rather than copied, a trailing `,@` list is shared, and dotted tails like `` `(a . ,e) `` work. Nested quasiquote is not tracked (an inner one evaluates at the outer level). New `(gensym)` builtin returns a fresh uninterned symbol for macro temporaries. Tests: `tests/test-qq.c`.
+
 ## Known bugs / TODO
 - [x] REPL echoed the prompt but evaluated nothing (cc65 V2.18, after 522503b) — `main()` had `char buffer[640]` and `char linebuf[81]` as locals. With the large frame, `strcpy(buffer, linebuf)` left `buffer` empty, so the parser saw an empty string. Both buffers are now `static` in `repl.c`, which also frees ~720 bytes of the 2K C stack used by `eval()`. Found by running the PRG headless: `x16emu -fsroot . -bas in.bas -echo -warp`, where `in.bas` has `LOAD"X6SCHEME"`, `RUN`, then the input lines. Avoid large auto arrays in cc65 code.
 - [x] builtin_pokew word-value range (fixed by user) — now handles full word values instead of byte-range.
@@ -48,7 +55,9 @@
 
 ## Stretch
 - [ ] 10. Hash the symbol intern table — replace the O(n) linked-list scan in `intern()` with a fixed-size open-addressing hash table.
-- [ ] `when`/`unless` as special forms (now feasible with begin + if).
+- [ ] `when`/`unless` (and `and`/`or`/`cond`) — now feasible as prelude macros using `defmacro` + quasiquote; no new special forms needed. Watch the prelude's heap footprint.
+- [ ] Run the 5-byte-block build in the emulator over a longer session. The original note said only a compile and a `sizeof(block_t)==5` check were done; the later emulator runs of the macro/quasiquote work are not recorded here.
+- [ ] Update `version.txt` to match the latest tag (currently 0.0.3 vs v0.1.1), or generate it from the tag in a release step.
 - [ ] Reduce per-call allocation in the register-poking prelude helpers (args!/arg!/r!): one rect call cost ~236 transient blocks. Mid-expression GC now prevents OOM, but trimming the allocation would reduce GC churn.
 
 ## Notes
@@ -56,7 +65,8 @@
   builtins, which are now zero-heap). Keep the prelude lean. Short-circuit
   forms (and/or/cond/when/unless) are NOT in the prelude because a plain
   lambda evaluates all args eagerly; they would need to be special forms or
-  a macro facility.
+  a macro facility. (Macros now exist, v0.1.0, so they can be added as
+  prelude macros.)
 
 ## Performance pass 2 (eval hot path)
 Measured on the X16: `(fib 10)` went from 207 to 120 jiffies after items A-C.
@@ -71,7 +81,7 @@ Measured on the X16: `(fib 10)` went from 207 to 120 jiffies after items A-C.
 2. ~~5-byte heap blocks~~ — DONE, see the "5-byte heap blocks" entry above.
 3. Frame layout `(parent formals . values)`: the evaluated arg list becomes the value list, so a call costs ~n+2 blocks instead of ~1+3n. `define` inside a body needs a small extra alist.
 4. Cache small integers (about -16..255) to avoid allocating a node per arithmetic result. Consider `int16_t` instead of `long` if 32-bit ints are not needed.
-5. Compiler flags: try `-Oirs`, `--inline-stdfuncs`, and `#pragma static-locals(on)` in non-recursive files (environment.c, lists.c, heap.c except `mark_reachable`). Do NOT use `-Cl` globally: eval is recursive.
+5. ~~Compiler flags~~ — DONE (`-Oi` plus static locals), see "Compiler flags / static locals". Do NOT use `-Cl` globally: eval is recursive.
 6. One-byte `special` tag on `symbol_t` and a `switch` for special-form dispatch (replaces 8 pointer compares on every plain call).
 7. Hash the symbol table (helps read/prelude load only).
 
