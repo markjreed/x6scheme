@@ -1,4 +1,5 @@
 /* Non-stdio I/O primitives to avoid pulling in the full stdio library. */
+#include "charset.h"   /* outside the guard: the charmap is per .c file */
 #ifndef _NONSTDIO_H_
 #define _NONSTDIO_H_ 1
 #include <stdint.h>

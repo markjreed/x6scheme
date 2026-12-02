@@ -1,7 +1,6 @@
 #include "nonstdio.h"
 #include "panic.h"
 #include "types.h"
-#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -32,7 +31,7 @@ static char compute_needs_pipes(const char *string) {
   char needs_pipes;
   if (!(needs_pipes = !issymalpha(*s++))) {
     while (*s) {
-      if (!issymalpha(*s) && !isdigit(*s)) {
+      if (!issymalpha(*s) && !(*s >= '0' && *s <= '9')) {
         needs_pipes = 1;
         break;
       }
@@ -42,15 +41,16 @@ static char compute_needs_pipes(const char *string) {
   return needs_pipes;
 }
 
-/* Find an existing interned symbol matching 'string', or NULL. */
+/* Find an existing interned symbol matching 'string', or NULL. An exact
+   comparison is enough: the reader lowercases names outside |...|, and a
+   name that doesn't need pipes contains no uppercase letters, so a
+   case-insensitive match would find nothing more. (cc65's strcasecmp
+   folds PETSCII case, not ASCII, so it was wrong in ISO mode anyway.) */
 static symbol_t *find_symbol(const char *string, char needs_pipes) {
   symbol_t *p;
   for (p = symbols; p; p = p->next) {
-    if (needs_pipes == p->needs_pipes) {
-      if (0 == strcmp(p->string, string) ||
-          (!needs_pipes && 0 == strcasecmp(p->string, string)))
-        return p;
-    }
+    if (needs_pipes == p->needs_pipes && 0 == strcmp(p->string, string))
+      return p;
   }
   return (symbol_t *)0;
 }

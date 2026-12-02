@@ -17,8 +17,9 @@
 #include <stdio.h>
 #endif
 
+/* KERNAL color control codes, indexed by color number 0-15. */
 static char colors[] = {144, 5,   28,  159, 156, 30,  31,  158,
-                        129, 249, 150, 151, 152, 153, 154, 155};
+                        129, 149, 150, 151, 152, 153, 154, 155};
 
 node_t *true;
 
@@ -105,6 +106,7 @@ node_t *builtin_color(node_t *args) {
 #endif
   }
   chrout(colors[fg]);
+  return unspecified;
 }
 
 #ifndef X6_VERSION

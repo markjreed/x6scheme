@@ -14,6 +14,12 @@ void init_io() {
   __asm__("sta $90");
 #endif
   __asm__("jsr $ffcc");
+#if defined(__CX16__)
+  /* Switch the screen editor to ISO-8859-15 mode, so the keyboard returns
+     ASCII and the screen shows it (see charset.h). Called directly rather
+     than through chrout, which may not be initialized yet. */
+  cbm_k_bsout(0x0F);
+#endif
 }
 
 /* 1 when the last character output ended a line (or cleared the screen),
@@ -23,7 +29,11 @@ static char at_line_start = 1;
 
 void chrout(unsigned char ch) {
   cbm_k_bsout(ch);
-  at_line_start = (ch == '\n' || ch == 147);
+  if (ch == '\n' || ch == 147)            /* CR, clear screen */
+    at_line_start = 1;
+  else if ((ch >= 0x20 && ch < 0x7F) || ch >= 0xA0)
+    at_line_start = 0;                    /* printable: cursor moved */
+  /* other control codes (colors, verbatim prefix, ...) leave it alone */
 }
 
 /* Start a new line unless the cursor is already at the start of one. */

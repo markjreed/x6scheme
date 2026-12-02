@@ -1,4 +1,3 @@
-#include <ctype.h>
 #include <stdint.h>
 #ifdef DEBUG
 #include <stdio.h>
@@ -27,7 +26,10 @@ void init_parser(char *const string) {
   pos = 0;
 }
 
-#define isspace(c) ((c) == ' ' || (c) == '\t' || (c) == 160)
+/* ASCII/ISO-8859-15 tests: cc65's <ctype.h> assumes PETSCII (see charset.h).
+   160 is a non-breaking space in ISO-8859-15 (and shifted space in PETSCII). */
+#define isspace(c) ((c) == ' ' || (c) == '\t' || (unsigned char)(c) == 160)
+#define ascii_tolower(c) ((c) >= 'A' && (c) <= 'Z' ? (c) + ('a' - 'A') : (c))
 void skip_space() {
   while (buffer[pos] && isspace(buffer[pos])) {
     pos++;
@@ -381,7 +383,7 @@ node_t *read_symbol() {
       pos--;
       break;
     }
-    copy[p++] = tolower(ch);
+    copy[p++] = ascii_tolower(ch);
   }
   copy[p] = '\0';
   return make_symbol_node(copy);

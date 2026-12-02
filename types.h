@@ -1,3 +1,4 @@
+#include "charset.h"   /* outside the guard: the charmap is per .c file */
 #ifndef _TYPES_H_
 #define _TYPES_H_ 1
 #include <stdint.h>
