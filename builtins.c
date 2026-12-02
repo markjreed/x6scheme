@@ -90,7 +90,8 @@ node_t *builtin_color(node_t *args) {
 node_t *builtin_version(node_t *args) {
   const char *p = X6_VERSION;
   long part[3];
-  char i, n = 0;
+  signed char i;
+  char n = 0;
   node_t *list = nil;
   node_t *num, *next;
   if (!check_args(args, ""))   /* no arguments */
