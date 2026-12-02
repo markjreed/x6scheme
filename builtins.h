@@ -8,6 +8,7 @@ typedef struct spec_t {
 } spec_t;
 void load_builtins(node_t *env);
 node_t *builtin_banner(node_t *args);
+node_t *builtin_version(node_t *args);
 node_t *builtin_free(node_t *args);
 
 #endif

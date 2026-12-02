@@ -81,10 +81,47 @@ node_t *builtin_color(node_t *args) {
   chrout(colors[fg]);
 }
 
+#ifndef X6_VERSION
+#define X6_VERSION "unknown"
+#endif
+
+/* (version) => (major minor patch), e.g. (0 0 3). The full version string
+   (which may carry a git "-N-gHASH-dirty" suffix) is shown in the banner. */
+node_t *builtin_version(node_t *args) {
+  const char *p = X6_VERSION;
+  long part[3];
+  char i, n = 0;
+  node_t *list = nil;
+  node_t *num, *next;
+  if (!check_args(args, ""))   /* no arguments */
+    return NULL;
+  part[0] = part[1] = part[2] = 0;
+  while (n < 3 && *p >= '0' && *p <= '9') {
+    while (*p >= '0' && *p <= '9')
+      part[(int)n] = part[(int)n] * 10 + (*p++ - '0');
+    n++;
+    if (*p != '.')
+      break;
+    p++;
+  }
+  /* Build back to front, rooting the partial list and the new integer
+     across each allocation so an emergency GC can't sweep them. */
+  for (i = 2; i >= 0; --i) {
+    gc_push_root(list);
+    num = make_integer_node(part[(int)i]);
+    gc_push_root(num);
+    next = cons(num, list);
+    gc_pop_root();
+    gc_pop_root();
+    list = next;
+  }
+  return list;
+}
+
 node_t *builtin_banner(node_t *args) {
   builtin_color(cons(make_integer_node(1), cons(make_integer_node(0), nil)));
   chrout(147);
-  putln("\nWelcome to Commander X6-Scheme.");
+  putln("\nWelcome to Commander X6-Scheme " X6_VERSION ".");
   putln("Type (exit) to reboot to BASIC.\n");
   return args;
 }
@@ -817,6 +854,7 @@ static const builtin_reg_t builtin_table[] = {
   { "color", builtin_color },
   { "cons", builtin_cons },
   { "write-char", builtin_chrout },
+  { "version", builtin_version },
   { "exit", builtin_exit },
   { "free", builtin_free },
   { "integer->char", builtin_chr },

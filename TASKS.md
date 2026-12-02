@@ -36,7 +36,9 @@
     * reader apostrophe path and read_list (build pairs with cons so slots are initialized; root partial structure across recursive reads).
     * eval's active call-frame chain: because of lexical scoping a callee frame does NOT chain to its caller's frame, so a deeply-allocating first body form (e.g. callsys's (args! params)) could get the CALLER's frame swept. Fixed by having eval() push each invocation's env onto the GC root stack (whole chain rooted), and apply_closure set gc_cur_env to the new frame before/between body forms. Found with AddressSanitizer. Regression test: tests/test-callchain.c (real prelude rect/callsys/call + churn, clean under ASan).
 
+- [x] 5-byte heap blocks — `block_t` is now just a `node_t` (5 bytes); `next` and `marked` are gone. The mark bit is `0x40` in the type byte, free blocks have type `nt_free` (`0x20`) and are linked through their unused `value.pair.car`. Sweep is a single linear pass over the allocated region (`[fresh, heap_end)`), clearing marks and freeing unmarked blocks together, so `heap_top`, the per-block list and `unmark_all` are removed. The allocation index is a pointer to avoid multiplying by 5. `HEAP_SIZE` is 1638 blocks (8192/5) instead of 1024. Host tests (midgc, callchain, begin, prelude) pass under ASan; midgc also under UBSan; after prelude load the host test shows 1525 free blocks (was 911). cx16 build compiles and `sizeof(block_t)==5` was checked, but not yet run in the emulator. Counts quoted in earlier entries (1024 blocks, ~121/560 free) predate this change.
 ## Known bugs / TODO
+- [x] REPL echoed the prompt but evaluated nothing (cc65 V2.18, after 522503b) — `main()` had `char buffer[640]` and `char linebuf[81]` as locals. With the large frame, `strcpy(buffer, linebuf)` left `buffer` empty, so the parser saw an empty string. Both buffers are now `static` in `repl.c`, which also frees ~720 bytes of the 2K C stack used by `eval()`. Found by running the PRG headless: `x16emu -fsroot . -bas in.bas -echo -warp`, where `in.bas` has `LOAD"X6SCHEME"`, `RUN`, then the input lines. Avoid large auto arrays in cc65 code.
 - [x] builtin_pokew word-value range (fixed by user) — now handles full word values instead of byte-range.
 
 - [x] Prelude outgrew the heap (OOM during load) — the prelude had grown to 40 defs whose LIVE footprint (~990/1024 blocks) exhausted the heap on the last form. Not a leak; per-form GC works. Factored frame/rect/ring/oval into a shared draw4 helper + thin wrappers, and trimmed list-ref/member/foldr/cadddr. Now loads with ~121 blocks free. (Updated tests/test-prelude.c to drop the trimmed functions.)
@@ -55,3 +57,24 @@
   forms (and/or/cond/when/unless) are NOT in the prelude because a plain
   lambda evaluates all args eagerly; they would need to be special forms or
   a macro facility.
+
+## Performance pass 2 (eval hot path)
+Measured on the X16: `(fib 10)` went from 207 to 120 jiffies after items A-C.
+
+- [x] A. `symbol_t.bound` flag — set by `make_binding`. If a symbol has never been bound, `find_binding`/`eval` skip the environment walk, so unshadowed builtin calls are O(1). `find_binding` is now iterative instead of recursive. (Chosen over a per-symbol global value slot because that would require the GC to mark every symbol's slot; still an option, see below.)
+- [x] B. Removed `listp(expr)` from the top of `eval_inner`. `eval_args` detects improper arg lists as it walks; `if` type-checks each cell; `quote/define/set!/lambda/begin` call `listp(args)` on their own args only.
+- [x] C. `eval_atom` + `EVAL(x, env)` macro: symbols and self-evaluating atoms skip the `eval()` wrapper (root pushes, cur_env save/restore) in `eval_args`, `if` condition, `define`, `set!`, `begin`, and non-final closure body forms.
+- [x] `set!` with a non-symbol target now returns `et_type` (previously dereferenced it as a symbol).
+
+### Further ideas, ranked by expected payoff
+1. Global value slot in `symbol_t`, so calls to user/prelude functions are O(1) too (they still scan the global alist). Requires GC to mark the slots (`gc()`, `gc_collect_roots()`), and a way to identify the global env (parent is nil).
+2. ~~5-byte heap blocks~~ — DONE, see the "5-byte heap blocks" entry above.
+3. Frame layout `(parent formals . values)`: the evaluated arg list becomes the value list, so a call costs ~n+2 blocks instead of ~1+3n. `define` inside a body needs a small extra alist.
+4. Cache small integers (about -16..255) to avoid allocating a node per arithmetic result. Consider `int16_t` instead of `long` if 32-bit ints are not needed.
+5. Compiler flags: try `-Oirs`, `--inline-stdfuncs`, and `#pragma static-locals(on)` in non-recursive files (environment.c, lists.c, heap.c except `mark_reachable`). Do NOT use `-Cl` globally: eval is recursive.
+6. One-byte `special` tag on `symbol_t` and a `switch` for special-form dispatch (replaces 8 pointer compares on every plain call).
+7. Hash the symbol table (helps read/prelude load only).
+
+### Testing notes
+- Host tests (prelude, begin, midgc, callchain) build with gcc/clang and `-fsanitize=address -DHEAP_HOSTED -I. -Itests`, linking `eval.c environment.c heap.c lists.c read.c symbol.c types.c prelude.c prelude_run.c argcheck.c` plus the test file. `test-prelude.c` also needs `tests/host-builtins.c`. The other tests define their own `panic`, so don't link `panic.c` with them.
+- At the time of this pass, `make x6scheme` failed in the old checkout at `builtins.c(106)` with an undefined `__heapmaxavail`. It was unrelated to these changes.
