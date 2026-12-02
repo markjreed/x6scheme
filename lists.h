@@ -13,6 +13,7 @@ extern node_t *const nil;
 
 node_t *cons(node_t *const car_value, node_t *const cdr_value);
 void print_node(node_t *node);
+void display_node(node_t *node);  /* raw symbol names, no newline */
 char listp(node_t *head);
 int length(node_t *head);
 

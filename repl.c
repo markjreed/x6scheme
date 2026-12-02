@@ -110,6 +110,10 @@ int main() {
     }
 
     /* --- Error reporting --- */
+    /* If the expression printed something (display, write-char), put the
+       result or error message on its own line. */
+    fresh_line();
+
     if (parse_error() == et_syntax) {
       putln("Syntax error");
       continue;

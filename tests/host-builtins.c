@@ -87,6 +87,7 @@ void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
   true = make_symbol_node("#t"); gc_push_root(true);  /* root across the next allocation */
   make_binding(env, make_symbol_node("true"), true); gc_pop_root();
+  make_binding(env, true, true);   /* #t evaluates to itself, as in builtins.c */
   intern_builtin("+", b_add);
   intern_builtin("-", b_sub);
   intern_builtin("*", b_mul);

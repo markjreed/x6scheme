@@ -50,6 +50,23 @@ node_t *builtin_chrout(node_t *args) {
   return make_integer_node(ch);
 }
 
+/* (display x) prints x for humans: symbols as their raw names, with no
+   |...| quoting and no newline. Returns x, like write-char. */
+node_t *builtin_display(node_t *args) {
+  if (!check_args(args, "a"))
+    return NULL;
+  display_node(car(args));
+  return car(args);
+}
+
+/* (newline) starts a new output line. Returns nil. */
+node_t *builtin_newline(node_t *args) {
+  if (!check_args(args, ""))
+    return NULL;
+  chrout('\n');
+  return nil;
+}
+
 node_t *builtin_clear(node_t *args) {
   if (!check_args(args, ""))   /* no arguments */
     return NULL;
@@ -974,6 +991,8 @@ static const builtin_reg_t builtin_table[] = {
   { "color", builtin_color },
   { "cons", builtin_cons },
   { "write-char", builtin_chrout },
+  { "display", builtin_display },
+  { "newline", builtin_newline },
   { "version", builtin_version },
   { "explode", builtin_explode },
   { "gensym", builtin_gensym },
@@ -1017,6 +1036,9 @@ void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
   true = make_symbol_node("#t"); gc_push_root(true);  /* root across the next allocation */
   make_binding(env, make_symbol_node("true"), true); gc_pop_root();
+  /* #t is how true prints, so it must read back: bind it to itself (true
+     is already reachable via the "true" binding, so no root needed). */
+  make_binding(env, true, true);
   make_binding(env, make_symbol_node("#f"), nil);
   make_binding(env, make_symbol_node("false"), nil);
 

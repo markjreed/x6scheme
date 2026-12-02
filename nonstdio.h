@@ -7,6 +7,7 @@ void init_io(void);
 void chrout(unsigned char ch);
 void putstr(char *s);
 void putln(char *s);
+void fresh_line(void);  /* newline unless already at column 0 */
 int getin(void);
 int chrin(void);
 char *getline(char *buffer, int size);

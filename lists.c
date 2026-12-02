@@ -22,6 +22,11 @@ int length(node_t *head) {
   return count;
 }
   
+/* 1 = print symbols so the reader can read them back (|...| quoting for
+   names that need it, verbatim-mode prefix on each character); 0 = print
+   the raw name, for display. Only display_node() clears it. */
+static char print_escaped = 1;
+
 #pragma static-locals(off)
 void pnhelper(node_t *head, char level) {
   char *s;
@@ -40,7 +45,7 @@ void pnhelper(node_t *head, char level) {
     return;
 
   case nt_symbol:
-    if (head->value.symbol->needs_pipes) {
+    if (print_escaped && head->value.symbol->needs_pipes) {
       chrout('|');
       for (s=head->value.symbol->string; *s; ++s) {
         if (*s == '|' || *s == '\\') 
@@ -86,6 +91,15 @@ void pnhelper(node_t *head, char level) {
 void print_node(node_t *head) {
   pnhelper(head, 0);
   chrout('\n');
+}
+
+/* Print for humans: like print_node but no trailing newline, and symbols
+   appear as their raw names, so (display '|Hello, World!|) prints exactly
+   that text and control characters in a name take effect. */
+void display_node(node_t *head) {
+  print_escaped = 0;
+  pnhelper(head, 0);
+  print_escaped = 1;
 }
 
 #pragma static-locals(on)

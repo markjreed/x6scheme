@@ -16,7 +16,21 @@ void init_io() {
   __asm__("jsr $ffcc");
 }
 
-void chrout(unsigned char ch) { cbm_k_bsout(ch); }
+/* 1 when the last character output ended a line (or cleared the screen),
+   so the cursor is at column 0. Typed input is echoed by the KERNAL, not
+   through chrout, but getline() outputs the newline that ends it. */
+static char at_line_start = 1;
+
+void chrout(unsigned char ch) {
+  cbm_k_bsout(ch);
+  at_line_start = (ch == '\n' || ch == 147);
+}
+
+/* Start a new line unless the cursor is already at the start of one. */
+void fresh_line(void) {
+  if (!at_line_start)
+    chrout('\n');
+}
 
 void putstr(char *s) {
   while (*s)
