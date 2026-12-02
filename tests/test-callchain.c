@@ -86,10 +86,15 @@ int main(void){
      that recursion, an emergency GC frees it and the SECOND body form
      crashes reading the (now-freed) parameters. */
   run("(def burn (lambda (n) (if (= n 0) nil (cons n (burn (- n 1))))))");
-  /* outer has 6 params; first body form burns heap via burn, second form
+  /* churn repeats a moderately deep burn from a tail loop: same heap churn
+     as one very deep recursion, but within the interpreter's depth limit
+     (eval refuses to nest past what the X16's stacks allow, ~28 levels of
+     non-tail recursion; this test used to call (burn 60)). */
+  run("(def churn (lambda (k) (if (= k 0) nil (begin (burn 20) (churn (- k 1))))))");
+  /* outer has 6 params; first body form burns heap via churn, second form
      reads all six params back — mirrors the old callsys structure. */
   run("(def outer (& (a b c d e f)"
-      "  (burn 60)"                /* deep, lexically-unrelated recursion */
+      "  (churn 6)"                /* lexically-unrelated, heap-heavy calls */
       "  (+ a b c d e f)))");      /* must still see params a..f */
 
   { int i; char ok=1;
