@@ -259,7 +259,8 @@ node_t *builtin_free(node_t *args) {
     return NULL;
   result = make_integer_node(0);
   result->value.integer = (long)blocks_available() * (long)sizeof(block_t)
-                        + (long)_heapmaxavail();
+                        + (long)_heapmaxavail()
+                        + (long)sym_arena_avail();
   return result;
 }
 

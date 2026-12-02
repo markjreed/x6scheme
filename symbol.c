@@ -56,17 +56,47 @@ static symbol_t *find_symbol(const char *string, char needs_pipes) {
 }
 
 /*
- * Checked allocation for symbol storage. Symbols live in the small cc65 C
- * heap (between the end of BSS and the C stack, under 2 KB on the cx16) and
- * are never freed, so it CAN run out. A NULL result must never be written
- * through: on the X16, address $0000 is the RAM-bank register, so the write
- * would switch out the node heap at $A000 and silently corrupt everything.
+ * Symbol storage. Symbols (structs and names) are never freed, so they are
+ * bump-allocated: no per-block overhead, no fragmentation.
+ *
+ * On the X16 the first 1 KB comes from "golden RAM", $0400-$07FF, which the
+ * KERNAL leaves free for programs and the cc65 cx16 config doesn't use. This
+ * keeps the builtin and prelude names out of the small cc65 C heap (between
+ * the end of BSS and the C stack). Once the arena is full, allocation falls
+ * back to malloc. Host builds use malloc only, so ASan still checks them.
+ *
+ * A NULL result must never be written through: on the X16, address $0000 is
+ * the RAM-bank register, so the write would switch out the node heap at
+ * $A000 and silently corrupt everything. Running out panics instead.
  */
+#if defined(__CX16__)
+#define SYM_ARENA_START ((char *)0x0400)
+#define SYM_ARENA_END   ((char *)0x0800)
+static char *sym_arena_next = SYM_ARENA_START;
+#endif
+
 static void *sym_alloc(size_t size) {
-  void *p = malloc(size);
+  void *p;
+#if defined(__CX16__)
+  if (size <= (size_t)(SYM_ARENA_END - sym_arena_next)) {
+    p = sym_arena_next;
+    sym_arena_next += size;
+    return p;
+  }
+#endif
+  p = malloc(size);
   if (!p)
     panic("out of symbol memory");
   return p;
+}
+
+/* Bytes left in the golden-RAM symbol arena (0 on host builds). */
+unsigned int sym_arena_avail(void) {
+#if defined(__CX16__)
+  return (unsigned int)(SYM_ARENA_END - sym_arena_next);
+#else
+  return 0;
+#endif
 }
 
 static char *sym_strdup(const char *string) {
