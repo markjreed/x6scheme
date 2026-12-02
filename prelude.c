@@ -16,6 +16,8 @@ const char prelude[] =
   "(def zero?     (lambda (n) (= n 0))) "
   "(def positive? (lambda (n) (> n 0))) "
   "(def negative? (lambda (n) (< n 0))) "
+  "(defmacro when (c . body) `(if ,c (begin ,@body))) "
+  "(defmacro unless (c . body) `(if ,c (void) (begin ,@body))) "
   "(def inc (lambda (n) (+ n 1))) "
   "(def dec (lambda (n) (- n 1))) "
   "(def abs (lambda (n) (if (< n 0) (- 0 n) n))) "

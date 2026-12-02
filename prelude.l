@@ -4,8 +4,8 @@
 ;
 ; NOTE: every definition here lives in the node heap for the whole session,
 ; so keep the prelude lean. Things that need short-circuit evaluation
-; (and, or, cond, when, unless) are NOT here — a plain lambda evaluates all
-; its arguments eagerly, so they would need to be special forms or macros.
+; (when, unless, and, or, cond) must be macros, not lambdas: a lambda
+; evaluates all its arguments eagerly.
 ;
 ; Comments start with ';' and run to end of line.
 
@@ -27,6 +27,13 @@
 (def zero?     (lambda (n) (= n 0)))
 (def positive? (lambda (n) (> n 0)))
 (def negative? (lambda (n) (< n 0)))
+
+; --- control macros ---
+; (when test body...) and (unless test body...) run the body forms in order
+; if test is true (when) or false (unless), returning the last one's value;
+; otherwise they return the unspecified value, which the REPL doesn't print.
+(defmacro when (c . body) `(if ,c (begin ,@body)))
+(defmacro unless (c . body) `(if ,c (void) (begin ,@body)))
 
 ; --- small arithmetic helpers ---
 (def inc (lambda (n) (+ n 1)))

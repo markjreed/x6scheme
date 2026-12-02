@@ -235,8 +235,35 @@ node_t *eval(node_t *expr, node_t *env) {
  * form is the expansion; the caller must root it before allocating.
  * Returns NULL with _eval_error set on failure.
  */
+/*
+ * Bind a closure's or macro's formals to args in the new frame env.
+ * formals may be a proper list (a b c), a dotted list (a b . rest), or a
+ * bare symbol (args): a symbol in tail position is bound to the list of
+ * remaining arguments, possibly nil. Returns et_ok, et_arity (too few or
+ * too many arguments) or et_syntax (a formals list containing a non-symbol
+ * in tail position, e.g. (a . 5)).
+ *
+ * The caller must keep args and env rooted; the rest list is a tail of
+ * args, and make_binding roots its own allocations.
+ */
+static error_t bind_formals(node_t *env, node_t *formals, node_t *args) {
+  for (; formals->type == nt_pair; formals = cdr(formals)) {
+    if (args->type != nt_pair)       /* nil, or an improper macro call */
+      return et_arity;
+    make_binding(env, car(formals), car(args));
+    args = cdr(args);
+  }
+  if (formals->type == nt_symbol) {  /* rest parameter */
+    make_binding(env, formals, args);
+    return et_ok;
+  }
+  if (!nilp(formals))
+    return et_syntax;
+  return nilp(args) ? et_ok : et_arity;
+}
+
 static node_t *expand_macro(node_t *mac, node_t *args, node_t *env) {
-  node_t *menv, *names, *body, *result;
+  node_t *menv, *body, *result;
   /* The caller's frame is not reachable from the macro's frame (lexical
      scoping), and gc_cur_env is about to point at the macro's frame, so
      root the caller's env explicitly for the whole expansion. */
@@ -244,17 +271,8 @@ static node_t *expand_macro(node_t *mac, node_t *args, node_t *env) {
   gc_push_root(args);
   menv = make_env(car(mac));
   gc_push_root(menv);
-  for (names = cadr(mac); !nilp(names); names = cdr(names)) {
-    if (nilp(args) || args->type != nt_pair) {
-      _eval_error = et_arity;
-      gc_pop_root(); gc_pop_root(); gc_pop_root();
-      return NULL;
-    }
-    make_binding(menv, car(names), car(args));
-    args = cdr(args);
-  }
-  if (!nilp(args)) {
-    _eval_error = et_arity;
+  _eval_error = bind_formals(menv, cadr(mac), args);
+  if (_eval_error) {
     gc_pop_root(); gc_pop_root(); gc_pop_root();
     return NULL;
   }
@@ -397,7 +415,7 @@ fail:
 static node_t *eval_inner(node_t *expr, node_t *env) {
   /* All locals declared at top for C89 compliance (cc65). */
   node_t *op, *args, *result, *sym, *val;
-  node_t *fn, *arg_names, *body;
+  node_t *fn, *body;
   symbol_t *opsym;
   /* "keep" root: one GC-root slot per invocation, pushed on first use and
      then overwritten, holding whatever the code being run now lives in and
@@ -661,27 +679,14 @@ apply_closure:
   gc_push_root(args);
   env = make_env(car(fn));
   gc_push_root(env);
-  for (arg_names = cadr(fn); !nilp(arg_names); arg_names = cdr(arg_names)) {
-    if (nilp(args)) {
-#ifdef DEBUG
-      printf("arity error %s:%d", __FILE__, __LINE__);
-#endif
-      _eval_error = et_arity;
-      gc_pop_root(); gc_pop_root();
-      return NULL;
-    }
-    make_binding(env, car(arg_names), car(args));
-    args = cdr(args);
-  }
-  if (!nilp(args)) {
+  _eval_error = bind_formals(env, cadr(fn), args);
+  gc_pop_root(); gc_pop_root();
+  if (_eval_error) {
 #ifdef DEBUG
     printf("arity error %s:%d", __FILE__, __LINE__);
 #endif
-    _eval_error = et_arity;
-    gc_pop_root(); gc_pop_root();
     return NULL;
   }
-  gc_pop_root(); gc_pop_root();
   /* The active frame is now this new env. Register it as the current-env
      GC root BEFORE evaluating the body: the non-tail forms below recurse
      into eval (which can trigger an emergency GC), and this frame — holding
@@ -708,7 +713,7 @@ apply_closure:
  * Internally eval uses apply_closure directly via goto.
  */
 node_t *apply(node_t *fn, node_t *args) {
-  node_t *env, *arg_names, *body, *result;
+  node_t *env, *body, *result;
 
   if (fn->type != nt_builtin && fn->type != nt_closure) {
     _eval_error = et_type;
@@ -719,19 +724,13 @@ node_t *apply(node_t *fn, node_t *args) {
 
   /* For the external apply (e.g. builtin_apply), we still recurse into
      eval for the body — TCO inside eval handles any tail calls within. */
+  gc_push_root(args);
   env = make_env(car(fn));
-  for (arg_names = cadr(fn); !nilp(arg_names); arg_names = cdr(arg_names)) {
-    if (nilp(args)) {
-      _eval_error = et_arity;
-      return NULL;
-    }
-    make_binding(env, car(arg_names), car(args));
-    args = cdr(args);
-  }
-  if (!nilp(args)) {
-    _eval_error = et_arity;
+  gc_push_root(env);
+  _eval_error = bind_formals(env, cadr(fn), args);
+  gc_pop_root(); gc_pop_root();
+  if (_eval_error)
     return NULL;
-  }
   result = nil;
   for (body = cddr(fn); !nilp(body); body = cdr(body)) {
     result = eval(car(body), env);
