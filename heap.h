@@ -2,11 +2,10 @@
 #define __HEAP_H__ 1
 #include "types.h"
 
-typedef struct block_t {
-  struct block_t *next;
-  char marked;
-  node_t data;
-} block_t;
+/* A heap block is just a node (5 bytes on the 6502). GC bookkeeping lives
+   in spare bits of the type byte (mark) and, for free blocks, in the
+   otherwise-unused payload (free-list link). See heap.c. */
+typedef node_t block_t;
 
 int blocks_available();
 node_t *make_node(node_type_t t);

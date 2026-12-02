@@ -9,7 +9,11 @@
 /* static locals avoid cc65's slow software-stack addressing; valid only for
    non-recursive functions, so mark_reachable (recursive) is excluded. */
 #pragma static-locals(on)
-#define HEAP_SIZE 1024
+/* The 8KB window holds 8192/5 = 1638 five-byte blocks. */
+#define HEAP_SIZE 1638
+/* GC flags kept in the node's type byte (real types are 0..9). */
+#define GC_MARK  0x40   /* reachable during the current collection */
+#define nt_free  0x20   /* block is on the free list */
 
 /*
  * The heap occupies the 8KB banked-RAM window at $A000 on the cx16 target.
@@ -19,13 +23,16 @@
  */
 #ifdef HEAP_HOSTED
 static block_t _heap_storage[HEAP_SIZE];
-static block_t *_heap = _heap_storage;
+#define _heap _heap_storage
 #else
-static block_t *_heap = (block_t *)0xA000;
+#define _heap ((block_t *)0xA000)
 #endif
-static int next_block = HEAP_SIZE - 1;
-static block_t *free_list = (block_t *)0;
-static block_t *heap_top = (block_t *)0;
+/* Blocks [fresh, heap_end) have been handed out at some point; blocks
+   below fresh have never been allocated. Fresh blocks are taken downward. */
+static block_t *heap_end = _heap + HEAP_SIZE;
+static block_t *fresh = _heap + HEAP_SIZE;
+static block_t *free_list = (block_t *)0;   /* linked through value.pair.car */
+#define FREE_NEXT(b) ((block_t *)((b)->value.pair.car))
 
 /*
  * GC roots. The REPL registers the global environment as the base root.
@@ -68,9 +75,9 @@ void gc_pop_root(void) {
 }
 
 int blocks_available() {
-  int count = next_block + 1;
+  int count = (int)(fresh - _heap);
   block_t *p;
-  for (p = free_list; p; p = p->next)
+  for (p = free_list; p; p = FREE_NEXT(p))
     count++;
   return count;
 }
@@ -79,96 +86,81 @@ int blocks_available() {
    defined after the mark/sweep helpers below. */
 static void gc_collect_roots(void);
 
-node_t *make_node(node_type_t type) {
+static block_t *take_block(void) {
   block_t *block;
   if (free_list) {
     block = free_list;
-    free_list = free_list->next;
-  } else if (next_block < 0) {
+    free_list = FREE_NEXT(block);
+    return block;
+  }
+  if (fresh != _heap)
+    return --fresh;
+  return (block_t *)0;
+}
+
+node_t *make_node(node_type_t type) {
+  block_t *block;
+  block = take_block();
+  if (!block) {
     /* Heap exhausted. Try an emergency collection using the registered
        roots (global env + in-flight nodes), then retry once. Only panic
        if that still leaves nothing. */
     gc_collect_roots();
-    if (free_list) {
-      block = free_list;
-      free_list = free_list->next;
-    } else if (next_block < 0) {
+    block = take_block();
+    if (!block) {
       panic("out of memory");
       return (node_t *)0;   /* unreachable; panic does not return */
-    } else {
-      block = &(_heap[next_block--]);
     }
-  } else {
-    block = &(_heap[next_block--]);
   }
-  block->marked = 0;
-  block->next = heap_top;
-  block->data.type = type;
-  heap_top = block;
-  return &(block->data);
+  block->type = type;
+  return block;
 }
 
 void free_block(block_t *block) {
-  if (block == &(_heap[next_block + 1]))
-    next_block++;
-  else {
-    block->next = free_list;
+  block->type = nt_free;
+  if (block == fresh) {
+    fresh++;              /* lowest allocated block: just return it */
+  } else {
+    block->value.pair.car = (node_t *)free_list;
     free_list = block;
   }
 }
 
 #pragma static-locals(off)
 void mark_reachable(node_t *head) {
-  block_t *block;
+  node_type_t t;
   while (!nilp(head)) {
-    block = (block_t *)((size_t)head - offsetof(block_t, data));
-    assert(&(block->data) == head);
-    if (block->marked) {
+    t = head->type;
+    if (t & GC_MARK)
       return;
-    }
-    block->marked = 1;
-    if (head->type != nt_closure && head->type != nt_pair)
+    head->type = t | GC_MARK;
+    if (t != nt_closure && t != nt_pair)
       break;
     mark_reachable(car(head));
     assert(cdr(head) != head);
     head = cdr(head);
   }
 }
-
 #pragma static-locals(on)
+
+/* Free every unmarked allocated block and clear the mark on the rest. */
 void sweep_unreachable() {
-  block_t *prev = (block_t *)0;
-  block_t *block = heap_top;
-  block_t *next;
-
-  while (block) {
-    while (block && !block->marked) {
-      next = block->next;
-      if (prev) {
-        prev->next = next;
-      } else {
-        heap_top = next;
-      }
-      free_block(block);
-      block = next;
-    }
-    prev = block;
-    if (block)
-      block = block->next;
+  block_t *b;
+  node_type_t t;
+  for (b = fresh; b != heap_end; b++) {
+    t = b->type;
+    if (t == nt_free)
+      continue;
+    if (t & GC_MARK)
+      b->type = t & ~GC_MARK;
+    else
+      free_block(b);
   }
-}
-
-void unmark_all() {
-  block_t *block;
-
-  for (block = heap_top; block; block = block->next)
-    block->marked = 0;
 }
 
 void gc(node_t *env) {
   mark_reachable(env);
   sweep_unreachable();
-  unmark_all();
 }
 
 /* Emergency / mid-expression collection: mark from the base root (global
@@ -185,5 +177,4 @@ static void gc_collect_roots(void) {
     if (gc_roots[i])
       mark_reachable(gc_roots[i]);
   sweep_unreachable();
-  unmark_all();
 }
