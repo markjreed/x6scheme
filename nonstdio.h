@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 void init_io(void);
+void clear_status(void);  /* reset the KERNAL status byte ST */
 void chrout(unsigned char ch);
 void putstr(char *s);
 void putln(char *s);

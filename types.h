@@ -24,6 +24,7 @@ typedef char error_t;
 #define  et_range      5
 #define  et_incomplete 6  /* expression spans multiple lines; need more input */
 #define  et_depth      7  /* recursion too deep: C stack or GC root stack nearly full */
+#define  et_io         8  /* file couldn't be opened or read (load) */
 
 struct node_t;
 typedef struct pair_t {

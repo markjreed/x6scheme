@@ -29,6 +29,8 @@ char issymalpha(char ch) {
 static char compute_needs_pipes(const char *string) {
   const char *s = string;
   char needs_pipes;
+  if (s[0] == '.' && !s[1])
+    return 1;          /* a bare "." would read back as the dotted-pair dot */
   if (!(needs_pipes = !issymalpha(*s++))) {
     while (*s) {
       if (!issymalpha(*s) && !(*s >= '0' && *s <= '9')) {

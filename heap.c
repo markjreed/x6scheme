@@ -50,6 +50,7 @@ static unsigned char gc_root_count = 0;
 static node_t *gc_base_root = (node_t *)0;   /* the global environment */
 
 void gc_set_base(node_t *env) { gc_base_root = env; }
+node_t *gc_get_base(void) { return gc_base_root; }
 
 /* A single always-marked "current evaluation environment" slot, kept
    current by eval(). The active frame chain is never reachable from the

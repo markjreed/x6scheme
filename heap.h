@@ -18,6 +18,7 @@ void gc(node_t *env);
    (eval_args, apply, macro expansion, quasiquote). */
 #define EVAL_ROOT_HEADROOM 24
 void gc_set_base(node_t *env);   /* set the always-live base root (global env) */
+node_t *gc_get_base(void);       /* the global env (for load) */
 void gc_push_root(node_t *n);    /* protect a node being built */
 void gc_pop_root(void);
 unsigned char gc_root_mark(void);        /* current root-stack depth */

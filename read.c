@@ -27,13 +27,42 @@ void init_parser(char *const string) {
 }
 
 /* ASCII/ISO-8859-15 tests: cc65's <ctype.h> assumes PETSCII (see charset.h).
-   160 is a non-breaking space in ISO-8859-15 (and shifted space in PETSCII). */
-#define isspace(c) ((c) == ' ' || (c) == '\t' || (unsigned char)(c) == 160)
+   160 is a non-breaking space in ISO-8859-15 (and shifted space in PETSCII).
+   Both CR (the X16's line end, '\n' here) and LF (13 and 10 as numbers, so
+   they're right whatever '\n' maps to) count: multi-line input is joined
+   with '\n', and files from other systems end lines with LF. */
+#define isspace(c) ((c) == ' ' || (c) == '\t' || (c) == 13 || (c) == 10 || \
+                    (unsigned char)(c) == 160)
+#define iseol(c) ((c) == 13 || (c) == 10)
 #define ascii_tolower(c) ((c) >= 'A' && (c) <= 'Z' ? (c) + ('a' - 'A') : (c))
+
+/* A '.' is the dotted-pair marker only when whitespace (or the end of the
+   input) follows it, so names like fizzbuzz.l, a.b or ... are ordinary
+   symbols. Skip_space has already run, so whitespace precedes it. */
+#define is_dot_token(p) \
+  (buffer[p] == '.' && (!buffer[(p) + 1] || isspace(buffer[(p) + 1])))
+/* Skip whitespace and ; comments (to the end of the line). */
 void skip_space() {
-  while (buffer[pos] && isspace(buffer[pos])) {
-    pos++;
+  for (;;) {
+    while (buffer[pos] && isspace(buffer[pos]))
+      pos++;
+    if (buffer[pos] != ';')
+      return;
+    while (buffer[pos] && !iseol(buffer[pos]))
+      pos++;
   }
+}
+
+void parser_save(parser_state_t *s) {
+  s->buffer = buffer;
+  s->pos = pos;
+  s->error = _error;
+}
+
+void parser_restore(const parser_state_t *s) {
+  buffer = s->buffer;
+  pos = s->pos;
+  _error = s->error;
 }
 
 #ifdef DEBUG
@@ -169,6 +198,12 @@ node_t *read_node() {
   }
   printf("read_node: result = read_symbol()\n");
 #endif
+        if (is_dot_token(pos)) {
+          /* a lone dot outside the cdr position of a list, e.g. (. a) */
+          _error = et_syntax;
+          result = NULL;
+          break;
+        }
         result = read_symbol();
       }
     }
@@ -266,7 +301,7 @@ node_t *read_list(char skip) {
   printf("setting cdr to nil\n");
 #endif
               cdr(list) = nil;
-          } else if (buffer[pos] == '.') {
+          } else if (is_dot_token(pos)) {
             pos++;
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
@@ -379,7 +414,7 @@ node_t *read_symbol() {
       copy[p++] = ch;
       continue;
     }
-    if (isspace(ch) || ch == '.' || ch == '(' || ch == ')') {
+    if (isspace(ch) || ch == '(' || ch == ')' || ch == ';') {
       pos--;
       break;
     }

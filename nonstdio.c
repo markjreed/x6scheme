@@ -5,14 +5,21 @@
 #include <cbm.h>
 #include <stdlib.h>
 
-// clear ST since we aren't using the libc routines that do so automatically
-void init_io() {
+/* Clear the KERNAL status byte ST. It keeps its last value (e.g. EOF after
+   LOAD or after reading a file), and chrin() would treat a stale EOF bit
+   as the end of keyboard input. */
+void clear_status(void) {
 #if defined(__CX16__) || defined(__SIM65C02__)
   __asm__("stz $0287");
 #else
   __asm__("lda #$00");
   __asm__("sta $90");
 #endif
+}
+
+// clear ST since we aren't using the libc routines that do so automatically
+void init_io() {
+  clear_status();
   __asm__("jsr $ffcc");
 #if defined(__CX16__)
   /* Switch the screen editor to ISO-8859-15 mode, so the keyboard returns

@@ -83,7 +83,7 @@ int main() {
            from the beginning is the robust way to complete it. */
         tail = buffer + strlen(buffer);
         if (tail < buffer + INPUT_BUF_SIZE - 2) {
-          *tail++ = ' ';   /* separate tokens across line boundary */
+          *tail++ = '\n';  /* separates tokens and ends any ; comment */
           *tail   = '\0';
         }
         putstr(".. ");
@@ -144,6 +144,9 @@ int main() {
       break;
     case et_depth:
       putln("Recursion too deep");
+      break;
+    case et_io:
+      putln("File error");
       break;
     }
   }

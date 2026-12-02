@@ -973,6 +973,8 @@ typedef struct {
   function_t  fn;
 } builtin_reg_t;
 
+node_t *builtin_load(node_t *args);   /* load.c */
+
 static const builtin_reg_t builtin_table[] = {
   { "+", builtin_add },
   { "-", builtin_sub },
@@ -1004,6 +1006,7 @@ static const builtin_reg_t builtin_table[] = {
   { "display", builtin_display },
   { "newline", builtin_newline },
   { "void", builtin_void },
+  { "load", builtin_load },
   { "version", builtin_version },
   { "explode", builtin_explode },
   { "gensym", builtin_gensym },
