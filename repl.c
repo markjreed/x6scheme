@@ -27,7 +27,14 @@ int main() {
   static char linebuf[81]; /* scratch buffer for one line of input */
   node_t *result = (node_t *)0;
   node_t *expr;
-  node_t *env = make_env(nil);
+  node_t *env;
+
+  /* Clear the KERNAL status byte before the first read. LOAD leaves ST with
+     the EOF bit set, and chrin() treats that as end of input after every
+     character. This used to happen by accident: cc65's stdio startup code
+     (pulled in by an assert and debug.c) cleared it. */
+  init_io();
+  env = make_env(nil);
 
   (void)builtin_banner(nil);
   load_builtins(env);
@@ -129,6 +136,9 @@ int main() {
       break;
     case et_range:
       putln("Value out of range");
+      break;
+    case et_depth:
+      putln("Recursion too deep");
       break;
     }
   }

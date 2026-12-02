@@ -12,6 +12,11 @@ node_t *make_node(node_type_t t);
 void gc(node_t *env);
 
 /* GC roots for mid-expression (emergency) collection in make_node(). */
+#define MAX_GC_ROOTS 192
+/* eval() returns et_depth once fewer than this many root slots are left,
+   leaving room for the pushes made between two nested eval() calls
+   (eval_args, apply, macro expansion, quasiquote). */
+#define EVAL_ROOT_HEADROOM 24
 void gc_set_base(node_t *env);   /* set the always-live base root (global env) */
 void gc_push_root(node_t *n);    /* protect a node being built */
 void gc_pop_root(void);

@@ -166,6 +166,25 @@ static node_t *eval_args(node_t *args, node_t *env) {
  */
 static node_t *eval_inner(node_t *expr, node_t *env);
 
+#ifdef __CC65__
+/* Linker symbols from the cx16 config: the C stack occupies
+   [__HIMEM__ - __STACKSIZE__, __HIMEM__) and grows down. (cc65 prefixes C
+   names with an underscore, so _HIMEM__ here is __HIMEM__ to the linker.)
+   eval() stops once less than C_STACK_MARGIN bytes are left, which covers
+   one more level of eval plus the deepest builtin call. */
+extern char _HIMEM__[], _STACKSIZE__[];
+#define C_STACK_MARGIN 256
+#define C_STACK_LIMIT ((unsigned int)_HIMEM__ - (unsigned int)_STACKSIZE__ \
+                       + C_STACK_MARGIN)
+/* The 6502 hardware stack ($0100-$01FF) holds every return address and
+   wraps around silently when full. Each nested eval costs several JSRs, so
+   it fills after roughly 30 levels of non-tail recursion, before the C
+   stack does. Stop while at least HW_STACK_MIN bytes remain, enough for one
+   more level, a builtin call, and the KERNAL's interrupt handler. */
+#define HW_STACK_MIN 0x40
+static unsigned char hw_sp;   /* scratch for tsx; inline asm needs a static */
+#endif
+
 /*
  * Public eval: wraps eval_inner so the active environment is protected as a
  * GC root for the whole call. eval is reentrant (it recurses for non-tail
@@ -183,6 +202,24 @@ node_t *eval(node_t *expr, node_t *env) {
   node_t *prev;
   node_t *r;
   unsigned char mark = gc_root_mark();
+  /* Refuse to recurse further before the GC root stack or the C stack runs
+     out. Either would be silent corruption: an unrooted live node gets
+     swept, or the C stack (which cc65 never checks) grows down into the C
+     heap, or the 6502 hardware stack wraps. Locals here live on the C
+     stack, so &r measures its depth. */
+#ifdef __CC65__
+  __asm__("tsx");
+  __asm__("stx %v", hw_sp);
+#endif
+  if (mark > MAX_GC_ROOTS - EVAL_ROOT_HEADROOM
+#ifdef __CC65__
+      || hw_sp < HW_STACK_MIN
+      || (unsigned int)&r < C_STACK_LIMIT
+#endif
+      ) {
+    _eval_error = et_depth;
+    return NULL;
+  }
   gc_push_root(env);
   prev = gc_set_cur_env(env);
   r = eval_inner(expr, env);

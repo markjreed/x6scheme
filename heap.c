@@ -2,7 +2,6 @@
 #include "heap.h"
 #include "lists.h"
 #include "panic.h"
-#include <assert.h>
 #include <stddef.h>
 #include <stdlib.h>
 
@@ -42,7 +41,10 @@ static block_t *free_list = (block_t *)0;   /* linked through value.pair.car */
  * happen DURING a single expression's evaluation, not just between REPL
  * lines.
  */
-#define MAX_GC_ROOTS 32
+/* Each level of non-tail recursion uses about 4 roots and about 58 bytes of
+   the 2K C stack, so the C stack runs out after roughly 35 levels (~140
+   roots). eval() refuses to go deeper well before either limit (see
+   EVAL_ROOT_HEADROOM in heap.h). Must stay below 256: the count is a byte. */
 static node_t *gc_roots[MAX_GC_ROOTS];
 static unsigned char gc_root_count = 0;
 static node_t *gc_base_root = (node_t *)0;   /* the global environment */
@@ -61,12 +63,13 @@ node_t *gc_set_cur_env(node_t *env) {
 }
 
 void gc_push_root(node_t *n) {
-  if (gc_root_count < MAX_GC_ROOTS)
-    gc_roots[gc_root_count] = n;
-  /* If we overflow the root stack we still bump the count so the matching
-     pop stays balanced; the (rare) overflowed root simply isn't protected.
-     MAX_GC_ROOTS is sized above the interpreter's real nesting needs. */
-  gc_root_count++;
+  /* An unprotected root means a live node can be swept by the next
+     emergency GC and silently reused (this is what broke (fib 12) when the
+     limit was 32). eval() reports "Recursion too deep" before this can
+     happen, so reaching it is an interpreter bug. */
+  if (gc_root_count >= MAX_GC_ROOTS)
+    panic("gc root stack overflow");
+  gc_roots[gc_root_count++] = n;
 }
 
 void gc_pop_root(void) {
@@ -149,7 +152,9 @@ void mark_reachable(node_t *head) {
     if (t != nt_closure && t != nt_pair && t != nt_macro)
       break;
     mark_reachable(car(head));
-    assert(cdr(head) != head);
+    /* No cycle check needed: head is already marked, so a cdr that loops
+       back stops at the GC_MARK test above. (An assert here used to pull
+       cc65's whole printf family into the build via its failure handler.) */
     head = cdr(head);
   }
 }
