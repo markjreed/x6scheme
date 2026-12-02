@@ -12,6 +12,7 @@
 #include <6502.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #ifdef DEBUG
 #include <stdio.h>
 #endif
@@ -127,6 +128,113 @@ node_t *builtin_gensym(node_t *args) {
   node = make_node(nt_symbol);
   node->value.symbol = gensym();
   return node;
+}
+
+/*
+ * Lisp 1.5-style explode / implode. As elsewhere in this interpreter, a
+ * "character" is a one-character symbol (see integer->char, char->integer).
+ */
+#define IMPLODE_MAX 128
+/* static: large auto arrays misbehave under some cc65 builds */
+static char atom_text[IMPLODE_MAX];
+
+/* (explode ATOM) => list of one-character symbols making up ATOM's print
+   name. An integer is exploded by its decimal text: (explode 123) gives
+   (|1| |2| |3|), (explode -5) gives (- |5|). */
+node_t *builtin_explode(node_t *args) {
+  const char *text;
+  char one[2];
+  int i;
+  node_t *list = nil;
+  node_t *ch, *next;
+  if (!check_args(args, "a"))   /* exactly one argument of any type */
+    return NULL;
+  if (car(args)->type == nt_symbol) {
+    text = car(args)->value.symbol->string;
+  } else if (car(args)->type == nt_integer) {
+    ltoa(car(args)->value.integer, atom_text, 10);
+    text = atom_text;
+  } else {
+    _eval_error = et_type;
+    return NULL;
+  }
+  /* Build back to front, rooting the partial list and the new symbol node
+     across each allocation so an emergency GC can't sweep them. */
+  for (i = (int)strlen(text) - 1; i >= 0; --i) {
+    one[0] = text[i];
+    one[1] = '\0';
+    gc_push_root(list);
+    ch = make_symbol_node(one);
+    gc_push_root(ch);
+    next = cons(ch, list);
+    gc_pop_root();
+    gc_pop_root();
+    list = next;
+  }
+  return list;
+}
+
+/* (implode LIST) => an atom whose print name is the concatenation of the
+   elements' names. Elements are symbols (of any length) or integers (their
+   decimal text). If the result looks like a decimal integer ("12", "-7")
+   it is returned as an integer, otherwise it is interned as a symbol. An
+   empty list gives nil. Results longer than IMPLODE_MAX-1 characters, or
+   integers of more than 9 digits, are range errors. */
+node_t *builtin_implode(node_t *args) {
+  node_t *p, *e;
+  const char *s;
+  char num[12];
+  int len = 0;
+  int n, i;
+  long value;
+  char neg;
+  if (!check_args(args, "p"))   /* one list (nil accepted) */
+    return NULL;
+  p = car(args);
+  if (!listp(p)) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  for (; !nilp(p); p = cdr(p)) {
+    e = car(p);
+    if (e->type == nt_symbol) {
+      s = e->value.symbol->string;
+    } else if (e->type == nt_integer) {
+      ltoa(e->value.integer, num, 10);
+      s = num;
+    } else {
+      _eval_error = et_type;
+      return NULL;
+    }
+    n = (int)strlen(s);
+    if (len + n >= IMPLODE_MAX) {
+      _eval_error = et_range;
+      return NULL;
+    }
+    memcpy(atom_text + len, s, n);
+    len += n;
+  }
+  atom_text[len] = '\0';
+  if (len == 0)
+    return nil;
+  neg = (atom_text[0] == '-');
+  i = neg ? 1 : 0;
+  if (i < len) {
+    for (n = i; n < len; ++n)
+      if (atom_text[n] < '0' || atom_text[n] > '9')
+        break;
+    if (n == len) {                      /* all digits: an integer */
+      if (len - i > 9) {
+        _eval_error = et_range;
+        return NULL;
+      }
+      value = 0;
+      for (n = i; n < len; ++n)
+        value = value * 10 + (atom_text[n] - '0');
+      return make_integer_node(neg ? -value : value);
+    }
+  }
+  return make_symbol_node(atom_text);
 }
 
 node_t *builtin_banner(node_t *args) {
@@ -866,7 +974,9 @@ static const builtin_reg_t builtin_table[] = {
   { "cons", builtin_cons },
   { "write-char", builtin_chrout },
   { "version", builtin_version },
+  { "explode", builtin_explode },
   { "gensym", builtin_gensym },
+  { "implode", builtin_implode },
   { "exit", builtin_exit },
   { "free", builtin_free },
   { "integer->char", builtin_chr },

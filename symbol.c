@@ -1,4 +1,5 @@
 #include "nonstdio.h"
+#include "panic.h"
 #include "types.h"
 #include <ctype.h>
 #include <stdlib.h>
@@ -54,11 +55,31 @@ static symbol_t *find_symbol(const char *string, char needs_pipes) {
   return (symbol_t *)0;
 }
 
+/*
+ * Checked allocation for symbol storage. Symbols live in the small cc65 C
+ * heap (between the end of BSS and the C stack, under 2 KB on the cx16) and
+ * are never freed, so it CAN run out. A NULL result must never be written
+ * through: on the X16, address $0000 is the RAM-bank register, so the write
+ * would switch out the node heap at $A000 and silently corrupt everything.
+ */
+static void *sym_alloc(size_t size) {
+  void *p = malloc(size);
+  if (!p)
+    panic("out of symbol memory");
+  return p;
+}
+
+static char *sym_strdup(const char *string) {
+  char *p = (char *)sym_alloc(strlen(string) + 1);
+  strcpy(p, string);
+  return p;
+}
+
 /* Allocate and link a new symbol. If 'copy' is set, strdup the name;
    otherwise store the pointer directly (for static string literals). */
 static symbol_t *new_symbol(const char *string, char needs_pipes, char copy) {
-  symbol_t *p = (symbol_t *)malloc(sizeof(symbol_t));
-  p->string = copy ? strdup(string) : (char *)string;
+  symbol_t *p = (symbol_t *)sym_alloc(sizeof(symbol_t));
+  p->string = copy ? sym_strdup(string) : (char *)string;
   p->needs_pipes = needs_pipes;
   p->builtin = (function_t)0;
   p->bound = 0;
@@ -112,8 +133,8 @@ symbol_t *gensym(void) {
   while (n)
     name[(int)i++] = digits[(int)--n];
   name[(int)i] = '\0';
-  p = (symbol_t *)malloc(sizeof(symbol_t));
-  p->string = strdup(name);
+  p = (symbol_t *)sym_alloc(sizeof(symbol_t));
+  p->string = sym_strdup(name);
   p->needs_pipes = 0;     /* print as #:g1, not |#:g1| */
   p->builtin = (function_t)0;
   p->bound = 0;
