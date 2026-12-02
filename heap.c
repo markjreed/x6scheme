@@ -76,9 +76,9 @@ void gc_pop_root(void) {
 
 unsigned char gc_root_mark(void) { return gc_root_count; }
 void gc_root_reset(unsigned char mark) { gc_root_count = mark; }
-void gc_set_top_root(node_t *n) {
-  if (gc_root_count && gc_root_count <= MAX_GC_ROOTS)
-    gc_roots[gc_root_count - 1] = n;
+void gc_set_root(unsigned char i, node_t *n) {
+  if (i < gc_root_count && i < MAX_GC_ROOTS)
+    gc_roots[i] = n;
 }
 int blocks_available() {
   int count = (int)(fresh - _heap);

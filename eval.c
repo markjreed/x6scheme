@@ -25,6 +25,9 @@ static symbol_t *sym_amp;
 static symbol_t *sym_if;
 static symbol_t *sym_begin;
 static symbol_t *sym_defmacro;
+static symbol_t *sym_quasiquote;
+static symbol_t *sym_unquote;
+static symbol_t *sym_unquote_splicing;
 
 void eval_init(void) {
   sym_quote  = intern("quote");
@@ -36,6 +39,9 @@ void eval_init(void) {
   sym_if     = intern("if");
   sym_begin  = intern("begin");
   sym_defmacro = intern("defmacro");
+  sym_quasiquote       = intern("quasiquote");
+  sym_unquote          = intern("unquote");
+  sym_unquote_splicing = intern("unquote-splicing");
 }
 
 error_t eval_error() { return _eval_error; }
@@ -231,12 +237,143 @@ static node_t *expand_macro(node_t *mac, node_t *args, node_t *env) {
   return result;
 }
 
+/* True if x is a 2-element list headed by the symbol s, e.g. (unquote e). */
+static char tagged(node_t *x, symbol_t *s) {
+  return x->type == nt_pair && car(x)->type == nt_symbol &&
+         car(x)->value.symbol == s;
+}
+
+/*
+ * Expand a quasiquote template. Atoms are returned as-is. (unquote e)
+ * evaluates e. In a list, (unquote-splicing e) evaluates e and splices its
+ * elements in; (a . (unquote e)) — i.e. `(a . ,e) — evaluates the tail.
+ *
+ * Unchanged structure is SHARED with the template rather than copied: a
+ * list is only rebuilt from the first element that actually changed. That
+ * keeps literal-heavy macro templates cheap on the node heap. (Safe because
+ * nothing can mutate a list in place.) Nested quasiquote is not tracked: an
+ * inner `(... ,x) is evaluated at the outer level.
+ *
+ * Returns NULL with _eval_error set on failure.
+ */
+static node_t *qq_expand(node_t *t, node_t *env) {
+  node_t *sentinel, *tail, *rest, *e, *v, *p;
+  unsigned char mark;
+  if (t->type != nt_pair)
+    return t;
+  if (tagged(t, sym_unquote)) {
+    if (cdr(t)->type != nt_pair || !nilp(cddr(t))) {
+      _eval_error = et_arity;
+      return NULL;
+    }
+    return EVAL(cadr(t), env);
+  }
+  mark = gc_root_mark();
+  gc_push_root(t);
+  gc_push_root(env);
+  /* The result is built on cdr(sentinel), so rooting the sentinel roots the
+     whole partial result. It is allocated only when the first change is
+     found; until then (sentinel == NULL) we share the template. Its root
+     slot is reserved now, at a fixed index, so the push/pop pairs around
+     individual values below stay balanced. */
+  sentinel = tail = (node_t *)0;
+  gc_push_root(nil);              /* slot mark+2: the sentinel */
+
+/* Append val to the result list (val is rooted across the allocation). */
+#define QQ_APPEND(val) do {                         \
+    gc_push_root(val);                              \
+    cdr(tail) = cons((val), nil);                   \
+    gc_pop_root();                                  \
+    tail = cdr(tail);                               \
+  } while (0)
+/* First change: start the result and copy the unchanged prefix [t, rest). */
+#define QQ_COPY_PREFIX() do {                       \
+    if (!sentinel) {                                \
+      sentinel = tail = cons(nil, nil);             \
+      gc_set_root(mark + 2, sentinel);              \
+      for (p = t; p != rest; p = cdr(p))            \
+        QQ_APPEND(car(p));                          \
+    }                                               \
+  } while (0)
+
+  for (rest = t; rest->type == nt_pair; rest = cdr(rest)) {
+    if (rest != t && tagged(rest, sym_unquote)) {
+      /* dotted tail: `(a . ,e) reads as (a unquote e) */
+      if (cdr(rest)->type != nt_pair || !nilp(cddr(rest))) {
+        _eval_error = et_arity;
+        goto fail;
+      }
+      v = EVAL(cadr(rest), env);
+      if (!v) goto fail;
+      gc_push_root(v);
+      QQ_COPY_PREFIX();
+      cdr(tail) = v;
+      gc_root_reset(mark);
+      return cdr(sentinel);
+    }
+    e = car(rest);
+    if (tagged(e, sym_unquote_splicing)) {
+      if (cdr(e)->type != nt_pair || !nilp(cddr(e))) {
+        _eval_error = et_arity;
+        goto fail;
+      }
+      v = EVAL(cadr(e), env);
+      if (!v) goto fail;
+      if (!listp(v)) {
+        _eval_error = et_type;
+        goto fail;
+      }
+      gc_push_root(v);
+      QQ_COPY_PREFIX();
+      if (nilp(cdr(rest))) {
+        /* last element: share the spliced list instead of copying it */
+        cdr(tail) = v;
+        gc_root_reset(mark);
+        return cdr(sentinel);
+      }
+      for (p = v; !nilp(p); p = cdr(p))
+        QQ_APPEND(car(p));
+      gc_pop_root();
+      continue;
+    }
+    v = qq_expand(e, env);
+    if (!v) goto fail;
+    if (v != e || sentinel) {
+      gc_push_root(v);
+      QQ_COPY_PREFIX();
+      QQ_APPEND(v);
+      gc_pop_root();
+    }
+  }
+  gc_root_reset(mark);
+  if (!sentinel)
+    return t;            /* nothing changed: share the template */
+  cdr(tail) = rest;      /* nil, or an atom for a dotted template */
+  return cdr(sentinel);
+fail:
+  gc_root_reset(mark);
+  return NULL;
+#undef QQ_APPEND
+#undef QQ_COPY_PREFIX
+}
+
 static node_t *eval_inner(node_t *expr, node_t *env) {
   /* All locals declared at top for C89 compliance (cc65). */
   node_t *op, *args, *result, *sym, *val;
   node_t *fn, *arg_names, *body;
   symbol_t *opsym;
-  char mslot = 0;   /* 1 once this invocation holds a macro-expansion root */
+  /* "keep" root: one GC-root slot per invocation, pushed on first use and
+     then overwritten, holding whatever the code being run now lives in and
+     that nothing else references: a macro expansion, or an anonymous
+     closure (whose body we execute). Replacing it is safe because each
+     replacement happens at a point where the previous owner is no longer
+     needed (we've moved on to the expansion, or into the closure body). */
+  char keep = 0;
+  unsigned char keep_slot = 0;
+#define KEEP(x) do {                                   \
+    if (keep) gc_set_root(keep_slot, (x));             \
+    else { keep_slot = gc_root_mark(); gc_push_root(x); keep = 1; } \
+  } while (0)
 
 top:
   /* On tail-call loops env may have changed; keep the GC root current. */
@@ -257,17 +394,29 @@ top:
   op   = car(expr);
   args = cdr(expr);
 
-  /* --- already-resolved operator (e.g. ((lambda ...) args)) --- */
+  /* --- compound operator, e.g. ((lambda (x) ...) 5): evaluate it --- */
+  if (op->type == nt_pair) {
+    op = eval(op, env);
+    if (!op) return NULL;
+  }
+  /* --- already-resolved operator: a function value, not a name.
+     Nothing else necessarily references it (an anonymous lambda, or a
+     value spliced into a macro expansion), so it is rooted while its
+     args are evaluated and, for a closure, while its body runs. --- */
   if (op->type == nt_builtin) {
+    gc_push_root(op);
     args = eval_args(args, env);
+    gc_pop_root();
     if (!args && _eval_error) return NULL;
     return apply_builtin(op, args);
   }
-
   if (op->type == nt_closure) {
+    gc_push_root(op);
     args = eval_args(args, env);
+    gc_pop_root();
     if (!args && _eval_error) return NULL;
     fn = op;
+    KEEP(fn);
     goto apply_closure;
   }
 
@@ -386,6 +535,12 @@ top:
     expr = car(args);   /* last form: tail position */
     goto top;
 
+  } else if (opsym == sym_quasiquote) {
+    if (args->type != nt_pair || !nilp(cdr(args))) {
+      _eval_error = et_arity;
+      return NULL;
+    }
+    return qq_expand(car(args), env);
   } else if (opsym == sym_defmacro) {
     /* (defmacro name (formals...) body...) */
     if (args->type != nt_pair || cdr(args)->type != nt_pair ||
@@ -430,16 +585,10 @@ top:
     if (op->type == nt_macro) {
       /* Expand with unevaluated args, then evaluate the expansion in this
          env as a tail call. The expansion is reachable only from here, so
-         keep it rooted: one slot per invocation, replaced on re-expansion
-         (we are back at 'top' with every inner root already popped). */
+         it goes in the keep slot. */
       result = expand_macro(op, args, env);
       if (!result) return NULL;
-      if (mslot) {
-        gc_set_top_root(result);
-      } else {
-        gc_push_root(result);
-        mslot = 1;
-      }
+      KEEP(result);
       expr = result;
       goto top;
     }
@@ -513,6 +662,7 @@ apply_closure:
   goto top;
 }
 
+#undef KEEP
 /*
  * apply — kept for external callers (builtins.c uses it).
  * Internally eval uses apply_closure directly via goto.

@@ -38,6 +38,31 @@ void skip_space() {
 static int rn_level = 0;
 #endif
 
+/*
+ * Reader shorthand: after a prefix character ('x, `x, ,x, ,@x) read the
+ * next datum and wrap it as (name datum). Built in explicit, ordered steps:
+ * read_node() advances the parser and allocates, so it must not be
+ * interleaved with other allocations in one C expression. Intermediates are
+ * rooted across each allocation. Returns NULL (error already set) if the
+ * datum couldn't be read.
+ */
+static node_t *read_prefixed(const char *name) {
+  node_t *sym, *datum, *tail, *result;
+  sym = make_symbol_node(name);
+  gc_push_root(sym);
+  datum = read_node();
+  if (!datum) {                  /* propagate parse error/incomplete */
+    gc_pop_root();
+    return NULL;
+  }
+  gc_push_root(datum);
+  tail = cons(datum, nil);
+  gc_push_root(tail);
+  result = cons(sym, tail);
+  gc_pop_root(); gc_pop_root(); gc_pop_root();
+  return result;
+}
+
 node_t *read_node() {
   node_t *result;
 #ifdef DEBUG
@@ -118,38 +143,23 @@ node_t *read_node() {
         pos++;
         result = read_integer(2);
         break;
-      case '\'': {
-        /* 'x  =>  (quote x). Build in explicit, ordered steps rather than
-           one nested cons: the argument-evaluation order of a single C
-           expression is unspecified, and read_node() has side effects
-           (advances the parser) plus allocates — so interleaving it with
-           make_symbol_node in one expression is unsafe. We also protect
-           the intermediates as GC roots across the allocations. */
-        node_t *qsym, *quoted, *tail;
+      case '\'':
         pos++;
-#ifdef DEBUG
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("read_node: ', returning (quote read_node())\n");
-#endif
-        qsym = make_symbol_node("quote");
-        gc_push_root(qsym);
-        quoted = read_node();          /* read the quoted datum */
-        if (!quoted) {                 /* propagate parse error/incomplete */
-          gc_pop_root();
-          result = NULL;
-          break;
-        }
-        gc_push_root(quoted);
-        tail = cons(quoted, nil);
-        gc_push_root(tail);
-        result = cons(qsym, tail);
-        gc_pop_root();
-        gc_pop_root();
-        gc_pop_root();
+        result = read_prefixed("quote");
         break;
-      }
+      case '`':
+        pos++;
+        result = read_prefixed("quasiquote");
+        break;
+      case ',':
+        pos++;
+        if (buffer[pos] == '@') {
+          pos++;
+          result = read_prefixed("unquote-splicing");
+        } else {
+          result = read_prefixed("unquote");
+        }
+        break;
       default:
 #ifdef DEBUG
   for (i=0; i<rn_level; ++i) {
@@ -266,6 +276,15 @@ node_t *read_list(char skip) {
               if (_error == et_ok)
                 _error = et_syntax;
               list = NULL;
+            } else {
+              /* the dotted tail must be followed by the closing paren */
+              skip_space();
+              if (buffer[pos] == ')') {
+                pos++;
+              } else {
+                _error = buffer[pos] ? et_syntax : et_incomplete;
+                list = NULL;
+              }
             }
           } else {
 #ifdef DEBUG

@@ -90,6 +90,37 @@ symbol_t *intern_builtin(const char *string, function_t fn) {
   return p;
 }
 
+/*
+ * (gensym): a fresh UNINTERNED symbol named #:gN. It is never linked into
+ * the symbol table, so no symbol the reader produces can ever be the same
+ * symbol, even one spelled "#:g1". Symbols are not garbage-collected, so
+ * each call permanently costs one symbol_t plus its name (~13 bytes) of C
+ * heap.
+ */
+symbol_t *gensym(void) {
+  static unsigned int counter = 0;
+  char name[10];          /* "#:g" + up to 5 digits + NUL */
+  char digits[6];
+  char n = 0, i = 3;
+  unsigned int v = ++counter;
+  symbol_t *p;
+  do {
+    digits[(int)n++] = (char)('0' + v % 10);
+    v /= 10;
+  } while (v);
+  name[0] = '#'; name[1] = ':'; name[2] = 'g';
+  while (n)
+    name[(int)i++] = digits[(int)--n];
+  name[(int)i] = '\0';
+  p = (symbol_t *)malloc(sizeof(symbol_t));
+  p->string = strdup(name);
+  p->needs_pipes = 0;     /* print as #:g1, not |#:g1| */
+  p->builtin = (function_t)0;
+  p->bound = 0;
+  p->next = (symbol_t *)0;
+  return p;
+}
+
 int total_symbol_size() {
   symbol_t *s;
   int total = 0;

@@ -17,7 +17,7 @@ void gc_push_root(node_t *n);    /* protect a node being built */
 void gc_pop_root(void);
 unsigned char gc_root_mark(void);        /* current root-stack depth */
 void gc_root_reset(unsigned char mark);  /* pop back to a saved depth */
-void gc_set_top_root(node_t *n);         /* replace the most recent root */          /* stop protecting the most recent root */
+void gc_set_root(unsigned char i, node_t *n); /* replace root slot i (from gc_root_mark before its push) */          /* stop protecting the most recent root */
 node_t *gc_set_cur_env(node_t *env); /* set active frame root; returns previous */
 node_t *gc_get_cur_env(void);
 #endif

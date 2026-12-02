@@ -119,6 +119,16 @@ node_t *builtin_version(node_t *args) {
   return list;
 }
 
+/* (gensym) => a fresh uninterned symbol, for macro temporaries. */
+node_t *builtin_gensym(node_t *args) {
+  node_t *node;
+  if (!check_args(args, ""))   /* no arguments */
+    return NULL;
+  node = make_node(nt_symbol);
+  node->value.symbol = gensym();
+  return node;
+}
+
 node_t *builtin_banner(node_t *args) {
   builtin_color(cons(make_integer_node(1), cons(make_integer_node(0), nil)));
   chrout(147);
@@ -856,6 +866,7 @@ static const builtin_reg_t builtin_table[] = {
   { "cons", builtin_cons },
   { "write-char", builtin_chrout },
   { "version", builtin_version },
+  { "gensym", builtin_gensym },
   { "exit", builtin_exit },
   { "free", builtin_free },
   { "integer->char", builtin_chr },
