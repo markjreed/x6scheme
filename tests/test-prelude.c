@@ -42,7 +42,7 @@ static node_t *run(node_t *env, const char *src) {
                 exactly as the REPL does once per line */
   init_parser((char *)src);
   while ((expr = read_node())) {
-    result = eval(expr, env);
+    gc_push_root(expr); result = eval(expr, env); gc_pop_root();
     if (!result)
       return NULL;
   }
@@ -90,7 +90,7 @@ static void expect_true(node_t *env, const char *src) {
 }
 
 int main(void) {
-  node_t *env = make_env(nil);
+  node_t *env = make_env(nil); gc_set_base(env);
   load_builtins(env);
   eval_init();
 

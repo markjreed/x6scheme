@@ -24,6 +24,7 @@ static symbol_t *sym_lambda;
 static symbol_t *sym_amp;
 static symbol_t *sym_if;
 static symbol_t *sym_begin;
+static symbol_t *sym_defmacro;
 
 void eval_init(void) {
   sym_quote  = intern("quote");
@@ -34,6 +35,7 @@ void eval_init(void) {
   sym_amp    = intern("&");
   sym_if     = intern("if");
   sym_begin  = intern("begin");
+  sym_defmacro = intern("defmacro");
 }
 
 error_t eval_error() { return _eval_error; }
@@ -174,12 +176,59 @@ static node_t *eval_inner(node_t *expr, node_t *env);
 node_t *eval(node_t *expr, node_t *env) {
   node_t *prev;
   node_t *r;
+  unsigned char mark = gc_root_mark();
   gc_push_root(env);
   prev = gc_set_cur_env(env);
   r = eval_inner(expr, env);
   gc_set_cur_env(prev);
-  gc_pop_root();
+  /* Reset rather than pop: eval_inner may have left a macro-expansion root
+     on the stack (see the macro branch), and early error returns skip it. */
+  gc_root_reset(mark);
   return r;
+}
+/*
+ * Expand a macro call: bind the macro's formals to the UNEVALUATED argument
+ * forms and evaluate its body in a fresh frame. The value of the last body
+ * form is the expansion; the caller must root it before allocating.
+ * Returns NULL with _eval_error set on failure.
+ */
+static node_t *expand_macro(node_t *mac, node_t *args, node_t *env) {
+  node_t *menv, *names, *body, *result;
+  /* The caller's frame is not reachable from the macro's frame (lexical
+     scoping), and gc_cur_env is about to point at the macro's frame, so
+     root the caller's env explicitly for the whole expansion. */
+  gc_push_root(env);
+  gc_push_root(args);
+  menv = make_env(car(mac));
+  gc_push_root(menv);
+  for (names = cadr(mac); !nilp(names); names = cdr(names)) {
+    if (nilp(args) || args->type != nt_pair) {
+      _eval_error = et_arity;
+      gc_pop_root(); gc_pop_root(); gc_pop_root();
+      return NULL;
+    }
+    make_binding(menv, car(names), car(args));
+    args = cdr(args);
+  }
+  if (!nilp(args)) {
+    _eval_error = et_arity;
+    gc_pop_root(); gc_pop_root(); gc_pop_root();
+    return NULL;
+  }
+  gc_pop_root(); gc_pop_root();      /* menv, args (menv now via cur_env) */
+  /* menv is reachable only through the current-env root while the body runs. */
+  gc_set_cur_env(menv);
+  result = nil;
+  for (body = cddr(mac); !nilp(body); body = cdr(body)) {
+    result = EVAL(car(body), menv);
+    if (!result) {
+      gc_pop_root();
+      return NULL;
+    }
+    gc_set_cur_env(menv);
+  }
+  gc_pop_root();                     /* caller env */
+  return result;
 }
 
 static node_t *eval_inner(node_t *expr, node_t *env) {
@@ -187,6 +236,7 @@ static node_t *eval_inner(node_t *expr, node_t *env) {
   node_t *op, *args, *result, *sym, *val;
   node_t *fn, *arg_names, *body;
   symbol_t *opsym;
+  char mslot = 0;   /* 1 once this invocation holds a macro-expansion root */
 
 top:
   /* On tail-call loops env may have changed; keep the GC root current. */
@@ -336,6 +386,25 @@ top:
     expr = car(args);   /* last form: tail position */
     goto top;
 
+  } else if (opsym == sym_defmacro) {
+    /* (defmacro name (formals...) body...) */
+    if (args->type != nt_pair || cdr(args)->type != nt_pair ||
+        cddr(args)->type != nt_pair) {
+      _eval_error = et_arity;
+      return NULL;
+    }
+    sym = car(args);
+    if (sym->type != nt_symbol) {
+      _eval_error = et_type;
+      return NULL;
+    }
+    val = make_closure_node(env, cadr(args), cddr(args));
+    val->type = nt_macro;
+    gc_push_root(val);
+    _eval_error = make_binding(env, sym, val);
+    gc_pop_root();
+    if (_eval_error) return NULL;
+    return sym;
   } else {
     /* Named function call. Resolve the operator in this order:
          1. a binding in the environment (lets users shadow/define)
@@ -358,6 +427,22 @@ top:
       return NULL;
     }
 
+    if (op->type == nt_macro) {
+      /* Expand with unevaluated args, then evaluate the expansion in this
+         env as a tail call. The expansion is reachable only from here, so
+         keep it rooted: one slot per invocation, replaced on re-expansion
+         (we are back at 'top' with every inner root already popped). */
+      result = expand_macro(op, args, env);
+      if (!result) return NULL;
+      if (mslot) {
+        gc_set_top_root(result);
+      } else {
+        gc_push_root(result);
+        mslot = 1;
+      }
+      expr = result;
+      goto top;
+    }
     if (op->type == nt_builtin) {
       args = eval_args(args, env);
       if (!args && _eval_error) return NULL;

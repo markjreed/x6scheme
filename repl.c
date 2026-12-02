@@ -93,7 +93,11 @@ int main() {
 #ifdef DEBUG
       print_node(expr);
 #endif
+      /* The parsed form is reachable from nothing else; root it so a
+         mid-expression GC can't free its not-yet-evaluated parts. */
+      gc_push_root(expr);
       result = eval(expr, env);
+      gc_pop_root();
       if (!result)
         break;
     }

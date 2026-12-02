@@ -2,6 +2,7 @@
    addressing. (Do not add recursive functions here.) */
 #pragma static-locals(on)
 #include "environment.h"
+#include "heap.h"
 
 node_t *make_env(node_t *parent) { return cons(parent, nil); }
 
@@ -54,8 +55,14 @@ error_t make_binding(node_t *env, node_t *symbol, node_t *value) {
   if (!nilp(binding)) {
     cdr(binding) = value;
   } else {
+    /* Neither the (possibly brand-new) value nor the binding is reachable
+       until linked into env; root them across the two allocations. */
+    gc_push_root(value);
+    gc_push_root(symbol);
     binding = cons(symbol, value);
+    gc_push_root(binding);
     cdr(env) = cons(binding, cdr(env));
+    gc_pop_root(); gc_pop_root(); gc_pop_root();
   }
   return et_ok;
 }

@@ -36,46 +36,46 @@
 ; --- list algorithms ---
 (def reverse
   (lambda (l)
-    (if (nil? l)
-        nil
-        (append (reverse (cdr l)) (cons (car l) nil)))))
+          (if (nil? l)
+              nil
+              (append (reverse (cdr l)) (cons (car l) nil)))))
 
 (def append
   (lambda (a b)
-    (if (nil? a)
-        b
-        (cons (car a) (append (cdr a) b)))))
+          (if (nil? a)
+              b
+              (cons (car a) (append (cdr a) b)))))
 
 (def map
   (lambda (f l)
-    (if (nil? l)
-        nil
-        (cons (f (car l)) (map f (cdr l))))))
+          (if (nil? l)
+              nil
+              (cons (f (car l)) (map f (cdr l))))))
 
 (def filter
   (lambda (pred l)
-    (if (nil? l)
-        nil
-        (if (pred (car l))
-            (cons (car l) (filter pred (cdr l)))
-            (filter pred (cdr l))))))
+          (if (nil? l)
+              nil
+              (if (pred (car l))
+                  (cons (car l) (filter pred (cdr l)))
+                  (filter pred (cdr l))))))
 
 (def foldl
   (lambda (f acc l)
-    (if (nil? l)
-        acc
-        (foldl f (f acc (car l)) (cdr l)))))
+          (if (nil? l)
+              acc
+              (foldl f (f acc (car l)) (cdr l)))))
 
 ; (Trimmed from the prelude to save heap: list-ref, member, cadddr, foldr.
 ;  Re-add if needed — they cost ~15-40 heap blocks each.)
 (def even? (lambda (n) (zero? (mod n 2))))
 (def odd? (lambda (n) (not (even? n))))
-(def fib (lambda (n) 
-    (if (< n 0) 
-        (if (even? n) (- (fib (- n))) (fib (- n)))
-        (if (< n 2) n
-            (+ (fib (- n 1)) (fib (- n 2)))))))
+(def fib (lambda (n)
+                 (if (< n 0)
+                     (if (even? n) (- (fib (- n))) (fib (- n)))
+                     (if (< n 2) n
+                         (+ (fib (- n 1)) (fib (- n 2)))))))
 
-(def puts (lambda (chars) 
-    (if (not (nil? chars)) (begin (write-char (car chars)) (puts (cdr chars)))
-                           nil)))
+(def puts (lambda (chars)
+                  (if (not (nil? chars)) (begin (write-char (car chars)) (puts (cdr chars)))
+                      nil)))

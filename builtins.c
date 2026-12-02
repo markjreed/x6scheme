@@ -893,7 +893,8 @@ void load_builtins(node_t *env) {
   /* Value constants still live as ordinary environment bindings
      (a handful of nodes; these are data, not functions). */
   make_binding(env, make_symbol_node("nil"), nil);
-  make_binding(env, make_symbol_node("true"), true = make_symbol_node("#t"));
+  true = make_symbol_node("#t"); gc_push_root(true);  /* root across the next allocation */
+  make_binding(env, make_symbol_node("true"), true); gc_pop_root();
   make_binding(env, make_symbol_node("#f"), nil);
   make_binding(env, make_symbol_node("false"), nil);
 

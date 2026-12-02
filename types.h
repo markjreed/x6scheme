@@ -9,6 +9,7 @@ typedef char node_type_t;
 #define nt_pair     4
 #define nt_closure  8
 #define nt_builtin  9
+#define nt_macro    10   /* same layout as nt_closure; args are not evaluated */
 
 extern char *node_types[];
 

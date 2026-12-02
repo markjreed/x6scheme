@@ -32,7 +32,9 @@ error_t run_prelude(node_t *env) {
     if (!expr)
       return et_ok;           /* clean end of prelude */
 
+    gc_push_root(expr);       /* parsed form is otherwise unrooted */
     result = eval(expr, env);
+    gc_pop_root();
     if (!result)
       return eval_error() ? eval_error() : et_ok;
 

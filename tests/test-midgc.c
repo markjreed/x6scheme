@@ -32,7 +32,8 @@ static node_t *b_nilp(node_t*a){return nilp(car(a))?true:nil;}
 static node_t *b_eq(node_t*a){return car(a)->value.integer==cadr(a)->value.integer?true:nil;}
 void load_builtins(node_t *env){
   make_binding(env,make_symbol_node("nil"),nil);
-  make_binding(env,make_symbol_node("true"),true=make_symbol_node("#t"));
+  true = make_symbol_node("#t"); gc_push_root(true);  /* root across the next allocation */
+  make_binding(env, make_symbol_node("true"), true); gc_pop_root();
   intern_builtin("+",b_add); intern_builtin("-",b_sub);
   intern_builtin("cons",b_cons); intern_builtin("car",b_car);
   intern_builtin("cdr",b_cdr); intern_builtin("nil?",b_nilp);
@@ -42,12 +43,12 @@ void load_builtins(node_t *env){
 static node_t *g_env;
 static node_t *run(const char *src){
   node_t *e,*r=nil; init_parser((char*)src);
-  while((e=read_node())){ r=eval(e,g_env); if(!r) return NULL; }
+  while((e=read_node())){ gc_push_root(e); r=eval(e,g_env); gc_pop_root(); if(!r) return NULL; }
   return (parse_error()==et_ok)?r:NULL;
 }
 
 int main(void){
-  g_env=make_env(nil); load_builtins(g_env); eval_init(); gc_set_base(g_env);
+  g_env=make_env(nil); gc_set_base(g_env); load_builtins(g_env); eval_init();
 
   /* build an N-element list, no GC between -- this is ONE expression */
   run("(def build (lambda (n) (if (= n 0) nil (cons n (build (- n 1))))))");

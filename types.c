@@ -26,7 +26,11 @@ node_t *make_builtin_node(function_t func) {
 }
 
 node_t *make_closure_node(node_t *env, node_t *args, node_t *body) {
-  node_t *node = cons(env, cons(args, body));
+  node_t *rest, *node;
+  rest = cons(args, body);
+  gc_push_root(rest);        /* keep rest alive across the second allocation */
+  node = cons(env, rest);
+  gc_pop_root();
   node->type = nt_closure;
   return node;
 }

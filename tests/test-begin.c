@@ -26,7 +26,8 @@ node_t *true;
 static node_t *b_add(node_t *a){node_t*r=make_integer_node(0),*p;for(p=a;!nilp(p);p=cdr(p))r->value.integer+=car(p)->value.integer;return r;}
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
-  make_binding(env, make_symbol_node("true"), true = make_symbol_node("#t"));
+  true = make_symbol_node("#t"); gc_push_root(true);  /* root across the next allocation */
+  make_binding(env, make_symbol_node("true"), true); gc_pop_root();
   intern_builtin("+", b_add);
 }
 
@@ -38,7 +39,7 @@ static node_t *run(const char *src) {
   gc(g_env);
   init_parser((char *)src);
   while ((expr = read_node())) {
-    result = eval(expr, g_env);
+    gc_push_root(expr); result = eval(expr, g_env); gc_pop_root();
     if (!result) return NULL;
   }
   if (parse_error() != et_ok) return NULL;
@@ -64,7 +65,7 @@ static void expect_nil(const char *src) {
 }
 
 int main(void) {
-  g_env = make_env(nil);
+  g_env = make_env(nil); gc_set_base(g_env);
   load_builtins(g_env);
   eval_init();
 

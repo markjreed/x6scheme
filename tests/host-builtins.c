@@ -7,6 +7,7 @@
 #include "argcheck.h"
 #include "environment.h"
 #include "eval.h"
+#include "heap.h"
 #include "lists.h"
 #include "symbol.h"
 #include "types.h"
@@ -84,7 +85,8 @@ static node_t *b_free(node_t *a) { (void)a; return make_integer_node(13500); }
 
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
-  make_binding(env, make_symbol_node("true"), true = make_symbol_node("#t"));
+  true = make_symbol_node("#t"); gc_push_root(true);  /* root across the next allocation */
+  make_binding(env, make_symbol_node("true"), true); gc_pop_root();
   intern_builtin("+", b_add);
   intern_builtin("-", b_sub);
   intern_builtin("*", b_mul);

@@ -74,6 +74,12 @@ void gc_pop_root(void) {
     gc_root_count--;
 }
 
+unsigned char gc_root_mark(void) { return gc_root_count; }
+void gc_root_reset(unsigned char mark) { gc_root_count = mark; }
+void gc_set_top_root(node_t *n) {
+  if (gc_root_count && gc_root_count <= MAX_GC_ROOTS)
+    gc_roots[gc_root_count - 1] = n;
+}
 int blocks_available() {
   int count = (int)(fresh - _heap);
   block_t *p;
@@ -100,6 +106,12 @@ static block_t *take_block(void) {
 
 node_t *make_node(node_type_t type) {
   block_t *block;
+#ifdef GC_STRESS
+  /* Test builds only: collect before EVERY allocation, so any live node
+     that isn't rooted gets freed (and is caught by ASan / bad types) right
+     away instead of only when the heap happens to run out. */
+  gc_collect_roots();
+#endif
   block = take_block();
   if (!block) {
     /* Heap exhausted. Try an emergency collection using the registered
@@ -134,7 +146,7 @@ void mark_reachable(node_t *head) {
     if (t & GC_MARK)
       return;
     head->type = t | GC_MARK;
-    if (t != nt_closure && t != nt_pair)
+    if (t != nt_closure && t != nt_pair && t != nt_macro)
       break;
     mark_reachable(car(head));
     assert(cdr(head) != head);

@@ -61,6 +61,9 @@ void pnhelper(node_t *head, char level) {
   case nt_closure:
     putstr("<function>");
     return;
+  case nt_macro:
+    putstr("<macro>");
+    return;
 
   case nt_pair:
     if (0 == level)
