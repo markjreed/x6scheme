@@ -12,7 +12,7 @@ static node_t *find_local_binding(node_t *env, node_t *symbol) {
   node_t *binding;
   while (!nilp(bindings)) {
     binding = car(bindings);
-    if (car(binding)->value.symbol == symbol->value.symbol)
+    if (car(binding) == symbol)   /* one node per symbol */
       return binding;
     bindings = cdr(bindings);
   }
@@ -21,18 +21,16 @@ static node_t *find_local_binding(node_t *env, node_t *symbol) {
 
 /* Search the full environment chain (current frame + all parents). */
 node_t *find_binding(node_t *env, node_t *symbol) {
-  symbol_t *sym = symbol->value.symbol;
   node_t *bindings, *binding;
-
   /* Never bound anywhere => cannot be found; skip the walk entirely. */
-  if (!sym->bound)
+  if (!sym_bound(sym_of(symbol)))
     return nil;
   /* Iterative (not recursive) walk: recursion is expensive under cc65's
      software stack. */
   while (!nilp(env)) {
     for (bindings = cdr(env); !nilp(bindings); bindings = cdr(bindings)) {
       binding = car(bindings);
-      if (car(binding)->value.symbol == sym)
+      if (car(binding) == symbol)   /* one node per symbol */
         return binding;
     }
     env = car(env);  /* parent */
@@ -51,7 +49,7 @@ node_t *lookup(node_t *env, node_t *symbol) {
    Does NOT walk the parent chain - gives proper shadowing semantics. */
 error_t make_binding(node_t *env, node_t *symbol, node_t *value) {
   node_t *binding = find_local_binding(env, symbol);
-  symbol->value.symbol->bound = 1;
+  sym_bound(sym_of(symbol)) = 1;
   if (!nilp(binding)) {
     cdr(binding) = value;
   } else {
@@ -85,7 +83,7 @@ void remove_binding(node_t *env, node_t *symbol) {
   while (!nilp(bindings)) {
     binding = car(bindings);
     sym = car(binding);
-    if (sym->value.symbol == symbol->value.symbol) {
+    if (sym == symbol) {
       cdr(prev) = cdr(bindings);
       return;
     }

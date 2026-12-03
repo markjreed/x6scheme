@@ -32,7 +32,7 @@ static node_t *b_list(node_t *a){return a;}  /* args list is already fresh */
 static node_t *b_car(node_t *a){return car(car(a));}
 static node_t *b_cdr(node_t *a){return cdr(car(a));}
 static node_t *b_eq(node_t *a){return car(a)==cadr(a)?true:nil;}
-static node_t *b_gensym(node_t *a){node_t*n=make_node(nt_symbol);(void)a;n->value.symbol=gensym();return n;}
+static node_t *b_gensym(node_t *a){(void)a;return symbol_node(gensym());}
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
   true = make_symbol_node("#t"); gc_push_root(true);  /* root across the next allocation */

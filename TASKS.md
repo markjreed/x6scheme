@@ -2,29 +2,13 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.5.0 (branch `short-integers`, not yet merged to `main`):
-- v0.5.0 has 16-bit integers and `implode-symbol` (see the v0.5.0 entries
-  under "Later additions").
-- `version.txt` already says 0.6.0 (bumped for the next release, not yet
-  tagged).
-- Uncommitted on top of v0.5.0: `(eq? a b)`, also registered as `eqv?`,
-  in `builtins.c` (`builtin_eqp`; the numeric `=` is the existing
-  `builtin_eq`). Tested in the emulator: all cases correct, including
-  symbols from `implode-symbol` vs typed `|99999|`, integers by value,
-  builtins by function pointer, lists by identity, and arity errors.
+State as of v0.7.0 (branch `short-integers`, not yet merged to `main`):
+- v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
+- v0.7.0 has one node per symbol (see the v0.7.0 entry under "Later
+  additions"). `version.txt` and `.version` say 0.7.0.
 
-Under discussion, not started:
-1. One node per symbol. Today the reader calls `make_symbol_node` for
-   every mention, so each occurrence of a symbol costs a 5-byte node-heap
-   block (in code, data, `explode` results, and the prelude's definitions
-   all session). Most Lisps keep one object per symbol. Idea: embed the
-   node in `symbol_t` at intern time and have `make_symbol_node` return it.
-   GC: mark only nodes inside the heap's address range, which also covers
-   `nil` and `unspecified` and replaces the `head == unspecified` special
-   case in `mark_reachable`. Gains: no node-heap cost per mention, `eq?` on
-   symbols by pointer, symbol nodes never collected. Cost: `symbol_t` grows
-   from 9 to 14 bytes (~1.5 KB at ~300 symbols, partly in golden RAM). Plan:
-   measure free node blocks and symbol capacity before and after.
+Under discussion, not started (item 1, one node per symbol, is done in
+v0.7.0):
 2. `equal?` (recursive structural compare). Needed once there are
    `member`/`assoc`-style list functions. `eq?` and `eqv?` can stay the
    same function until floats exist; then `eqv?` must also require the same
@@ -92,7 +76,8 @@ Testing setup (on any machine):
   see "Testing notes" at the end of this file.
 - Benchmark: `(def f (lambda (n) (if (< n 2) n (+ (f (- n 2)) (f (- n 1))))))`
   timed with `(jiffies)` around `(f 12)`: 154 jiffies in v0.5.0 (158 with
-  32-bit integers). `(free)` at startup: 10,252 bytes in v0.5.0.
+  32-bit integers), 151 in v0.7.0. `(free)` at startup: 10,252 bytes in
+  v0.5.0, 11,316 in v0.7.0.
 
 ## Bugs
 - [x] 1. Fix `free()` on heap-pool nodes — removed bogus `free(result)` calls from `builtin_add/sub/mul/div/mod/bitwise_and/ior/xor`.
@@ -148,7 +133,8 @@ Testing setup (on any machine):
 - [x] Reader: dots, comments, line breaks (v0.4.0) — `.` is the dotted-pair marker only when whitespace follows it, so `fizzbuzz.l`, `a.b` and `...` are symbols, and a stray `(. a)` is a syntax error; a symbol named exactly `.` prints as `|.|`. `;` starts a comment to end of line. CR and LF are whitespace, and REPL continuation lines are joined with a newline (not a space) so a comment doesn't swallow the next line.
 - [x] 16-bit integers (v0.5.0) — `integer_t` is `int16_t` (`types.h`, with `INTEGER_MIN`/`INTEGER_MAX`); nodes stay 5 bytes. cc65's 32-bit runtime is no longer linked. PRG 31,294 -> 29,777 bytes; `(free)` at startup 8,783 -> 10,252; `(f 12)` 158 -> 154 jiffies. Overflow is "Value out of range" (`int_add`/`int_sub`/`int_mul`/`int_div`/`int_mod` in `builtins.c`, 16-bit operations only), as are division by zero and `(/ -32768 -1)`. Decimal literals must fit; hex/binary literals may use all 16 bits and wrap (`$9FB5` reads as -24651); `peek`/`poke`/`sys`/`call` treat addresses as unsigned. `putlong` became `putint`, and `int_to_text()` in `nonstdio.c` replaces `ltoa`. The REPL now reports reader errors other than syntax (a too-big literal used to print nothing). API changes: `(vpeek addr [bank])` and `(vpoke addr value [bank])` with `bank` (0/1) as VRAM bit 16, writing the VERA registers directly; `jiffies` returns the low 15 bits (wraps ~9 min); `peekw` of a value >= `$8000` is negative. Bugs fixed along the way: `abs`, `lsb` and `msb` read an uninitialized variable; `poke`/`pokew`/`vpoke` returned the old value by overwriting their argument node (which could be a literal in a function body); `sys` built its result list without GC roots. `arithmetic-shift` now keeps the sign on right shifts (`-1` stays `-1`) and range-checks left shifts.
 - [x] `implode-symbol` (v0.5.0) — like `implode`, but always returns a symbol, even if it looks like a number: `(implode-symbol '(9 9 9 9 9))` is the same symbol as typing `|99999|`. The empty list gives the empty-named symbol `||` (`implode` gives nil). Both share `implode_text()`; `implode` parses numbers with the reader's `read_integer` (saving and restoring the parser state), so the range rules match typed numbers.
-- [ ] `eq?` / `eqv?` (uncommitted, see "Current state" at the top).
+- [x] `eq?` / `eqv?` (v0.6.0) — `builtin_eqp`, registered under both names; the numeric `=` is the existing `builtin_eq`. Pairs, closures and macros compare by identity, integers and builtins by value. Tested in the emulator, including symbols from `implode-symbol` vs typed `|99999|` and arity errors. Since v0.7.0 symbols compare by node identity too (see below).
+- [x] One node per symbol (v0.7.0) — each `symbol_t` embeds the one node that stands for it; `make_symbol_node`, the reader, `explode` and `gensym` return `symbol_node(s)` instead of allocating, so a mention of a symbol costs no node-heap block. The node doesn't point back at its symbol: `sym_of(node)` subtracts the node's fixed offset inside `symbol_t`, and the node's 4-byte payload holds the former `symbol_t` fields `builtin`, `needs_pipes` and `bound` (`symflags_t`; accessors `sym_builtin`, `sym_needs_pipes`, `sym_bound`, `sym_name`). `symbol_t` is 9 bytes on the 6502 (was 8; a compile-time check in `symbol.c` enforces 9). The node union no longer has a `symbol` member. Environment lookups compare symbol nodes by pointer, and `eq?` lost its symbol case. GC: `mark_reachable` marks only nodes inside the heap's address range, which skips symbol nodes, `nil` and `unspecified` (replaces the `head == unspecified` test). Every `nt_symbol` node must be embedded in a `symbol_t`; host builds panic on `make_node(nt_symbol)`. Measured: node blocks free after the prelude (host) 964 -> 1,196; `(free)` at startup 10,001 -> 11,316 bytes; new symbols before "out of symbol memory" 296 -> 280 (test: `(implode-symbol (cons 's (explode n)))` for n = 1, 2, ...); PRG 30,084 -> 29,946 bytes; `(f 12)` 151 jiffies. A first version that embedded the node next to the old fields (13-byte `symbol_t`, with a back-pointer) gave the same node-heap gain but only 205 symbols, so the fields were moved into the node payload. Host suites pass under ASan/UBSan, six of them also under `GC_STRESS` (midgc and depth are too slow there); emulator smoke test of symbols, `|...|` names, `eq?`, `gensym`, `explode`/`implode`, a gensym macro and `map` correct.
 
 ## Known bugs / TODO
 - [x] NULL write on symbol-memory exhaustion (v0.1.2) — `new_symbol` and `gensym` didn't check `malloc`/`strdup`. On failure they wrote through NULL to `$0000`, which on the X16 is the RAM-bank register, so the node heap at `$A000` was switched out: garbage lists, then "Undefined symbol" with an empty name on every later line. `symbol.c` now allocates via `sym_alloc`/`sym_strdup`, which `panic("out of symbol memory")` instead. Still fatal, but no longer silent corruption.

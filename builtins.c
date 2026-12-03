@@ -27,7 +27,7 @@ node_t *true;
 node_t *builtin_asc(node_t *args) {
   if (!check_args(args, "s"))
     return NULL;
-  return make_integer_node(car(args)->value.symbol->string[0]);
+  return make_integer_node(sym_name(car(args))[0]);
 }
 
 node_t *builtin_chr(node_t *args) {
@@ -150,12 +150,9 @@ node_t *builtin_version(node_t *args) {
 
 /* (gensym) => a fresh uninterned symbol, for macro temporaries. */
 node_t *builtin_gensym(node_t *args) {
-  node_t *node;
   if (!check_args(args, ""))   /* no arguments */
     return NULL;
-  node = make_node(nt_symbol);
-  node->value.symbol = gensym();
-  return node;
+  return symbol_node(gensym());
 }
 
 /*
@@ -178,7 +175,7 @@ node_t *builtin_explode(node_t *args) {
   if (!check_args(args, "a"))   /* exactly one argument of any type */
     return NULL;
   if (car(args)->type == nt_symbol) {
-    text = car(args)->value.symbol->string;
+    text = sym_name(car(args));
   } else if (car(args)->type == nt_integer) {
     text = int_to_text(car(args)->value.integer, atom_text);
   } else {
@@ -220,7 +217,7 @@ static int implode_text(node_t *args) {
   for (; !nilp(p); p = cdr(p)) {
     e = car(p);
     if (e->type == nt_symbol) {
-      s = e->value.symbol->string;
+      s = sym_name(e);
     } else if (e->type == nt_integer) {
       s = int_to_text(e->value.integer, num);
     } else {
@@ -882,11 +879,12 @@ node_t *builtin_length(node_t *args) {
 
 /*
  * (eq? a b), also registered as eqv?. Values with identity (pairs,
- * closures, macros) are the same only if they're the same object. Atoms
- * compare by value, because they're boxed in fresh nodes: two mentions of
- * a symbol are different nodes for the same interned symbol, every integer
+ * closures, macros) are the same only if they're the same object. So are
+ * symbols, nil and the unspecified value, which each have exactly one node
+ * (a symbol's node is embedded in its symbol_t). Integers and builtins
+ * compare by value, because they're boxed in fresh nodes: every integer
  * is a new node, and a builtin used as a value gets a new node each time.
- * nil and the unspecified value are single static nodes. Floats will need
+ * Floats will need
  * eqv? to also require the same type: (eqv? 2 2.0) is false.
  */
 node_t *builtin_eqp(node_t *args) {
@@ -901,7 +899,6 @@ node_t *builtin_eqp(node_t *args) {
   if (a->type != b->type)
     return nil;
   switch (a->type) {
-  case nt_symbol:  same = a->value.symbol == b->value.symbol;     break;
   case nt_integer: same = a->value.integer == b->value.integer;   break;
   case nt_builtin: same = a->value.function == b->value.function; break;
   default:         same = 0;                     /* distinct objects */
@@ -1043,7 +1040,7 @@ node_t *builtin_total_symbol_size(node_t *dummy) {
  * Builtin registration table.
  *
  * Each entry costs ZERO node-heap blocks: the name/function pair is stored
- * in the interned symbol itself (symbol_t.builtin), not as an environment
+ * in the interned symbol itself (sym_builtin), not as an environment
  * binding.  Adding a builtin = one line here + the function.  The table is
  * const, so it lives in program/ROM space, not the scarce $A000 heap.
  */

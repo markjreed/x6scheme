@@ -52,9 +52,9 @@ void pnhelper(node_t *head, char level) {
     return;
 
   case nt_symbol:
-    if (print_escaped && head->value.symbol->needs_pipes) {
+    if (print_escaped && sym_needs_pipes(sym_of(head))) {
       chrout('|');
-      for (s=head->value.symbol->string; *s; ++s) {
+      for (s=sym_name(head); *s; ++s) {
         if (*s == '|' || *s == '\\') 
           chrout('\\');
         chrout(0x80);
@@ -62,7 +62,7 @@ void pnhelper(node_t *head, char level) {
       }
       chrout('|');
     } else {
-      putstr(head->value.symbol->string);
+      putstr(sym_name(head));
     }
     return;
 

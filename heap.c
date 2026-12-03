@@ -3,6 +3,7 @@
 #include "lists.h"
 #include "panic.h"
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 
 /* static locals avoid cc65's slow software-stack addressing; valid only for
@@ -110,6 +111,12 @@ static block_t *take_block(void) {
 
 node_t *make_node(node_type_t type) {
   block_t *block;
+#ifdef HEAP_HOSTED
+  /* Symbol nodes live inside their symbol_t (see types.h); a heap one
+     would make sym_of() point at garbage. */
+  if (type == nt_symbol)
+    panic("make_node(nt_symbol): use symbol_node()");
+#endif
 #ifdef GC_STRESS
   /* Test builds only: collect before EVERY allocation, so any live node
      that isn't rooted gets freed (and is caught by ASan / bad types) right
@@ -146,9 +153,12 @@ void free_block(block_t *block) {
 void mark_reachable(node_t *head) {
   node_type_t t;
   while (!nilp(head)) {
-    /* Static, not in the heap: marking would set a bit in its type byte
-       that no sweep ever clears. (nil is skipped by the loop test.) */
-    if (head == unspecified)
+    /* Only heap nodes are marked. Others (nil, the unspecified value, the
+       node embedded in each symbol) are static: marking would set a bit in
+       their type byte that no sweep ever clears. Symbol nodes are the
+       common case, so this one range test also keeps them cheap. */
+    if ((uintptr_t)head < (uintptr_t)fresh ||
+        (uintptr_t)head >= (uintptr_t)heap_end)
       return;
     t = head->type;
     if (t & GC_MARK)

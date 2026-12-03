@@ -35,10 +35,10 @@ void debug_printf(char *fmt, ...) {
 //     case nt_symbol:
 //       putchar(':');
 //       putchar(' ');
-//       if (node->value.symbol->needs_pipes) {
+//       if (sym_needs_pipes(sym_of(node))) {
 //         char *s;
 //         putchar('|');
-//         for (s=node->value.symbol->string; *s; ++s) {
+//         for (s=sym_name(node); *s; ++s) {
 //           if (*s == '|' || *s == '\\') 
 //             putchar('\\');
 //           putchar(0x80);
@@ -46,7 +46,7 @@ void debug_printf(char *fmt, ...) {
 //         }
 //         putchar('|');
 //       } else {
-//         puts(node->value.symbol->string);
+//         puts(sym_name(node));
 //       }
 //       break;
 //     case nt_function: printf(": <%s>", node->value.function.name); break;

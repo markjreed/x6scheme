@@ -1,6 +1,7 @@
 #include "charset.h"   /* outside the guard: the charmap is per .c file */
 #ifndef _TYPES_H_
 #define _TYPES_H_ 1
+#include <stddef.h>
 #include <stdint.h>
 
 typedef char node_type_t;
@@ -27,21 +28,22 @@ typedef char error_t;
 #define  et_io         8  /* file couldn't be opened or read (load) */
 
 struct node_t;
+struct symbol_t;
 typedef struct pair_t {
   struct node_t *car;
   struct node_t *cdr;
 } pair_t;
 
 typedef struct node_t *(*function_t)();
-
-typedef struct symbol_t {
-  char *string;
-  struct symbol_t *next;
+/* Per-symbol data, kept in the payload of the symbol's own node. */
+typedef struct symflags_t {
   function_t builtin;   /* non-NULL => this symbol names a builtin function */
-  char needs_pipes;
+  char needs_pipes;     /* print as |...| */
   char bound;           /* set once make_binding has ever bound this symbol;
                            if 0, no environment lookup can possibly succeed */
-} symbol_t;
+} symflags_t;
+
+
 
 /* Integers are 16-bit: cc65's 32-bit long support costs ~1.1 KB of runtime
    library plus bulky inline code, and is slow. Results that don't fit are
@@ -54,11 +56,36 @@ typedef struct node_t {
   node_type_t type;
   union {
     struct pair_t pair;
-    struct symbol_t *symbol;
+    struct symflags_t sym;   /* nt_symbol: see symbol_t below */
     function_t function;
     integer_t integer;
   } value;
 } node_t;
+/*
+ * A symbol is its name, the symbol-table link, and the ONE node that stands
+ * for it everywhere: the reader, make_symbol_node, explode and gensym all
+ * return &node, so a mention costs no node-heap block and symbols compare
+ * by node pointer. The node lives outside the node heap, so the GC never
+ * marks or frees it (mark_reachable skips non-heap nodes).
+ *
+ * The node doesn't point back at its symbol_t: since it sits at a fixed
+ * offset inside it, sym_of() finds the symbol by subtracting that offset.
+ * That leaves the node's 4-byte payload free for the per-symbol fields
+ * (symflags_t), so symbol_t is 9 bytes on the 6502. Consequence: every
+ * nt_symbol node MUST be one embedded in a symbol_t; never make one with
+ * make_node (host test builds panic if you try).
+ */
+typedef struct symbol_t {
+  char *string;
+  struct symbol_t *next;
+  struct node_t node;
+} symbol_t;
+#define symbol_node(s)      (&(s)->node)
+#define sym_of(n)           ((symbol_t *)((char *)(n) - offsetof(symbol_t, node)))
+#define sym_name(n)         (sym_of(n)->string)
+#define sym_builtin(s)      ((s)->node.value.sym.builtin)
+#define sym_needs_pipes(s)  ((s)->node.value.sym.needs_pipes)
+#define sym_bound(s)        ((s)->node.value.sym.bound)
 
 node_t *make_node(node_type_t type);
 node_t *make_integer_node(const integer_t value);

@@ -4,6 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __CC65__
+/* Compile-time check: symbol memory is the tight resource, so catch any
+   growth of symbol_t (string + next + embedded 5-byte node). */
+typedef char symbol_t_is_9_bytes[sizeof(symbol_t) == 9 ? 1 : -1];
+#endif
 /* maintain the list of interned symbols */
 symbol_t *symbols = (symbol_t *)0;
 
@@ -51,7 +56,7 @@ static char compute_needs_pipes(const char *string) {
 static symbol_t *find_symbol(const char *string, char needs_pipes) {
   symbol_t *p;
   for (p = symbols; p; p = p->next) {
-    if (needs_pipes == p->needs_pipes && 0 == strcmp(p->string, string))
+    if (needs_pipes == sym_needs_pipes(p) && 0 == strcmp(p->string, string))
       return p;
   }
   return (symbol_t *)0;
@@ -112,9 +117,10 @@ static char *sym_strdup(const char *string) {
 static symbol_t *new_symbol(const char *string, char needs_pipes, char copy) {
   symbol_t *p = (symbol_t *)sym_alloc(sizeof(symbol_t));
   p->string = copy ? sym_strdup(string) : (char *)string;
-  p->needs_pipes = needs_pipes;
-  p->builtin = (function_t)0;
-  p->bound = 0;
+  p->node.type = nt_symbol;
+  sym_needs_pipes(p) = needs_pipes;
+  sym_builtin(p) = (function_t)0;
+  sym_bound(p) = 0;
   p->next = symbols;
   symbols = p;
   return p;
@@ -139,7 +145,7 @@ symbol_t *intern_builtin(const char *string, function_t fn) {
   symbol_t *p = find_symbol(string, needs_pipes);
   if (!p)
     p = new_symbol(string, needs_pipes, 0 /* don't copy literal */);
-  p->builtin = fn;
+  sym_builtin(p) = fn;
   return p;
 }
 
@@ -147,8 +153,8 @@ symbol_t *intern_builtin(const char *string, function_t fn) {
  * (gensym): a fresh UNINTERNED symbol named #:gN. It is never linked into
  * the symbol table, so no symbol the reader produces can ever be the same
  * symbol, even one spelled "#:g1". Symbols are not garbage-collected, so
- * each call permanently costs one symbol_t plus its name (~13 bytes) of C
- * heap.
+ * each call permanently costs one symbol_t plus its name (~14 bytes) of
+ * symbol memory.
  */
 symbol_t *gensym(void) {
   static unsigned int counter = 0;
@@ -167,9 +173,10 @@ symbol_t *gensym(void) {
   name[(int)i] = '\0';
   p = (symbol_t *)sym_alloc(sizeof(symbol_t));
   p->string = sym_strdup(name);
-  p->needs_pipes = 0;     /* print as #:g1, not |#:g1| */
-  p->builtin = (function_t)0;
-  p->bound = 0;
+  p->node.type = nt_symbol;
+  sym_needs_pipes(p) = 0; /* print as #:g1, not |#:g1| */
+  sym_builtin(p) = (function_t)0;
+  sym_bound(p) = 0;
   p->next = (symbol_t *)0;
   return p;
 }

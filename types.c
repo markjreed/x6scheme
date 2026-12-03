@@ -13,10 +13,9 @@ node_t *make_integer_node(const integer_t value) {
   return node;
 }
 
+/* Allocates nothing on the node heap: returns the symbol's own node. */
 node_t *make_symbol_node(const char *value) {
-  node_t *node = make_node(nt_symbol);
-  node->value.symbol = intern(value);
-  return node;
+  return symbol_node(intern(value));
 }
 
 node_t *make_builtin_node(function_t func) {

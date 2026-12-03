@@ -62,17 +62,17 @@ static node_t *eval_atom(node_t *expr, node_t *env) {
   if (expr->type != nt_symbol)
     return expr;  /* integer, builtin, closure, nil: self-evaluating */
 
-  s = expr->value.symbol;
+  s = sym_of(expr);
   /* A symbol never passed to make_binding cannot be in any environment. */
-  if (s->bound) {
+  if (sym_bound(s)) {
     result = lookup(env, expr);
     if (result)
       return result;
   }
   /* Builtin used as a first-class value (e.g. (apply + '(1 2))):
      materialize a builtin node on demand. */
-  if (s->builtin)
-    return make_builtin_node(s->builtin);
+  if (sym_builtin(s))
+    return make_builtin_node(sym_builtin(s));
   /* Report via _eval_error/_undefined_symbol; the REPL prints the message
      (no printing here: eval also runs during prelude load and builtins). */
   _eval_error = et_undefined;
@@ -294,8 +294,7 @@ static node_t *expand_macro(node_t *mac, node_t *args, node_t *env) {
 
 /* True if x is a 2-element list headed by the symbol s, e.g. (unquote e). */
 static char tagged(node_t *x, symbol_t *s) {
-  return x->type == nt_pair && car(x)->type == nt_symbol &&
-         car(x)->value.symbol == s;
+  return x->type == nt_pair && car(x) == symbol_node(s);
 }
 
 /*
@@ -481,7 +480,7 @@ top:
     return NULL;
   }
 
-  opsym = op->value.symbol;
+  opsym = sym_of(op);
 
   if (opsym == sym_quote) {
     if (!listp(args) || nilp(args) || !nilp(cdr(args))) {
@@ -625,15 +624,15 @@ top:
        then evaluate args into a fresh list and apply. */
     /* Skip the environment walk for symbols that were never bound
        (every builtin that hasn't been shadowed). */
-    result = opsym->bound ? lookup(env, op) : (node_t *)0;
+    result = sym_bound(opsym) ? lookup(env, op) : (node_t *)0;
     if (result) {
       op = result;
-    } else if (opsym->builtin) {
+    } else if (sym_builtin(opsym)) {
       /* Builtin not shadowed by an env binding: call it directly,
          no builtin node ever allocated. */
       args = eval_args(args, env);
       if (!args && _eval_error) return NULL;
-      return call_fn(opsym->builtin, args);
+      return call_fn(sym_builtin(opsym), args);
     } else {
       _eval_error = et_undefined;
       _undefined_symbol = op;

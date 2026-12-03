@@ -145,7 +145,7 @@ node_t *builtin_load(node_t *args) {
     _eval_error = et_depth;
     return NULL;
   }
-  name = car(args)->value.symbol->string;
+  name = sym_name(car(args));
 
   lfn = LOAD_LFN_BASE + load_depth;
   cbm_k_setlfs(lfn, LOAD_DEVICE, lfn);
