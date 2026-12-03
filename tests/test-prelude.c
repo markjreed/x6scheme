@@ -21,6 +21,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* --- minimal stubs normally provided by nonstdio.c / debug.c / panic.c --- */
 void chrout(unsigned char ch) { putchar(ch); }
@@ -89,6 +90,28 @@ static void expect_true(node_t *env, const char *src) {
   }
 }
 
+/* Check that 'src' evaluates to the symbol named 'want'. */
+static void expect_sym(node_t *env, const char *src, const char *want) {
+  node_t *r = run(env, src);
+  if (!r || r->type != nt_symbol || strcmp(sym_name(r), want)) {
+    printf("FAIL %-28s -> ", src);
+    if (r) print_node(r); else printf("error %d\n", (int)eval_error());
+    printf("     (expected %s)\n", want);
+    failures++;
+  } else {
+    printf("ok   %-28s = %s\n", src, want);
+  }
+}
+/* Check that 'src' evaluates to the unspecified value. */
+static void expect_unspec(node_t *env, const char *src) {
+  node_t *r = run(env, src);
+  if (r != unspecified) {
+    printf("FAIL %-28s -> not unspecified\n", src);
+    failures++;
+  } else {
+    printf("ok   %-28s = unspecified\n", src);
+  }
+}
 int main(void) {
   node_t *env = make_env(nil); gc_set_base(env);
   load_builtins(env);
@@ -130,6 +153,52 @@ int main(void) {
   expect_int (env, "(length (filter positive? '(-1 2 -3 4)))", 2);
   expect_int (env, "(foldl + 0 '(1 2 3 4))", 10);
 
+  /* and/or/cond (special forms in eval.c) */
+  /* and: left to right, stops at the first false value */
+  run(env, "(def z 0)");
+  expect_sym (env, "(and)", "#t");
+  expect_int (env, "(and 5)", 5);
+  expect_int (env, "(and 1 2 3)", 3);
+  expect_nil (env, "(and 1 nil 3)");
+  expect_nil (env, "(and nil (set! z 99))");
+  expect_int (env, "z", 0);                       /* not evaluated */
+  /* or: first true value, rest not evaluated, first evaluated once */
+  expect_nil (env, "(or)");
+  expect_int (env, "(or 5)", 5);
+  expect_int (env, "(or nil 7)", 7);
+  expect_nil (env, "(or nil nil)");
+  expect_int (env, "(or 1 (set! z 99))", 1);
+  expect_int (env, "z", 0);                       /* not evaluated */
+  run(env, "(def k 0)");
+  expect_int (env, "(or (begin (set! k (+ k 1)) k) 9)", 1);
+  expect_int (env, "k", 1);                       /* evaluated once */
+  expect_int (env, "(or nil (and 1 2))", 2);
+  /* or doesn't capture the caller's variables (the macro version used a
+     helper with parameters x and more) */
+  run(env, "(def x 'mine)");
+  run(env, "(def more 'theirs)");
+  expect_sym (env, "(or nil x)", "mine");
+  expect_sym (env, "(or nil more)", "theirs");
+  expect_int (env, "((lambda (x more) (or nil (+ x more))) 1 2)", 3);
+  /* cond */
+  expect_int (env, "(cond (nil 1) (true 2))", 2);
+  expect_sym (env, "(cond ((> 1 2) 'a) ((< 1 2) 'b) (else 'c))", "b");
+  expect_sym (env, "(cond ((> 1 2) 'a) (else 'c))", "c");
+  expect_unspec(env, "(cond (nil 1))");           /* no match */
+  expect_unspec(env, "(cond)");
+  expect_int (env, "(cond (5))", 5);              /* test-only clause */
+  expect_int (env, "(cond (nil) (7))", 7);
+  expect_int (env, "(cond (true (set! z 1) (+ z 1)))", 2);  /* body forms */
+  run(env, "(set! z 0)");
+  expect_int (env, "(cond (true 1) ((set! z 99) 2))", 1);
+  expect_int (env, "z", 0);                       /* later tests skipped */
+  /* tail calls through each macro: deep loops, constant stack */
+  run(env, "(def cl (lambda (n) (cond ((= n 0) 'done) (else (cl (- n 1))))))");
+  expect_sym (env, "(cl 3000)", "done");
+  run(env, "(def ol (lambda (n) (or (= n 0) (ol (- n 1)))))");
+  expect_sym (env, "(ol 3000)", "#t");
+  run(env, "(def al (lambda (n) (and true (if (= n 0) 'ok (al (- n 1))))))");
+  expect_sym (env, "(al 3000)", "ok");
   /* user-defined function still works alongside prelude */
   run(env, "(def sq (lambda (x) (* x x)))");
   expect_int (env, "(sq 9)", 81);

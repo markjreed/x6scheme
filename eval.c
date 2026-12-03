@@ -28,6 +28,10 @@ static symbol_t *sym_defmacro;
 static symbol_t *sym_quasiquote;
 static symbol_t *sym_unquote;
 static symbol_t *sym_unquote_splicing;
+static symbol_t *sym_and;
+static symbol_t *sym_or;
+static symbol_t *sym_cond;
+static symbol_t *sym_else;
 
 void eval_init(void) {
   sym_quote  = intern("quote");
@@ -42,6 +46,10 @@ void eval_init(void) {
   sym_quasiquote       = intern("quasiquote");
   sym_unquote          = intern("unquote");
   sym_unquote_splicing = intern("unquote-splicing");
+  sym_and  = intern("and");
+  sym_or   = intern("or");
+  sym_cond = intern("cond");
+  sym_else = intern("else");
 }
 
 error_t eval_error() { return _eval_error; }
@@ -578,6 +586,7 @@ top:
     /* (begin e1 e2 ... eN): evaluate each in order, return the last.
        (begin) with no forms yields nil. All but the last are non-tail;
        the last is a tail call (loop back to top) so begin is TCO-safe. */
+  sequence:   /* also entered from cond, with args = the chosen clause's body */
     if (!listp(args)) {
       _eval_error = et_syntax;
       return NULL;
@@ -591,7 +600,51 @@ top:
     }
     expr = car(args);   /* last form: tail position */
     goto top;
-
+  } else if (opsym == sym_and || opsym == sym_or) {
+    /* (and e...) stops at the first false (nil) value and returns nil;
+       (or e...) stops at the first true value and returns it. Otherwise
+       both return the last value, which is evaluated as a tail call.
+       (and) is #t, (or) is nil. */
+    if (nilp(args))
+      return opsym == sym_and ? true : nil;
+    while (args->type == nt_pair && !nilp(cdr(args))) {
+      result = eval(car(args), env);
+      if (!result) return NULL;
+      if (nilp(result) == (opsym == sym_and))
+        return result;      /* and: nil; or: the first true value */
+      args = cdr(args);
+    }
+    if (args->type != nt_pair) {   /* improper argument list */
+      _eval_error = et_syntax;
+      return NULL;
+    }
+    expr = car(args);   /* last form: tail position */
+    goto top;
+  } else if (opsym == sym_cond) {
+    /* (cond (test body...) ... (else body...)): run the body of the first
+       clause whose test is true, returning its last value (a tail call).
+       A clause with no body, (test), returns the test's value. No match
+       returns the unspecified value, like when. No => clauses. */
+    for (; !nilp(args); args = cdr(args)) {
+      if (args->type != nt_pair || car(args)->type != nt_pair) {
+        _eval_error = et_syntax;
+        return NULL;
+      }
+      body = car(args);              /* the clause */
+      if (car(body) == symbol_node(sym_else)) {
+        result = true;               /* else: always taken */
+      } else {
+        result = eval(car(body), env);
+        if (!result) return NULL;
+        if (nilp(result))
+          continue;
+      }
+      if (nilp(cdr(body)))
+        return result;               /* (test): the test's value */
+      args = cdr(body);
+      goto sequence;                 /* run the body like begin */
+    }
+    return unspecified;
   } else if (opsym == sym_quasiquote) {
     if (args->type != nt_pair || !nilp(cdr(args))) {
       _eval_error = et_arity;

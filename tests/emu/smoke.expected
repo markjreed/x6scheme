@@ -70,6 +70,19 @@ $9FB5
 => 42
 (when (> 2 1) 'a 'b)
 => b
+(list (and) (and 1 2) (and 1 nil 3) (or) (or nil 7) (or nil nil))
+=> (#t 2 nil nil 7 nil)
+(def z 0)
+=> z
+(list (and nil (set! z 1)) (or 1 (set! z 2)) z)
+=> (nil 1 0)
+(cond ((> 1 2) 'a) ((< 1 2) 'b) (else 'c))
+=> b
+(cond (nil 1) (else 'c))
+=> c
+(cond (nil 1))
+(cond (nil) (7))
+=> 7
 (unless (> 2 1) 'a)
 (qq-test 5 '(1 2))
 => (a 5 1 2 b . 5)

@@ -81,12 +81,15 @@ static node_t *b_lt(node_t *a) { return cmp(a, 0); }
 static node_t *b_eq(node_t *a) { return cmp(a, 2); }
 static node_t *b_gt(node_t *a) { return cmp(a, 4); }
 /* host stub: just report a fixed "free" count so (free) is defined */
+static node_t *b_eqp(node_t *a) { return car(a) == cadr(a) ? true : nil; }
+static node_t *b_void(node_t *a) { (void)a; return unspecified; }
 static node_t *b_free(node_t *a) { (void)a; return make_integer_node(13500); }
 
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
   true = make_symbol_node("#t"); gc_push_root(true);  /* root across the next allocation */
   make_binding(env, make_symbol_node("true"), true); gc_pop_root();
+  make_binding(env, true, true);   /* #t evaluates to itself, as in builtins.c */
   make_binding(env, true, true);   /* #t evaluates to itself, as in builtins.c */
   intern_builtin("+", b_add);
   intern_builtin("-", b_sub);
@@ -101,4 +104,6 @@ void load_builtins(node_t *env) {
   intern_builtin("=", b_eq);
   intern_builtin(">", b_gt);
   intern_builtin("free", b_free);
+  intern_builtin("eq?", b_eqp);
+  intern_builtin("void", b_void);
 }

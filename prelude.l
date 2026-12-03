@@ -4,8 +4,9 @@
 ;
 ; NOTE: every definition here lives in the node heap for the whole session,
 ; so keep the prelude lean. Things that need short-circuit evaluation
-; (when, unless, and, or, cond) must be macros, not lambdas: a lambda
-; evaluates all its arguments eagerly.
+; must be macros (when, unless) or special forms in eval.c (and, or, cond),
+; not lambdas: a lambda evaluates all its arguments eagerly. and/or/cond
+; were prelude macros briefly; as special forms they cost no node heap.
 ;
 ; Comments start with ';' and run to end of line.
 
@@ -34,7 +35,7 @@
 ; otherwise they return the unspecified value, which the REPL doesn't print.
 (defmacro when (c . body) `(if ,c (begin ,@body)))
 (defmacro unless (c . body) `(if ,c (void) (begin ,@body)))
-
+;
 ; --- small arithmetic helpers ---
 (def inc (lambda (n) (+ n 1)))
 (def dec (lambda (n) (- n 1)))

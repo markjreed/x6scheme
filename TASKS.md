@@ -2,12 +2,13 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.8.2 (branch `short-integers`, not yet merged to `main`):
+State as of v0.9.0 (branch `short-integers`, not yet merged to `main`):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
-  `(cls)`; v0.8.2 memory work from item 4 (entries under "Later
-  additions"). `version.txt` and `.version` say 0.8.2.
+  `(cls)`; v0.8.2 memory work from item 4; v0.9.0 `and`/`or`/`cond` as
+  special forms (entries under "Later additions"). `version.txt` and
+  `.version` say 0.9.0.
 
 Under discussion, not started (item 1, one node per symbol, is done in
 v0.7.0; item 5 in v0.8.1; parts of item 4 in v0.8.2):
@@ -154,6 +155,7 @@ Testing setup (on any machine):
 - [x] Arity reported before type (v0.8.1) — `check_args` notes a type mismatch and keeps walking, so `(car 1 2)` is "Wrong number of arguments" (was "Wrong argument type"); `(car 5)` is still a type error.
 - [x] `(cls)` (v0.8.1) — prelude: clears the screen.
 - [x] Reader macros as functions, no `linebuf` (v0.8.2) — `isspace` (renamed `is_space`) and `is_dot_token` in `read.c` are functions instead of macros expanded at each use (356 bytes of code). The REPL reads the first line straight into `buffer` and strips a paste-back `>` in place, dropping the 81-byte `linebuf`. Measured: PRG 29,954 -> 29,595; `(free)` 11,307 -> 11,747; new-symbol capacity 279 -> 299; `(f 12)` unchanged at 142. The GC root stack was measured and left at 192 (see item 4 at the top).
+- [x] `and`, `or`, `cond` (v0.9.0) — special forms in `eval.c`. `and` stops at the first nil and returns nil, `or` at the first true value and returns it; otherwise both return the last value, as a tail call; `(and)` is `#t`, `(or)` nil. `cond` takes `(test body...)`, `(else body...)` and test-only `(test)` clauses (returns the test's value); no match returns the unspecified value, like `when`; no `=>`. A chosen clause's body runs through `begin`'s loop (`goto sequence`), so the last form is a tail call. Tests are evaluated with plain `eval()`, not the inlined `EVAL`, to save code. First written as prelude macros, then compared (X16, emulator): macros cost 168 node blocks all session (host: 1,196 -> 1,028 free after the prelude) and expand on every use; `or` also allocated a closure per use (a `gensym` temporary was ruled out: it costs symbol memory on every expansion). Special forms cost 695 bytes of code (1,040 before sharing `begin`'s loop and using plain `eval()`), which comes out of main RAM. Measured, v0.8.2 -> macros -> special forms: `(free)` 11,759 -> 10,370 -> 11,027; new-symbol capacity 300 -> 291 -> 262; node blocks 1,196 -> 1,028 -> 1,196; `(f 12)` 142 -> 148 -> 143 jiffies; a 500-iteration loop through a 3-clause `cond` 2,058 -> 171 jiffies, through `or`/`and` 1,196 -> 171. Tests: 25 cases in `tests/test-prelude.c` (short-circuiting, return values, empty forms, single evaluation of `or`'s first argument, no variable capture, tail calls through each form; also under `GC_STRESS`), 7 smoke inputs. The host test builtins gained `eq?`, `void` and a `#t` binding.
 
 ## Known bugs / TODO
 - [x] NULL write on symbol-memory exhaustion (v0.1.2) — `new_symbol` and `gensym` didn't check `malloc`/`strdup`. On failure they wrote through NULL to `$0000`, which on the X16 is the RAM-bank register, so the node heap at `$A000` was switched out: garbage lists, then "Undefined symbol" with an empty name on every later line. `symbol.c` now allocates via `sym_alloc`/`sym_strdup`, which `panic("out of symbol memory")` instead. Still fatal, but no longer silent corruption.
@@ -176,7 +178,7 @@ Testing setup (on any machine):
 
 ## Stretch
 - [ ] 10. Hash the symbol intern table — replace the O(n) linked-list scan in `intern()` with a fixed-size open-addressing hash table.
-- [~] `when`/`unless` done (v0.3.0, prelude macros). `and`/`or`/`cond` are still to do, the same way; watch the prelude's heap footprint.
+- [x] `when`/`unless` (v0.3.0, prelude macros) and `and`/`or`/`cond` (v0.9.0, special forms in `eval.c`; see "Later additions").
 - [ ] Run the 5-byte-block build in the emulator over a longer session. The original note said only a compile and a `sizeof(block_t)==5` check were done; the later emulator runs of the macro/quasiquote work are not recorded here.
 - [x] `version.txt` updated to match the latest tag (0.1.2). Consider generating it from the tag in a release step so it can't drift again.
 - [ ] Reduce per-call allocation in the register-poking prelude helpers (args!/arg!/r!): one rect call cost ~236 transient blocks. Mid-expression GC now prevents OOM, but trimming the allocation would reduce GC churn.
