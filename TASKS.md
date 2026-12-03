@@ -2,13 +2,15 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.7.0 (branch `short-integers`, not yet merged to `main`):
+State as of v0.8.2 (branch `short-integers`, not yet merged to `main`):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
-- v0.7.0 has one node per symbol (see the v0.7.0 entry under "Later
-  additions"). `version.txt` and `.version` say 0.7.0.
+- v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
+  and measurement make targets; v0.8.1 the REPL and arity fixes and
+  `(cls)`; v0.8.2 memory work from item 4 (entries under "Later
+  additions"). `version.txt` and `.version` say 0.8.2.
 
 Under discussion, not started (item 1, one node per symbol, is done in
-v0.7.0):
+v0.7.0; item 5 in v0.8.1; parts of item 4 in v0.8.2):
 2. `equal?` (recursive structural compare). Needed once there are
    `member`/`assoc`-style list functions. `eq?` and `eqv?` can stay the
    same function until floats exist; then `eqv?` must also require the same
@@ -36,13 +38,17 @@ v0.7.0):
      integer division? Suggested: `/` gives a float when inexact.
    - Then `jiffies` can return the full 24-bit count as an exact float.
 4. More free space (from a size analysis of v0.4.0; numbers are estimates):
-   - `read.c`: `isspace`/`is_dot_token` are macros expanded at every use;
-     make them functions (~400-500 bytes).
-   - REPL buffers in `repl.c` BSS: drop the 81-byte `linebuf` by reading
-     straight into `buffer`, and shrink `buffer` from 640 to ~256 now that
-     long code can go in files (~460 bytes).
-   - GC root stack: 192 slots; ~144 suffice at the 28-level depth limit
-     (96 bytes).
+   - ~~`read.c` macros as functions~~ — DONE in v0.8.2 (356 bytes).
+   - ~~Drop the 81-byte `linebuf`~~ — DONE in v0.8.2. Still open: shrink
+     `buffer` in `repl.c` from 640 to ~256 now that long code can go in
+     files (~380 bytes of BSS).
+   - GC root stack — NOT worth shrinking: measured in v0.8.2, the ~144
+     estimate only held for plain recursion. Peak root slots at the depth
+     limit on the X16: plain `(+ 1 (f ...))` 122 (29 levels), through
+     `when` 152 (29), a rest-args lambda around a `when` 175 (28), which
+     already exceeds the guard's 168 (192 - 24 headroom). At 144 slots the
+     guard would stop at 120: ~23 levels through `when`, ~19 for the last
+     shape, to save 96 bytes. Keep 192.
    - `load.c`: drop the drive-status read (~250 bytes) and merge
      `read_line` into the main loop (~400 bytes total); loses the DOS
      message, just "File error".
@@ -55,11 +61,8 @@ v0.7.0):
      already reclaimed after startup), but removes the size ceiling of
      having it in the PRG. Suggested later: keep a small built-in core and
      load an optional startup file such as `init.l` if present.
-5. REPL bug: a line with a complete form followed by an incomplete one,
-   e.g. `(display 1) (+ 1`, re-reads the whole buffer once the second form
-   is finished, so `(display 1)` runs twice. `load` doesn't have this bug:
-   it keeps only the unfinished form (`eval_complete_forms` in `load.c`);
-   the REPL could do the same.
+5. ~~REPL bug: `(display 1) (+ 1` ran `(display 1)` twice~~ — fixed in
+   v0.8.1, see "Later additions".
 
 Testing setup (on any machine):
 - Make targets: `make test` (host suites under ASan/UBSan, via
@@ -86,8 +89,9 @@ Testing setup (on any machine):
   see "Testing notes" at the end of this file.
 - Benchmark: `(def f (lambda (n) (if (< n 2) n (+ (f (- n 2)) (f (- n 1))))))`
   timed with `(jiffies)` around `(f 12)`: 154 jiffies in v0.5.0 (158 with
-  32-bit integers), 151 in v0.7.0. `(free)` at startup: 10,252 bytes in
-  v0.5.0, 11,316 in v0.7.0.
+  32-bit integers), 151 in v0.7.0; `make measure` gives 142 in v0.8.2
+  (single-line timing, see above). `(free)` at startup: 10,252 bytes in
+  v0.5.0, 11,316 in v0.7.0, 11,747 in v0.8.2.
 
 ## Bugs
 - [x] 1. Fix `free()` on heap-pool nodes — removed bogus `free(result)` calls from `builtin_add/sub/mul/div/mod/bitwise_and/ior/xor`.
@@ -145,6 +149,11 @@ Testing setup (on any machine):
 - [x] `implode-symbol` (v0.5.0) — like `implode`, but always returns a symbol, even if it looks like a number: `(implode-symbol '(9 9 9 9 9))` is the same symbol as typing `|99999|`. The empty list gives the empty-named symbol `||` (`implode` gives nil). Both share `implode_text()`; `implode` parses numbers with the reader's `read_integer` (saving and restoring the parser state), so the range rules match typed numbers.
 - [x] `eq?` / `eqv?` (v0.6.0) — `builtin_eqp`, registered under both names; the numeric `=` is the existing `builtin_eq`. Pairs, closures and macros compare by identity, integers and builtins by value. Tested in the emulator, including symbols from `implode-symbol` vs typed `|99999|` and arity errors. Since v0.7.0 symbols compare by node identity too (see below).
 - [x] One node per symbol (v0.7.0) — each `symbol_t` embeds the one node that stands for it; `make_symbol_node`, the reader, `explode` and `gensym` return `symbol_node(s)` instead of allocating, so a mention of a symbol costs no node-heap block. The node doesn't point back at its symbol: `sym_of(node)` subtracts the node's fixed offset inside `symbol_t`, and the node's 4-byte payload holds the former `symbol_t` fields `builtin`, `needs_pipes` and `bound` (`symflags_t`; accessors `sym_builtin`, `sym_needs_pipes`, `sym_bound`, `sym_name`). `symbol_t` is 9 bytes on the 6502 (was 8; a compile-time check in `symbol.c` enforces 9). The node union no longer has a `symbol` member. Environment lookups compare symbol nodes by pointer, and `eq?` lost its symbol case. GC: `mark_reachable` marks only nodes inside the heap's address range, which skips symbol nodes, `nil` and `unspecified` (replaces the `head == unspecified` test). Every `nt_symbol` node must be embedded in a `symbol_t`; host builds panic on `make_node(nt_symbol)`. Measured: node blocks free after the prelude (host) 964 -> 1,196; `(free)` at startup 10,001 -> 11,316 bytes; new symbols before "out of symbol memory" 296 -> 280 (test: `(implode-symbol (cons 's (explode n)))` for n = 1, 2, ...); PRG 30,084 -> 29,946 bytes; `(f 12)` 151 jiffies. A first version that embedded the node next to the old fields (13-byte `symbol_t`, with a back-pointer) gave the same node-heap gain but only 205 symbols, so the fields were moved into the node payload. Host suites pass under ASan/UBSan, six of them also under `GC_STRESS` (midgc and depth are too slow there); emulator smoke test of symbols, `|...|` names, `eq?`, `gensym`, `explode`/`implode`, a gensym macro and `map` correct.
+- [x] Test and measurement scripts (v0.8.0) — `make test`, `test-stress`, `smoke`, `smoke-update`, `measure` and `check`; see "Testing setup". `(poweroff)` (v0.7.1) ends emulator runs.
+- [x] REPL re-ran completed forms (v0.8.1) — with a complete form followed by an unfinished one on a line, e.g. `(display 1) (+ 1`, the REPL re-parsed the whole buffer once the second form was finished, so `(display 1)` ran again. It now keeps only the unfinished form before reading the continuation line, as `load` does, and the `.. ` prompt starts on a fresh line after output. Smoke cases catch it (with the old REPL, `once` printed twice and a `set!` ran twice).
+- [x] Arity reported before type (v0.8.1) — `check_args` notes a type mismatch and keeps walking, so `(car 1 2)` is "Wrong number of arguments" (was "Wrong argument type"); `(car 5)` is still a type error.
+- [x] `(cls)` (v0.8.1) — prelude: clears the screen.
+- [x] Reader macros as functions, no `linebuf` (v0.8.2) — `isspace` (renamed `is_space`) and `is_dot_token` in `read.c` are functions instead of macros expanded at each use (356 bytes of code). The REPL reads the first line straight into `buffer` and strips a paste-back `>` in place, dropping the 81-byte `linebuf`. Measured: PRG 29,954 -> 29,595; `(free)` 11,307 -> 11,747; new-symbol capacity 279 -> 299; `(f 12)` unchanged at 142. The GC root stack was measured and left at 192 (see item 4 at the top).
 
 ## Known bugs / TODO
 - [x] NULL write on symbol-memory exhaustion (v0.1.2) — `new_symbol` and `gensym` didn't check `malloc`/`strdup`. On failure they wrote through NULL to `$0000`, which on the X16 is the RAM-bank register, so the node heap at `$A000` was switched out: garbage lists, then "Undefined symbol" with an empty name on every later line. `symbol.c` now allocates via `sym_alloc`/`sym_strdup`, which `panic("out of symbol memory")` instead. Still fatal, but no longer silent corruption.

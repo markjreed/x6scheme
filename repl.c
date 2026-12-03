@@ -17,14 +17,14 @@
    80 chars per line * up to 8 continuation lines = 640 + some slack. */
 #define INPUT_BUF_SIZE 640
 
-/* The line buffers are static, not locals: together they are ~720 bytes, which
-   exceeds the 256-byte reach of cc65's (sp),y addressing and also eats a third
-   of the 2K C stack that eval() recurses on. Large auto arrays misbehave under
-   some cc65 builds with -O. */
+/* The input buffer is static, not a local: at 640 bytes it exceeds the
+   256-byte reach of cc65's (sp),y addressing and would eat a third of the
+   2K C stack that eval() recurses on. Large auto arrays misbehave under
+   some cc65 builds with -O. Lines are read straight into it (there used to
+   be a separate 81-byte first-line buffer). */
 int main() {
   static char buffer[INPUT_BUF_SIZE];
   char *tail;       /* points to end of current content for appending */
-  static char linebuf[81]; /* scratch buffer for one line of input */
   node_t *result = (node_t *)0;
   node_t *expr;
   node_t *env;
@@ -61,15 +61,12 @@ int main() {
     /* --- Read first line --- */
     chrout('>');
     chrout(' ');
-    if (!getline(linebuf, sizeof(linebuf)))
+    if (!getline(buffer, sizeof(buffer)))
       break;
-    chomp(linebuf);
-
+    chomp(buffer);
     /* Strip leading '>' (paste-back mode) */
-    if (linebuf[0] == '>')
-      strcpy(buffer, linebuf + 1);
-    else
-      strcpy(buffer, linebuf);
+    if (buffer[0] == '>')
+      memmove(buffer, buffer + 1, strlen(buffer));
 
     init_parser(buffer);
 

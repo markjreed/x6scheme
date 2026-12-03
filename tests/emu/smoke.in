@@ -61,6 +61,8 @@ undefined-thing
 )
 ; still alive after the errors
 (+ 1 1)
+; paste-back: a leading '>' (copied from a prompt line) is ignored
+>(+ 2 3)
 ; multi-line input: a form spanning lines, and a complete form followed by
 ; an unfinished one on the same line (the first must run only once)
 (+ 1

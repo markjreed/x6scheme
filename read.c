@@ -31,20 +31,22 @@ void init_parser(char *const string) {
    Both CR (the X16's line end, '\n' here) and LF (13 and 10 as numbers, so
    they're right whatever '\n' maps to) count: multi-line input is joined
    with '\n', and files from other systems end lines with LF. */
-#define isspace(c) ((c) == ' ' || (c) == '\t' || (c) == 13 || (c) == 10 || \
-                    (unsigned char)(c) == 160)
+static char is_space(unsigned char c) {
+  return c == ' ' || c == '\t' || c == 13 || c == 10 || c == 160;
+}
 #define iseol(c) ((c) == 13 || (c) == 10)
 #define ascii_tolower(c) ((c) >= 'A' && (c) <= 'Z' ? (c) + ('a' - 'A') : (c))
 
 /* A '.' is the dotted-pair marker only when whitespace (or the end of the
    input) follows it, so names like fizzbuzz.l, a.b or ... are ordinary
    symbols. Skip_space has already run, so whitespace precedes it. */
-#define is_dot_token(p) \
-  (buffer[p] == '.' && (!buffer[(p) + 1] || isspace(buffer[(p) + 1])))
+static char is_dot_token(uint16_t p) {
+  return buffer[p] == '.' && (!buffer[p + 1] || is_space(buffer[p + 1]));
+}
 /* Skip whitespace and ; comments (to the end of the line). */
 void skip_space() {
   for (;;) {
-    while (buffer[pos] && isspace(buffer[pos]))
+    while (buffer[pos] && is_space(buffer[pos]))
       pos++;
     if (buffer[pos] != ';')
       return;
@@ -424,7 +426,7 @@ node_t *read_symbol() {
       copy[p++] = ch;
       continue;
     }
-    if (isspace(ch) || ch == '(' || ch == ')' || ch == ';') {
+    if (is_space(ch) || ch == '(' || ch == ')' || ch == ';') {
       pos--;
       break;
     }
