@@ -48,7 +48,7 @@ const char prelude[] =
   "(if (nil? l) "
   "acc "
   "(foldl f (f acc (car l)) (cdr l))))) "
-  "(def even? (lambda (n) (zero? (mod n 2)))) "
+  "(def even? (lambda (n) (zero? (remainder n 2)))) "
   "(def odd? (lambda (n) (not (even? n)))) "
   "(def fib (lambda (n) "
   "(if (< n 0) "

@@ -381,10 +381,22 @@ static char int_div(integer_t a, integer_t b, integer_t *r) {
   return 1;
 }
 
-static char int_mod(integer_t a, integer_t b, integer_t *r) {
+/* Remainder after truncating division: takes the sign of a, as C's %
+   does. (remainder -7 2) is -1. */
+static char int_remainder(integer_t a, integer_t b, integer_t *r) {
   if (b == 0)
     return overflow();
   *r = b == -1 ? 0 : a % b;          /* MIN % -1 is undefined in C */
+  return 1;
+}
+/* Remainder after floor division: takes the sign of b. (modulo -7 2) is
+   1. Differs from remainder only when the signs differ and it's nonzero;
+   the adjusted result is between remainder and b, so it can't overflow. */
+static char int_modulo(integer_t a, integer_t b, integer_t *r) {
+  if (!int_remainder(a, b, r))
+    return 0;
+  if (*r && ((*r < 0) != (b < 0)))
+    *r += b;
   return 1;
 }
 
@@ -446,18 +458,25 @@ static node_t *fold_left(node_t *args, integer_t identity,
 
 node_t *builtin_sub(node_t *args) { return fold_left(args, 0, int_sub); }
 node_t *builtin_div(node_t *args) { return fold_left(args, 1, int_div); }
-
-node_t *builtin_mod(node_t *args) {
-  node_t *result, *p;
-  if (!check_args(args, "ii*i"))   /* two or more integers */
+/* Apply op to exactly two integer arguments. */
+static node_t *int_op2(node_t *args,
+                       char (*op)(integer_t, integer_t, integer_t *)) {
+  integer_t r;
+  if (!check_args(args, "ii"))   /* exactly two integers */
     return NULL;
-  result = make_integer_node(car(args)->value.integer);
-  for (p = cdr(args); !nilp(p); p = cdr(p))
-    if (!int_mod(result->value.integer, car(p)->value.integer,
-                 &result->value.integer))
-      return NULL;
-  return result;
+  if (!op(car(args)->value.integer, cadr(args)->value.integer, &r))
+    return NULL;
+  return make_integer_node(r);
 }
+/* (quotient a b): integer division, truncating toward zero. Same as / on
+   two integers today; / will return a float for an inexact result once
+   floats exist, and quotient stays integer. (remainder a b) is the
+   matching remainder (sign of a), (modulo a b) the floor-division
+   remainder (sign of b), as in R7RS. */
+node_t *builtin_quotient(node_t *args) { return int_op2(args, int_div); }
+node_t *builtin_remainder(node_t *args) { return int_op2(args, int_remainder); }
+node_t *builtin_modulo(node_t *args) { return int_op2(args, int_modulo); }
+
 
 /* (lsb n), (msb n): the low and high bytes of n as a 16-bit word. */
 node_t *builtin_lsb(node_t *args) {
@@ -1056,7 +1075,9 @@ static const builtin_reg_t builtin_table[] = {
   { "-", builtin_sub },
   { "*", builtin_mul },
   { "/", builtin_div },
-  { "mod", builtin_mod },
+  { "remainder", builtin_remainder },
+  { "modulo", builtin_modulo },
+  { "quotient", builtin_quotient },
   { "<", builtin_lt },
   { "<=", builtin_le },
   { "=", builtin_eq },

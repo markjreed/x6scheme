@@ -76,7 +76,7 @@
 
 ; (Trimmed from the prelude to save heap: list-ref, member, cadddr, foldr.
 ;  Re-add if needed — they cost ~15-40 heap blocks each.)
-(def even? (lambda (n) (zero? (mod n 2))))
+(def even? (lambda (n) (zero? (remainder n 2))))
 (def odd? (lambda (n) (not (even? n))))
 (def fib (lambda (n)
                  (if (< n 0)
