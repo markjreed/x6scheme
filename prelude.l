@@ -83,6 +83,4 @@
                      (if (< n 2) n
                          (+ (fib (- n 1)) (fib (- n 2)))))))
 
-(def puts (lambda (chars)
-                  (if (not (nil? chars)) (begin (write-char (car chars)) (puts (cdr chars)))
-                      (void))))
+(def poweroff (lambda () (sys $FEC9 $00 $42 $01)))
