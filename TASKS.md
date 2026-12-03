@@ -35,8 +35,9 @@ v0.7.0; item 5 in v0.8.1; parts of item 4 in v0.8.2):
    - Conversions: `GIVAYF` (int16 -> float), `AYINT` (float -> int16),
      `GETADR` (float -> unsigned 16, for addresses > 32767 such as `$9FB5`
      once those read as floats), `FLOATC` (unsigned 16 -> float).
-   - Open question: should `(/ 7 2)` give 3.5 (and add `quotient`), or stay
-     integer division? Suggested: `/` gives a float when inexact.
+   - Decided: `(/ 7 2)` gives 3.5 (a float when the result isn't an exact
+     integer), and a new `(quotient a b)` does integer division. Floats are
+     deferred until after some smaller jobs.
    - Then `jiffies` can return the full 24-bit count as an exact float.
 4. More free space (from a size analysis of v0.4.0; numbers are estimates):
    - ~~`read.c` macros as functions~~ — DONE in v0.8.2 (356 bytes).
