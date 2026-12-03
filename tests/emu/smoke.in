@@ -1,0 +1,63 @@
+; REPL lines for the emulator smoke test, one per line, under 80 chars.
+; Expected output is in smoke.expected (regenerate with smoke.sh -u, then
+; review the diff). Avoid anything nondeterministic, like (free) or jiffies.
+(load 'smoke.l)
+; arithmetic and 16-bit integers
+(+ 1 2 3)
+(- 10 4 3)
+(* 6 7)
+(/ 7 2)
+(mod 17 5)
+(* 300 300)
+(+ 32767 1)
+$9FB5
+(list (< 1 2) (> 1 2) (= 3 3))
+; lists and printing
+'(a b c)
+'(1 . 2)
+'(1 2 . 3)
+(cons 1 '(2 3))
+(car '(x y))
+(cdr '(x y))
+(length '(1 2 3 4))
+(map sq '(1 2 3))
+(filter odd? '(1 2 3 4 5))
+(foldl + 0 '(1 2 3 4))
+(reverse '(1 2 3))
+(append '(1 2) '(3 4))
+; symbols
+'|Hello World|
+'(#t foo |.|)
+(display '|Hi There|)
+(list (eq? 'a 'a) (eq? 'a 'b) (eq? (gensym) (gensym)))
+(eq? (implode-symbol '(q r)) 'qr)
+(explode 'abc)
+(implode '(x y z))
+(+ 1 (implode (explode 41)))
+(char->integer 'a)
+(integer->char 66)
+; special forms, macros, quasiquote, rest parameters
+(if #t 'yes 'no)
+(if nil 'yes)
+(begin 1 2 3)
+((lambda (n) (+ n 1)) 41)
+(when (> 2 1) 'a 'b)
+(unless (> 2 1) 'a)
+(qq-test 5 '(1 2))
+`(a ,(+ 1 2) ,@'(4 5))
+(def p 1)
+(def q 2)
+(swap! p q)
+(list p q)
+(count-args 1 2 3)
+(first-rest 1 2 3)
+(fib 12)
+(deep 20)
+; errors
+undefined-thing
+(car 1 2)
+(car 5)
+(deep 100)
+)
+; still alive after the errors
+(+ 1 1)

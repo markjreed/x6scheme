@@ -51,8 +51,29 @@ repl.c: builtins.h chomp.h debug.h environment.h eval.h lists.h read.h symbol.h 
 .c.s:
 	cl65 -S -I. $<
 
+# Tests (see tests/run-host.sh and tests/emu/*.sh for details):
+#   make test         host suites under ASan/UBSan
+#   make test-stress  host suites with a GC before every allocation (slow)
+#   make smoke        X16 build in the emulator, compared to smoke.expected
+#   make measure      PRG size, free memory, fib timing, symbol capacity
+#   make check        test + smoke
+# The emulator targets need x16emu on PATH (or X16EMU=/path/to/x16emu).
+.PHONY: test test-stress smoke smoke-update measure check
+test: prelude.c
+	sh tests/run-host.sh
+test-stress: prelude.c
+	sh tests/run-host.sh -s
+smoke: x6scheme
+	sh tests/emu/smoke.sh
+smoke-update: x6scheme
+	sh tests/emu/smoke.sh -u
+measure: x6scheme
+	sh tests/emu/measure.sh
+check: test smoke
+
 clean:
 	rm -f *.o x6scheme .version
+	rm -rf tests/build tests/emu/out
 
 # clean, but keep the generated prelude.c (use 'distclean' to remove it too)
 distclean: clean

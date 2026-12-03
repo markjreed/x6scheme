@@ -98,7 +98,11 @@ int main(void) {
     printf("FATAL: prelude failed to load (error %d)\n", (int)eval_error());
     return 1;
   }
-  printf("prelude loaded.\n\n");
+  /* Informational, for tests/emu/measure.sh: the prelude's live footprint
+     (collect first so only what the definitions keep is counted). */
+  gc(env);
+  printf("prelude loaded. %d node blocks free after prelude\n\n",
+         blocks_available());
 
   /* predicates and small helpers */
   expect_true(env, "(not nil)");

@@ -62,14 +62,24 @@ v0.7.0):
    the REPL could do the same.
 
 Testing setup (on any machine):
+- Make targets: `make test` (host suites under ASan/UBSan, via
+  `tests/run-host.sh`), `make test-stress` (same with `GC_STRESS`; skips
+  midgc and depth), `make smoke` (X16 build in the emulator, each pasted
+  line of `tests/emu/smoke.in` compared with `tests/emu/smoke.expected`;
+  `make smoke-update` rewrites the expected file, so review its diff),
+  `make measure` (PRG size, `(free)`, `(f 12)` jiffies, symbol capacity,
+  host node blocks after the prelude), `make check` (test + smoke).
+  Emulator runs end with `(poweroff)`, or BASIC's `POWEROFF` after a panic.
+  `make measure` times `(f 12)` inside one line, which reads ~5 jiffies
+  lower than the older three-line method (143 vs 148 in the same run).
 - Build: `make` (cc65 from GitHub master; the old Homebrew 2.19 headers had
   STATUS at `$0286`, current is `$0287`).
 - Emulator, headless: put the PRG and any `.l` files in a directory, then
   `x16emu -fsroot DIR -bas in.bas -echo -warp`, where `in.bas` has
   `LOAD"X6SCHEME"`, `RUN`, then one input line each. Output arrives on
   stdout; the banner line contains `(exit)`, so filter from there. Pasted
-  lines must be under 80 characters; spell out `(quasiquote ...)` instead
-  of the backquote. Screenshots: add `-gif out.gif,wait` and
+  lines must be under 80 characters. (A pasted backquote works since ISO
+  mode, v0.2.0.) Screenshots: add `-gif out.gif,wait` and
   `(poke $9fb5 2)` ... `(poke $9fb5 0)`, then extract the last frame with
   ImageMagick (`magick out.gif -coalesce fr-%03d.png`).
 - Host tests (prelude, begin, midgc, callchain, macro, qq, depth, rest):
@@ -146,7 +156,7 @@ Testing setup (on any machine):
 - [x] Recursion depth guard (v0.1.5) — `eval()` returns the new `et_depth` error, printed "Recursion too deep", instead of crashing. It checks three resources: the GC root stack (stops `EVAL_ROOT_HEADROOM` = 24 slots short of the limit), the 6502 hardware stack (stops with < `$40` bytes left; read via `tsx`), and the 2K C stack (stops with < 256 bytes left, using the address of a local against the linker's `__HIMEM__`/`__STACKSIZE__`). On the X16 the hardware stack binds first: the limit is 28 levels of non-tail recursion (`(d 28)` ok, `(d 29)` refused). Previously ~30-40 levels dropped into the machine-language monitor. The C-stack and hardware-stack checks are cc65-only; host builds have the root check. `tests/test-callchain.c` used `(burn 60)`, beyond any real limit; it now gets the same heap churn from a tail loop of `(burn 20)` calls and passes, also under `-DGC_STRESS`.
 - [x] `init_io()` was never called (v0.1.5) — LOAD leaves the KERNAL status byte ST with the EOF bit (`$40`) set, and `chrin()` treats that as end of input, so `getline` returned after one character and every line was a "Syntax error". `init_io()` (clears ST at `$0287`) existed in `nonstdio.c` but nothing called it; it worked by accident because cc65's stdio startup code, pulled in by `assert` and `debug.c`, cleared ST. This is the v0.0.3 `-DNDEBUG` mystery. `main()` now calls `init_io()` first. Note: the locally installed cc65 2.19 headers put STATUS at `$0286`; current cc65 and ROMs use `$0287`, which is what `init_io` writes.
 - [x] Code size for symbol room (v0.1.5) — (1) `debug.c` (vsnprintf to the emulator debug port, called by nothing) is linked into `DEBUG` builds only; (2) the one `assert` in `mark_reachable` was removed (it could never fire usefully, since the mark bit already stops cycles), which drops cc65's whole printf family; (3) the Makefile compiles per file: `-Oi` for the hot path (`eval.c environment.c heap.c lists.c argcheck.c`, the `HOT` list), `-O` for the rest. Every object depends on all headers and `.version`. Measured on the X16, from the v0.1.5 baseline with the root-stack fix: PRG 34,353 -> 29,915 bytes; `(free)` at startup 6,227 -> 10,511 bytes; fresh-session capacity 96 -> 321 new symbols; `(f 12)` 158 jiffies and `(g 300)` 152 jiffies, unchanged.
-- Emulator testing notes: text pasted with `x16emu -bas` doesn't deliver the backquote (the reader receives PETSCII `$C0`); use `(quasiquote ...)`/`(unquote ...)` in scripted tests. Pasted lines longer than 80 characters are cut by the screen editor and give "Syntax error"; split them across lines.
+- Emulator testing notes: before ISO mode (v0.2.0), text pasted with `x16emu -bas` didn't deliver the backquote (the reader received PETSCII `$C0`); in ISO mode it arrives as ASCII and works. Pasted lines longer than 80 characters are cut by the screen editor and give "Syntax error"; split them across lines.
 - [x] REPL echoed the prompt but evaluated nothing (cc65 V2.18, after 522503b) — `main()` had `char buffer[640]` and `char linebuf[81]` as locals. With the large frame, `strcpy(buffer, linebuf)` left `buffer` empty, so the parser saw an empty string. Both buffers are now `static` in `repl.c`, which also frees ~720 bytes of the 2K C stack used by `eval()`. Found by running the PRG headless: `x16emu -fsroot . -bas in.bas -echo -warp`, where `in.bas` has `LOAD"X6SCHEME"`, `RUN`, then the input lines. Avoid large auto arrays in cc65 code.
 - [x] builtin_pokew word-value range (fixed by user) — now handles full word values instead of byte-range.
 

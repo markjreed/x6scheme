@@ -1,0 +1,66 @@
+# Helpers for running the X16 build headless in the emulator. Sourced by
+# smoke.sh and measure.sh; run from the repository root.
+#
+# The emulator pastes a BASIC input file as keystrokes: LOAD and RUN the
+# PRG, then one REPL line each. Pasted lines must be under 80 characters.
+# (Since ISO mode, v0.2.0, a pasted backquote arrives as ASCII and works.)
+# The REPL doesn't echo input, and prints a "> " prompt line
+# after each result, which is how output is matched back to input lines.
+
+X16EMU=${X16EMU:-x16emu}
+EMU_OUT=tests/emu/out
+EMU_TIMEOUT=${EMU_TIMEOUT:-300}   # safety net only; runs end with poweroff
+
+# emu_run NAME INPUT TRAILER [FILE ...]
+#   NAME     base name for tests/emu/out/NAME.{bas,raw}
+#   INPUT    file of REPL lines to paste
+#   TRAILER  last line to paste: "(poweroff)" for the REPL, or "POWEROFF"
+#            if the run ends back in BASIC (e.g. after a panic)
+#   FILE     extra files (e.g. .l sources) to put next to the PRG
+emu_run() {
+  name=$1 input=$2 trailer=$3
+  shift 3
+  root=$EMU_OUT/$name.fsroot
+  rm -rf "$root"
+  mkdir -p "$root"
+  cp x6scheme "$root/X6SCHEME"
+  for f in "$@"; do cp "$f" "$root/"; done
+  {
+    echo 'LOAD"X6SCHEME"'
+    echo 'RUN'
+    grep -v '^;' "$input"      # lines starting with ';' are comments
+    echo "$trailer"
+  } > "$EMU_OUT/$name.bas"
+  if command -v timeout > /dev/null 2>&1; then
+    timeout "$EMU_TIMEOUT" "$X16EMU" -fsroot "$root" -bas "$EMU_OUT/$name.bas" \
+      -echo -warp > "$EMU_OUT/$name.raw" 2>&1
+  else
+    "$X16EMU" -fsroot "$root" -bas "$EMU_OUT/$name.bas" \
+      -echo -warp > "$EMU_OUT/$name.raw" 2>&1
+  fi
+}
+
+# emu_transcript NAME INPUT
+#   Pair each REPL input line with the output it produced, as
+#       input
+#       => output line
+#   Reads tests/emu/out/NAME.raw. Output after the last input (the
+#   poweroff) is dropped.
+emu_transcript() {
+  grep -v '^;' "$2" | awk -v raw="$EMU_OUT/$1.raw" '
+    { inputs[++n] = $0 }
+    END {
+      started = 0; i = 0
+      while ((getline line < raw) > 0) {
+        sub(/\r$/, "", line)
+        if (!started) { if (line ~ /\(exit\)/) started = 1; continue }
+        if (line == "> ") {           # prompt: the next input starts here
+          if (++i > n) break
+          print inputs[i]
+          continue
+        }
+        if (i == 0 || line == "") continue
+        print "=> " line
+      }
+    }'
+}

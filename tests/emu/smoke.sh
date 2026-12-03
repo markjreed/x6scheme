@@ -1,0 +1,27 @@
+#!/bin/sh
+# Emulator smoke test: run the real X16 build headless, paste the lines in
+# tests/emu/smoke.in, and compare each input's output against
+# tests/emu/smoke.expected.
+#
+# usage: tests/emu/smoke.sh [-u]
+#   -u  update smoke.expected from this run (review the diff before
+#       committing it!)
+# Run from the repository root after building x6scheme (make smoke does).
+
+. tests/emu/lib.sh
+mkdir -p "$EMU_OUT"
+
+emu_run smoke tests/emu/smoke.in '(poweroff)' tests/emu/smoke.l
+emu_transcript smoke tests/emu/smoke.in > "$EMU_OUT/smoke.actual"
+
+if [ "$1" = "-u" ]; then
+  cp "$EMU_OUT/smoke.actual" tests/emu/smoke.expected
+  echo "updated tests/emu/smoke.expected"
+  exit 0
+fi
+if diff -u tests/emu/smoke.expected "$EMU_OUT/smoke.actual"; then
+  echo "pass        emulator smoke test ($(grep -vc '^=>' tests/emu/smoke.expected) inputs)"
+else
+  echo "FAIL        emulator smoke test (raw output: $EMU_OUT/smoke.raw)"
+  exit 1
+fi
