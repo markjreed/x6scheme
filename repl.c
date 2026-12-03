@@ -28,6 +28,7 @@ int main() {
   node_t *result = (node_t *)0;
   node_t *expr;
   node_t *env;
+  uint16_t start;   /* buffer offset where the form being read begins */
 
   /* Clear the KERNAL status byte before the first read. LOAD leaves ST with
      the EOF bit set, and chrin() treats that as end of input after every
@@ -74,18 +75,23 @@ int main() {
 
     /* --- Read + continue loop --- */
     for (;;) {
+      start = parser_pos();
       expr = read_node();
-
       if (parse_error() == et_incomplete) {
         /* Expression isn't finished — prompt for and append another line,
-           then re-parse the whole accumulated buffer from the start. The
-           parser doesn't resume a half-read list in place, so restarting
-           from the beginning is the robust way to complete it. */
+           then re-parse from the start of the unfinished form. Forms
+           before it on the line have already been evaluated, so drop them
+           first (as load does); otherwise re-parsing the whole buffer
+           would evaluate them again. The parser doesn't resume a half-read
+           list in place, so restarting the form is the robust way to
+           complete it. */
+        memmove(buffer, buffer + start, strlen(buffer + start) + 1);
         tail = buffer + strlen(buffer);
         if (tail < buffer + INPUT_BUF_SIZE - 2) {
           *tail++ = '\n';  /* separates tokens and ends any ; comment */
           *tail   = '\0';
         }
+        fresh_line();      /* after any output from forms already run */
         putstr(".. ");
         if (!getline(tail, (int)(buffer + INPUT_BUF_SIZE - tail)))
           break;

@@ -94,7 +94,7 @@ $9FB5
 undefined-thing
 => Undefined symbol: undefined-thing
 (car 1 2)
-=> Wrong argument type
+=> Wrong number of arguments
 (car 5)
 => Wrong argument type
 (deep 100)
@@ -103,3 +103,18 @@ undefined-thing
 => Syntax error
 (+ 1 1)
 => 2
+(+ 1
+.. 2)
+=> .. 
+=> 3
+(display 'once) (+ 1
+.. 2)
+=> once
+=> .. 
+=> 3
+(def n 0)
+=> n
+(set! n (+ n 1)) (list n
+.. n)
+=> .. 
+=> (1 1)

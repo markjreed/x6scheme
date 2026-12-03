@@ -17,10 +17,14 @@ int spec_type_ok(node_t *node, char t) {
   }
 }
 
+/* A wrong argument count is reported in preference to a wrong type: (car 1 2)
+   is "Wrong number of arguments", not "Wrong argument type". So a type
+   mismatch is only noted while walking the list, and reported at the end if
+   the count turned out to be right. */
 int check_args(node_t *args, const char *spec) {
   const char *s = spec;
   char t;
-
+  char bad_type = 0;
   while (*s) {
     if (*s == '?') {
       /* Optional single argument of the following type. */
@@ -29,17 +33,14 @@ int check_args(node_t *args, const char *spec) {
         break;              /* malformed spec; treat as done */
       ++s;
       if (nilp(args))
-        return 1;           /* absent is fine */
-      if (!spec_type_ok(car(args), t)) {
-        _eval_error = et_type;
-        return 0;
-      }
+        goto done;          /* absent is fine */
+      if (!spec_type_ok(car(args), t))
+        bad_type = 1;
       args = cdr(args);
       /* After an optional arg, nothing more is required; but allow the
          spec to continue describing further optionals. */
       continue;
     }
-
     if (*s == '*') {
       /* Variadic rest: zero or more of the following type. */
       t = *++s;
@@ -47,32 +48,31 @@ int check_args(node_t *args, const char *spec) {
         break;
       ++s;
       while (!nilp(args)) {
-        if (!spec_type_ok(car(args), t)) {
-          _eval_error = et_type;
-          return 0;
-        }
+        if (!spec_type_ok(car(args), t))
+          bad_type = 1;
         args = cdr(args);
       }
       /* '*' consumes everything; anything after it in the spec is ignored. */
-      return 1;
+      goto done;
     }
-
     /* Required argument of type *s. */
     t = *s++;
     if (nilp(args)) {
       _eval_error = et_arity;
       return 0;
     }
-    if (!spec_type_ok(car(args), t)) {
-      _eval_error = et_type;
-      return 0;
-    }
+    if (!spec_type_ok(car(args), t))
+      bad_type = 1;
     args = cdr(args);
   }
-
   /* Spec exhausted: any leftover args are an arity error. */
   if (!nilp(args)) {
     _eval_error = et_arity;
+    return 0;
+  }
+done:
+  if (bad_type) {
+    _eval_error = et_type;
     return 0;
   }
   return 1;

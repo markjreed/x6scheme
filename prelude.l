@@ -84,3 +84,4 @@
                          (+ (fib (- n 1)) (fib (- n 2)))))))
 
 (def poweroff (lambda () (sys $FEC9 $00 $42 $01)))
+(def cls (lambda () (void (sys $FFD2 147))))

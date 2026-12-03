@@ -6,6 +6,11 @@
 # (Since ISO mode, v0.2.0, a pasted backquote arrives as ASCII and works.)
 # The REPL doesn't echo input, and prints a "> " prompt line
 # after each result, which is how output is matched back to input lines.
+#
+# Input files: one REPL line each; lines starting with ';' are comments.
+# A line starting with ".. " continues the previous input (the REPL is
+# still reading an unfinished form, so no "> " prompt separates them); the
+# marker is stripped before pasting.
 
 X16EMU=${X16EMU:-x16emu}
 EMU_OUT=tests/emu/out
@@ -28,7 +33,7 @@ emu_run() {
   {
     echo 'LOAD"X6SCHEME"'
     echo 'RUN'
-    grep -v '^;' "$input"      # lines starting with ';' are comments
+    grep -v '^;' "$input" | sed 's/^\.\. //'   # drop comments, continuation marks
     echo "$trailer"
   } > "$EMU_OUT/$name.bas"
   if command -v timeout > /dev/null 2>&1; then
@@ -48,6 +53,7 @@ emu_run() {
 #   poweroff) is dropped.
 emu_transcript() {
   grep -v '^;' "$2" | awk -v raw="$EMU_OUT/$1.raw" '
+    /^\.\. / { inputs[n] = inputs[n] "\n" $0; next }   # continuation line
     { inputs[++n] = $0 }
     END {
       started = 0; i = 0

@@ -61,3 +61,12 @@ undefined-thing
 )
 ; still alive after the errors
 (+ 1 1)
+; multi-line input: a form spanning lines, and a complete form followed by
+; an unfinished one on the same line (the first must run only once)
+(+ 1
+.. 2)
+(display 'once) (+ 1
+.. 2)
+(def n 0)
+(set! n (+ n 1)) (list n
+.. n)
