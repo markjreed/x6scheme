@@ -28,6 +28,8 @@ static node_t *b_sub(node_t *a){return make_integer_node(car(a)->value.integer-c
 static node_t *b_gt(node_t *a){return car(a)->value.integer>cadr(a)->value.integer?true:nil;}
 static node_t *b_cons(node_t *a){return cons(car(a),cadr(a));}
 static node_t *b_list(node_t *a){return a;}  /* args list is already fresh */
+static node_t *b_eqp(node_t *a){return car(a)==cadr(a)?true:nil;}
+static node_t *b_gensym(node_t *a){(void)a;return symbol_node(gensym());}
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
   true = make_symbol_node("#t"); gc_push_root(true);  /* root across the next allocation */
@@ -37,6 +39,8 @@ void load_builtins(node_t *env) {
   intern_builtin(">", b_gt);
   intern_builtin("cons", b_cons);
   intern_builtin("list", b_list);
+  intern_builtin("eq?", b_eqp);
+  intern_builtin("gensym", b_gensym);
 }
 static int failures = 0;
 static node_t *g_env;
@@ -105,6 +109,58 @@ int main(void) {
   /* heavy expansion churn survives GC (heap is far smaller than total allocation) */
   run("(def g (lambda (n acc) (if (> n 0) (my-when true (g (- n 1) (+ acc 2))) acc)))");
   expect_int("(g 4000 0)", 8000);
+  /* --- displacement: each use site is expanded only once --- */
+  /* a macro that counts its own expansions */
+  run("(def n-exp 0)");
+  run("(defmacro counted (x) (set! n-exp (+ n-exp 1)) x)");
+  run("(def f1 (lambda (a) (counted (+ a 1))))");
+  expect_int("(f1 1)", 2);
+  expect_int("(f1 2)", 3);
+  expect_int("(f1 3)", 4);
+  expect_int("n-exp", 1);                 /* expanded once, run three times */
+  run("(def f2 (lambda () (counted 7)))"); /* a new use site expands again */
+  expect_int("(f2)", 7);
+  expect_int("n-exp", 2);
+  /* an atom expansion becomes (begin atom) */
+  run("(defmacro k42 () 42)");
+  run("(def f3 (lambda () (k42)))");
+  expect_int("(f3)", 42);
+  expect_int("(f3)", 42);
+  /* an expansion that is another macro call is displaced in turn */
+  run("(set! n-exp 0)");
+  run("(defmacro outer (x) (list 'counted x))");
+  run("(def f4 (lambda (a) (outer (+ a 10))))");
+  expect_int("(f4 1)", 11);
+  expect_int("(f4 2)", 12);
+  expect_int("n-exp", 1);
+  /* expansions sharing the argument list (a trailing ,@ is shared) */
+  run("(defmacro progn args `(begin ,@args))");
+  run("(def f5 (lambda (a) (progn (+ a 1) (+ a 2))))");
+  expect_int("(f5 1)", 3);
+  expect_int("(f5 5)", 7);
+  /* a nested macro call inside a template is displaced inside the template;
+     later expansions at other sites must still be right */
+  run("(set! n-exp 0)");
+  run("(defmacro wrap (x) `(begin (counted 1) ,x))");
+  run("(def f6 (lambda (a) (wrap (+ a 100))))");
+  expect_int("(f6 1)", 101);
+  expect_int("(f6 2)", 102);
+  run("(def f7 (lambda () (wrap 9)))");
+  expect_int("(f7)", 9);
+  expect_int("(f7)", 9);
+  /* gensym runs once per use site, so the same symbol every time */
+  run("(defmacro fresh () (list 'quote (gensym)))");
+  run("(def f8 (lambda () (fresh)))");
+  expect_int("(if (eq? (f8) (f8)) 1 0)", 1);
+  expect_int("(if (eq? (f8) (fresh)) 1 0)", 0);   /* a different site */
+  /* redefining a macro doesn't change code that has already run */
+  run("(defmacro ver () 1)");
+  run("(def f9 (lambda () (ver)))");
+  expect_int("(f9)", 1);
+  run("(defmacro ver () 2)");
+  expect_int("(f9)", 1);
+  run("(def f10 (lambda () (ver)))");
+  expect_int("(f10)", 2);
   printf("\n%s (%d failure%s)\n", failures ? "FAILURES" : "ALL PASS",
          failures, failures == 1 ? "" : "s");
   return failures ? 1 : 0;

@@ -693,13 +693,29 @@ top:
     }
 
     if (op->type == nt_macro) {
-      /* Expand with unevaluated args, then evaluate the expansion in this
-         env as a tail call. The expansion is reachable only from here, so
-         it goes in the keep slot. */
+      /* Expand with unevaluated args, then DISPLACE: overwrite this call
+         form, in place in the code, with the expansion, and evaluate it in
+         this env as a tail call. The next time this code runs it finds the
+         expanded form, so each use site is expanded only once (as if
+         macros were expanded at compile time). The call's own cons cell
+         is reused, so whatever refers to it (a lambda body, an enclosing
+         expression) sees the expansion. An atom expansion becomes
+         (begin atom). Consequences: an expansion must depend only on the
+         argument forms, and redefining a macro doesn't change code that
+         has already run. */
       result = expand_macro(op, args, env);
       if (!result) return NULL;
-      KEEP(result);
-      expr = result;
+      /* No extra root needed: from here on the expansion is part of the
+         code, which whoever is running it already keeps alive. */
+      if (result->type == nt_pair) {
+        car(expr) = car(result);
+        cdr(expr) = cdr(result);
+      } else {
+        gc_push_root(result);        /* rooted across the cons */
+        cdr(expr) = cons(result, nil);
+        gc_pop_root();
+        car(expr) = symbol_node(sym_begin);
+      }
       goto top;
     }
     if (op->type == nt_builtin) {
