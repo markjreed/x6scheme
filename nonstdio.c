@@ -86,13 +86,23 @@ int chrin() {
   return ch;
 }
 
+/* Set by getline when the line didn't fit: the rest of it was read and
+   discarded, so the caller can report an error instead of seeing the
+   leftover characters as the next line. */
+char getline_too_long;
+/* Read one input line into buffer (size at most 256: i is a byte). */
 char *getline(char *buffer, int size) {
   int ch;
-  char i = 0;
+  unsigned char i = 0;
   for (ch = chrin(); ch >= '\0' && ch != '\n' && i < size - 1; ch = chrin()) {
     buffer[i++] = ch;
   }
-
+  getline_too_long = 0;
+  if (ch >= '\0' && ch != '\n') {      /* buffer full mid-line */
+    getline_too_long = 1;
+    while (ch >= '\0' && ch != '\n')
+      ch = chrin();
+  }
   if (ch < 0 && i == 0) {
     return NULL;
   }

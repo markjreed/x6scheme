@@ -90,6 +90,15 @@ undefined-thing
 (def n 0)
 (set! n (+ n 1)) (list n
 .. n)
+; input buffer (256 bytes): a 3-line entry fits, a 4-line one doesn't
+(length '(aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
+.. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
+.. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff))
+(length '(aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
+.. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
+.. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
+.. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff))
+(+ 1 1)
 ; removed builtins (color is in textio.l)
 (clear)
 (color 1)

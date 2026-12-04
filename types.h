@@ -38,7 +38,7 @@ typedef struct node_t *(*function_t)();
 /* Per-symbol data, kept in the payload of the symbol's own node. */
 typedef struct symflags_t {
   function_t builtin;   /* non-NULL => this symbol names a builtin function */
-  char needs_pipes;     /* print as |...| */
+  char flags;           /* SYM_PIPES, SYM_SPECIAL */
   char bound;           /* set once make_binding has ever bound this symbol;
                            if 0, no environment lookup can possibly succeed */
 } symflags_t;
@@ -84,7 +84,11 @@ typedef struct symbol_t {
 #define sym_of(n)           ((symbol_t *)((char *)(n) - offsetof(symbol_t, node)))
 #define sym_name(n)         (sym_of(n)->string)
 #define sym_builtin(s)      ((s)->node.value.sym.builtin)
-#define sym_needs_pipes(s)  ((s)->node.value.sym.needs_pipes)
+#define sym_flags(s)        ((s)->node.value.sym.flags)
+#define SYM_PIPES    1   /* name must print as |...| */
+#define SYM_SPECIAL  2   /* names a special form (quote, if, lambda, ...) */
+#define sym_needs_pipes(s)  (sym_flags(s) & SYM_PIPES)
+#define sym_special(s)      (sym_flags(s) & SYM_SPECIAL)
 #define sym_bound(s)        ((s)->node.value.sym.bound)
 
 node_t *make_node(node_type_t type);

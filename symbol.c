@@ -118,7 +118,7 @@ static symbol_t *new_symbol(const char *string, char needs_pipes, char copy) {
   symbol_t *p = (symbol_t *)sym_alloc(sizeof(symbol_t));
   p->string = copy ? sym_strdup(string) : (char *)string;
   p->node.type = nt_symbol;
-  sym_needs_pipes(p) = needs_pipes;
+  sym_flags(p) = needs_pipes;   /* SYM_PIPES or 0 */
   sym_builtin(p) = (function_t)0;
   sym_bound(p) = 0;
   p->next = symbols;
@@ -174,7 +174,7 @@ symbol_t *gensym(void) {
   p = (symbol_t *)sym_alloc(sizeof(symbol_t));
   p->string = sym_strdup(name);
   p->node.type = nt_symbol;
-  sym_needs_pipes(p) = 0; /* print as #:g1, not |#:g1| */
+  sym_flags(p) = 0;       /* print as #:g1, not |#:g1| */
   sym_builtin(p) = (function_t)0;
   sym_bound(p) = 0;
   p->next = (symbol_t *)0;

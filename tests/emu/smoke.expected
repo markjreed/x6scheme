@@ -155,6 +155,22 @@ undefined-thing
 .. n)
 => .. 
 => (1 1)
+(length '(aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
+.. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
+.. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff))
+=> .. 
+=> .. 
+=> 18
+(length '(aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
+.. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
+.. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
+.. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff))
+=> .. 
+=> .. 
+=> .. 
+=> Input too long
+(+ 1 1)
+=> 2
 (clear)
 => Undefined symbol: clear
 (color 1)

@@ -13,12 +13,13 @@
 #endif
 #include <string.h>
 
-/* Total input buffer. Large enough for multi-line expressions.
-   80 chars per line * up to 8 continuation lines = 640 + some slack. */
-#define INPUT_BUF_SIZE 640
+/* Total input buffer for one REPL entry, continuation lines included:
+   about three full 80-column lines. Longer code belongs in a file (load).
+   At most 256, the most getline can fill (it counts in a byte). A form
+   that doesn't fit is reported as "Input too long". */
+#define INPUT_BUF_SIZE 256
 
-/* The input buffer is static, not a local: at 640 bytes it exceeds the
-   256-byte reach of cc65's (sp),y addressing and would eat a third of the
+/* The input buffer is static, not a local: it would take an eighth of the
    2K C stack that eval() recurses on. Large auto arrays misbehave under
    some cc65 builds with -O. Lines are read straight into it (there used to
    be a separate 81-byte first-line buffer). */
@@ -29,6 +30,7 @@ int main() {
   node_t *expr;
   node_t *env;
   uint16_t start;   /* buffer offset where the form being read begins */
+  char too_long;    /* the entry didn't fit in buffer */
 
   /* Clear the KERNAL status byte before the first read. LOAD leaves ST with
      the EOF bit set, and chrin() treats that as end of input after every
@@ -63,6 +65,7 @@ int main() {
     chrout(' ');
     if (!getline(buffer, sizeof(buffer)))
       break;
+    too_long = getline_too_long;
     chomp(buffer);
     /* Strip leading '>' (paste-back mode) */
     if (buffer[0] == '>')
@@ -72,6 +75,8 @@ int main() {
 
     /* --- Read + continue loop --- */
     for (;;) {
+      if (too_long)
+        break;           /* don't evaluate a line that was cut off */
       start = parser_pos();
       expr = read_node();
       if (parse_error() == et_incomplete) {
@@ -84,14 +89,20 @@ int main() {
            complete it. */
         memmove(buffer, buffer + start, strlen(buffer + start) + 1);
         tail = buffer + strlen(buffer);
-        if (tail < buffer + INPUT_BUF_SIZE - 2) {
-          *tail++ = '\n';  /* separates tokens and ends any ; comment */
-          *tail   = '\0';
+        if (too_long || tail >= buffer + INPUT_BUF_SIZE - 2) {
+          too_long = 1;    /* no room for another line */
+          break;
         }
+        *tail++ = '\n';    /* separates tokens and ends any ; comment */
+        *tail   = '\0';
         fresh_line();      /* after any output from forms already run */
         putstr(".. ");
         if (!getline(tail, (int)(buffer + INPUT_BUF_SIZE - tail)))
           break;
+        if (getline_too_long) {
+          too_long = 1;
+          break;
+        }
         chomp(tail);
         init_parser(buffer);   /* re-parse the full accumulated expression */
         continue;
@@ -113,6 +124,11 @@ int main() {
     }
 
     /* --- Error reporting --- */
+    if (too_long) {
+      fresh_line();
+      putln("Input too long");   /* the unfinished form is dropped */
+      continue;
+    }
     /* If the expression printed something (display, write-char), put the
        result or error message on its own line. */
     fresh_line();

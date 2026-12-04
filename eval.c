@@ -33,22 +33,31 @@ static symbol_t *sym_or;
 static symbol_t *sym_cond;
 static symbol_t *sym_else;
 
+/* Intern the name of a form eval_inner dispatches on, and tag it so an
+   ordinary call can skip all the special-form comparisons with one bit
+   test. (unquote, unquote-splicing and else are only meaningful inside
+   other forms, so they are interned without the tag.) */
+static symbol_t *special(const char *name) {
+  symbol_t *s = intern(name);
+  sym_flags(s) |= SYM_SPECIAL;
+  return s;
+}
 void eval_init(void) {
-  sym_quote  = intern("quote");
-  sym_define = intern("define");
-  sym_def    = intern("def");
-  sym_set    = intern("set!");
-  sym_lambda = intern("lambda");
-  sym_amp    = intern("&");
-  sym_if     = intern("if");
-  sym_begin  = intern("begin");
-  sym_defmacro = intern("defmacro");
-  sym_quasiquote       = intern("quasiquote");
+  sym_quote  = special("quote");
+  sym_define = special("define");
+  sym_def    = special("def");
+  sym_set    = special("set!");
+  sym_lambda = special("lambda");
+  sym_amp    = special("&");
+  sym_if     = special("if");
+  sym_begin  = special("begin");
+  sym_defmacro = special("defmacro");
+  sym_quasiquote       = special("quasiquote");
   sym_unquote          = intern("unquote");
   sym_unquote_splicing = intern("unquote-splicing");
-  sym_and  = intern("and");
-  sym_or   = intern("or");
-  sym_cond = intern("cond");
+  sym_and  = special("and");
+  sym_or   = special("or");
+  sym_cond = special("cond");
   sym_else = intern("else");
 }
 
@@ -489,7 +498,10 @@ top:
   }
 
   opsym = sym_of(op);
-
+  /* Ordinary call: one bit test instead of comparing against every
+     special-form name below. */
+  if (!sym_special(opsym))
+    goto named_call;
   if (opsym == sym_quote) {
     if (!listp(args) || nilp(args) || !nilp(cdr(args))) {
 #ifdef DEBUG
@@ -671,6 +683,7 @@ top:
     if (_eval_error) return NULL;
     return sym;
   } else {
+  named_call:
     /* Named function call. Resolve the operator in this order:
          1. a binding in the environment (lets users shadow/define)
          2. the symbol's builtin function pointer (zero-heap builtins)
