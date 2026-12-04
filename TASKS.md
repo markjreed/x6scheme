@@ -21,24 +21,39 @@ v0.7.0; item 5 in v0.8.1; parts of item 4 in v0.8.2):
    `member`/`assoc`-style list functions. `eq?` and `eqv?` can stay the
    same function until floats exist; then `eqv?` must also require the same
    type (`(eqv? 2 2.0)` is false) while `=` compares numerically.
-3. Floats (agreed plan, after the 16-bit integer step, which is done):
+3. Floats (agreed plan; deferred until after more RAM savings, item 4):
    - New type, e.g. `nt_float`. Integers stay 16-bit; overflow promotes to
      float instead of the current range error (the `int_add`/`int_sub`/
      `int_mul`/`int_div` helpers in `builtins.c` are where to do it).
    - Use the X16 ROM math library (ROM bank 4; jump table at `$FE00+`; set
      `$01` = 4 around calls and restore). It works on 5-byte packed
-     Microsoft-format floats (40 bits, ~9 digits). Store only the top 4
-     bytes in the node (exponent + 24-bit mantissa, ~7 digits, like IEEE
-     single) so nodes stay 5 bytes; unpack into a 5-byte temp with a zero
-     low byte before each call. Full precision would need 6-byte nodes and
-     cut the heap to 1,365 blocks.
-   - Precision check before choosing: a 24-bit mantissa holds integers
-     exactly only up to 16,777,216. A current Unix-style timestamp
-     (~1.76e9) then has a resolution of 128 seconds, so `current-second`
-     (below) would be up to about a minute off. The full 5-byte format
-     (32-bit mantissa) resolves whole seconds. Decide between 4-byte
-     floats (5-byte nodes, more heap) and 5-byte floats (6-byte nodes,
-     1,365 blocks), or another representation for timestamps.
+     Microsoft-format floats (40 bits: 8-bit exponent, 32-bit mantissa
+     with the sign in its top bit, ~9 digits).
+   - Decided (after v0.13.3): full 5-byte precision, stored as TWO 5-byte
+     nodes, so every other node stays 5 bytes and the heap stays at 1,638
+     blocks. The float node (`nt_float`) holds a pointer to an extension
+     node plus 2 of the float's bytes; the extension node (its own type,
+     e.g. `nt_floatext`) holds the other 3 (one byte spare). The GC marks
+     the extension from the float node; the allocator is unchanged.
+     A float costs 10 bytes of heap and each float result allocates two
+     nodes (root the first across the second allocation). Estimated extra
+     code for the representation: ~100-150 bytes.
+   - Rejected alternatives: (a) 4-byte floats in one node (drop the low
+     mantissa byte): no representation cost, but a 24-bit mantissa holds
+     integers exactly only up to 16,777,216, so a current Unix-style
+     timestamp (~1.76e9) resolves to 128 seconds and `current-second`
+     would be up to a minute off. (b) 6-byte nodes for everything: simplest,
+     but the heap drops to 1,365 blocks (-17% for every pair, closure and
+     frame) and each symbol's embedded node grows `symbol_t` to 10 bytes
+     (~330 bytes more main RAM). (c) A float pool in another RAM bank: no
+     node heap, but its own mark/sweep and bank switching on every access
+     (~300-400 bytes of code, most complex).
+   - Cost of float support itself, whatever the representation (estimates,
+     main RAM): ROM-library glue 300-500 bytes, reader 200-300, printer
+     ~100, arithmetic/comparison promotion and mixed arguments 400-600,
+     builtins (`exact`/`inexact`, `floor`/`round`/`truncate`, `integer?`,
+     `exact?`, ...) 200-400: about 1.2-2 KB, which would cut new-symbol
+     capacity from ~280 to roughly 150-200. Hence the RAM work first.
    - Zero page: the math library uses `$A9-$D3`; cc65 uses `$22-$3B` here.
    - Reading: avoid `VAL_1` (needs BASIC's zero page). Build the value with
      `ZEROFC`, then `MUL10` + `FINLOG` per digit, `DIV10` per decimal
@@ -206,7 +221,7 @@ Testing setup (on any machine):
 - [ ] Named `let`: `(let loop ((i 0) ...) body...)` binds `loop` to a procedure over the variables, then calls it with the inits; the usual way to write a loop. Could be part of the `let` macro (a symbol where the bindings go selects it), expanding to `((lambda () (define loop (lambda (i ...) body...)) (loop 0 ...)))`; `define` inside a body binds in that frame.
 - [ ] `let*`: like `let`, but each init sees the earlier bindings. A prelude macro expanding to nested `let`s.
 - [x] `time.l` — a library with `(current-date)`: the KERNAL's `clock_get_date_time` (`$FF50`) as a list `(year month day hour minute second)`, a naive local time (lists stand in for records). The smoke test loads it with the emulator's `-rtc` option (the clock otherwise reads 2000-01-01 00:00:00) and checks the shape and ranges of the result (`date-ok?` in `tests/emu/smoke.l`). `tests/emu/lib.sh` takes extra emulator options in `EMU_FLAGS`.
-- [ ] `current-second` (waits for floats) — R7RS: an inexact number of seconds since 1970-01-01 TAI. Plan: take `(current-date)` from `time.l` (`(year month day hour minute second)` from the KERNAL's `clock_get_date_time` at `$FF50`, registers r0-r2), convert the date to days since 1970-01-01 with Howard Hinnant's days-from-civil algorithm, then `days * 86400 + hour * 3600 + minute * 60 + second`, plus 37 (TAI - UTC since 2017; correct as long as the clock isn't set to before then). The X16 clock is a naive local time with no zone or daylight-saving information, so it is treated as UTC. Blocked by 16-bit integers: the timestamp (~1.76e9), seconds in a day (86,399) and Hinnant's intermediate day-of-era value (up to 146,096) are all out of range. See the precision note under floats: a 4-byte float only resolves the timestamp to 128 seconds.
+- [ ] `current-second` (waits for floats) — R7RS: an inexact number of seconds since 1970-01-01 TAI. Plan: take `(current-date)` from `time.l` (`(year month day hour minute second)` from the KERNAL's `clock_get_date_time` at `$FF50`, registers r0-r2), convert the date to days since 1970-01-01 with Howard Hinnant's days-from-civil algorithm, then `days * 86400 + hour * 3600 + minute * 60 + second`, plus 37 (TAI - UTC since 2017; correct as long as the clock isn't set to before then). The X16 clock is a naive local time with no zone or daylight-saving information, so it is treated as UTC. Blocked by 16-bit integers: the timestamp (~1.76e9), seconds in a day (86,399) and Hinnant's intermediate day-of-era value (up to 146,096) are all out of range. The decided float format (full 5-byte, two nodes; see item 3) resolves whole seconds; a 4-byte float would only resolve the timestamp to 128 seconds.
 - [ ] `split`: a library function (e.g. in a `strings.l`) that splits a symbol at a separator character, built on `explode` and `implode`, so `(split (version) '|.|)` gives `(0 11 3)` (`implode` returns integers for digit strings). Needed now that `(version)` returns a symbol.
 - [x] `version.txt` updated to match the latest tag (0.1.2). Consider generating it from the tag in a release step so it can't drift again.
 
