@@ -18,6 +18,8 @@ const char prelude[] =
   "(def negative? (lambda (n) (< n 0))) "
   "(defmacro when (c . body) `(if ,c (begin ,@body))) "
   "(defmacro unless (c . body) `(if ,c (void) (begin ,@body))) "
+  "(defmacro let (bindings . body) "
+  "`((lambda ,(map car bindings) ,@body) ,@(map cadr bindings))) "
   "(def inc (lambda (n) (+ n 1))) "
   "(def dec (lambda (n) (- n 1))) "
   "(def abs (lambda (n) (if (< n 0) (- 0 n) n))) "

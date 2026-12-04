@@ -98,6 +98,10 @@ $9FB5
 (cond (nil) (7))
 => 7
 (unless (> 2 1) 'a)
+(let ((x 1) (y 2)) (list x y (+ x y)))
+=> (1 2 3)
+(let ((p 10)) (let ((p 20) (r p)) (list p r)))
+=> (20 10)
 (qq-test 5 '(1 2))
 => (a 5 1 2 b . 5)
 `(a ,(+ 1 2) ,@'(4 5))

@@ -57,6 +57,8 @@ $9FB5
 (cond (nil 1))
 (cond (nil) (7))
 (unless (> 2 1) 'a)
+(let ((x 1) (y 2)) (list x y (+ x y)))
+(let ((p 10)) (let ((p 20) (r p)) (list p r)))
 (qq-test 5 '(1 2))
 `(a ,(+ 1 2) ,@'(4 5))
 (def p 1)

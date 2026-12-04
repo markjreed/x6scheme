@@ -35,6 +35,13 @@
 ; otherwise they return the unspecified value, which the REPL doesn't print.
 (defmacro when (c . body) `(if ,c (begin ,@body)))
 (defmacro unless (c . body) `(if ,c (void) (begin ,@body)))
+; (let ((name init) ...) body...) is ((lambda (name ...) body...) init ...):
+; the inits are evaluated in the enclosing environment, then the body runs
+; with the names bound. Macros are expanded once per use site, so after the
+; first run this is as fast as writing the lambda by hand. (No named let
+; or let* yet.)
+(defmacro let (bindings . body)
+  `((lambda ,(map car bindings) ,@body) ,@(map cadr bindings)))
 ;
 ; --- small arithmetic helpers ---
 (def inc (lambda (n) (+ n 1)))

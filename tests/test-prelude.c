@@ -199,6 +199,19 @@ int main(void) {
   expect_sym (env, "(ol 3000)", "#t");
   run(env, "(def al (lambda (n) (and true (if (= n 0) 'ok (al (- n 1))))))");
   expect_sym (env, "(al 3000)", "ok");
+  /* let (a prelude macro) */
+  expect_int (env, "(let ((x 1) (y 2)) (+ x y))", 3);
+  expect_int (env, "(let () 5)", 5);
+  run(env, "(def lx 10)");
+  expect_int (env, "(let ((lx 1) (ly lx)) ly)", 10);   /* inits use outer env */
+  expect_int (env, "lx", 10);                          /* outer lx unchanged */
+  expect_int (env, "(let ((a 1)) (set! a (+ a 1)) a)", 2);  /* body forms */
+  expect_int (env, "(let ((a 1)) (let ((b (+ a 1))) (+ a b)))", 3);
+  run(env, "(def mk (lambda (n) (let ((m (* n 2))) (lambda () m))))");
+  expect_int (env, "((mk 4))", 8);                     /* closure over a let */
+  expect_int (env, "((mk 5))", 10);                    /* same site, new values */
+  run(env, "(def lp (lambda (n) (if (= n 0) 'done (let ((m (- n 1))) (lp m)))))");
+  expect_sym (env, "(lp 3000)", "done");               /* tail call through let */
   /* user-defined function still works alongside prelude */
   run(env, "(def sq (lambda (x) (* x x)))");
   expect_int (env, "(sq 9)", 81);
