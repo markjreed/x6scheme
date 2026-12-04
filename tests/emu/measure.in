@@ -2,4 +2,4 @@
 ; of the 1st and 3rd lines ((free) and the jiffy count), so keep the order.
 (free)
 (define f (lambda (n) (if (< n 2) n (+ (f (- n 2)) (f (- n 1))))))
-((lambda (t) (f 12) (- (jiffies) t)) (jiffies))
+((lambda (t) (f 12) (- (current-jiffy) t)) (current-jiffy))

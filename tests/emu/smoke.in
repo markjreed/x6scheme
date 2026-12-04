@@ -103,6 +103,10 @@ undefined-thing
 .. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
 .. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff))
 (+ 1 1)
+; the clock: R7RS names (jiffies was renamed)
+(jiffies-per-second)
+(let ((t (current-jiffy))) (and (>= t 0) (<= t 32767)))
+(jiffies)
 ; def and & were removed: define and lambda only
 (def zz 1)
 ((& (x) x) 5)

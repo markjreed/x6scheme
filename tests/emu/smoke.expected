@@ -179,6 +179,12 @@ undefined-thing
 => Input too long
 (+ 1 1)
 => 2
+(jiffies-per-second)
+=> 60
+(let ((t (current-jiffy))) (and (>= t 0) (<= t 32767)))
+=> #t
+(jiffies)
+=> Undefined symbol: jiffies
 (def zz 1)
 => Undefined symbol: def
 ((& (x) x) 5)

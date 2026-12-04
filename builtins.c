@@ -926,17 +926,24 @@ node_t *builtin_apply(node_t *args) {
   return apply(car(args), cadr(args));
 }
 
-/* (jiffies): the 60 Hz clock (KERNAL RDTIM), as its low 15 bits, 0..32767.
-   It wraps about every 9 minutes; the difference of two readings is always
-   in range, and is negative if the clock wrapped in between (add 32768). */
+/* (current-jiffy): the 60 Hz clock (KERNAL RDTIM), as its low 15 bits,
+   0..32767 (R7RS name). It wraps about every 9 minutes; the difference of
+   two readings is always in range, and is negative if the clock wrapped in
+   between (add 32768). */
 static uint16_t jiffies;
-node_t *builtin_jiffies(node_t *args) {
+node_t *builtin_current_jiffy(node_t *args) {
   if (!check_args(args, ""))   /* no arguments */
     return NULL;
   __asm__("jsr $ffde");          /* RDTIM: A = low, X = middle, Y = high */
   __asm__("sta %v", jiffies);
   __asm__("stx %v+1", jiffies);
   return make_integer_node((integer_t)(jiffies & 0x7FFF));
+}
+/* (jiffies-per-second): the clock rate behind current-jiffy (R7RS). */
+node_t *builtin_jiffies_per_second(node_t *args) {
+  if (!check_args(args, ""))   /* no arguments */
+    return NULL;
+  return make_integer_node(60);
 }
 /* Bitwise fold modes for the shared reducer. */
 #define BIT_AND 0
@@ -1050,7 +1057,8 @@ static const builtin_reg_t builtin_table[] = {
   { "exit", builtin_exit },
   { "free", builtin_free },
   { "integer->char", builtin_chr },
-  { "jiffies", builtin_jiffies },
+  { "current-jiffy", builtin_current_jiffy },
+  { "jiffies-per-second", builtin_jiffies_per_second },
   { "length", builtin_length },
   { "list", builtin_list },
   { "lsb", builtin_lsb },

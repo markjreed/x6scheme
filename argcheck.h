@@ -26,7 +26,7 @@
  *   "*i"    zero or more integers               (+, *, <, =, ...)
  *   "i*i"   one or more integers                (-, /)
  *   "p"     exactly one pair                    (length)
- *   ""      no arguments                        (jiffies, clear)
+ *   ""      no arguments                        (current-jiffy, free)
  *
  * On a count mismatch sets et_arity; on a type mismatch sets et_type.
  */
