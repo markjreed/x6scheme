@@ -2,15 +2,15 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.11.1, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.11.2, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
   `(cls)`; v0.8.2 memory work from item 4; v0.9.0 `and`/`or`/`cond` as
   special forms; v0.9.1 `quotient`/`remainder`/`modulo`; v0.10.0
   displacing macros; v0.11.0 `let`; v0.11.1 `nth`, `textio.l` fixes and
-  fewer builtins (entries under "Later additions"). `version.txt` and
-  `.version` say 0.11.1. `textio.l` (screen/text routines) was added by
+  fewer builtins; v0.11.2 `list-ref` (entries under "Later additions").
+  `version.txt` and `.version` say 0.11.2. `textio.l` (screen/text routines) was added by
   hand after v0.9.1.
 
 Under discussion, not started (item 1, one node per symbol, is done in
@@ -165,6 +165,7 @@ Testing setup (on any machine):
 - [x] `let` (v0.11.0) — a one-line prelude macro, ``(defmacro let (bindings . body) `((lambda ,(map car bindings) ,@body) ,@(map cadr bindings)))``: inits evaluated in the enclosing environment, body forms in order, last one a tail call. With displacing macros it runs at hand-written-`lambda` speed after the first use (500-iteration loop: 209 jiffies vs 207). Cost: 25 node blocks all session (host: 1,196 -> 1,171 free after the prelude), about two symbols. A special form was prototyped too (158 jiffies, but ~380 bytes of main RAM) and not used. Not yet: named `let`, `let*`, `letrec`. Tests: 10 cases in `tests/test-prelude.c` (also under `GC_STRESS`), 2 smoke inputs. Measured (untagged build): `(free)` 10,531; new-symbol capacity 247; `(f 12)` 144 jiffies.
 - [x] `nth` and `textio.l` fixes (v0.11.1) — prelude `(nth n list)`, 0-based, Common Lisp argument order (R7RS `list-ref` takes the list first), nil past the end; 26 node blocks. `textio.l`: `bell` calls `write-char` (was the nonexistent `write-character`); `get-cursor` returns `(row column)` and `screen-size` `(columns rows)` as two-element lists (were a pair and a doubly nested list), both rewritten with `let`; `get-row`/`get-column` unchanged. `color`/`color2` work now that `nth` exists. The smoke test loads `textio.l` last (it redefines `color`) and checks `nth`, `plot`/`get-cursor`/`get-row`/`get-column`, `screen-size`, `width`/`height`. Note: the X16 screen editor reads input lines back from the screen, so after `plot` moves the cursor onto a row with old text, the next input line includes that text; the plot smoke tests clear the screen after reading the position.
 - [x] Fewer builtins (v0.11.1) — removed `clear` (the prelude's `(cls)` does the same), `color` (now only in `textio.l`, which must be loaded; the banner writes its PETSCII color codes 144, 1, 5 directly) and the unregistered `builtin_total_symbol_size` (with `total_symbol_size()` in `symbol.c`, used only by it). `abs` stays a builtin (range-checked: `(abs -32768)` is "Value out of range") and the prelude's shadowing `(def abs ...)` is gone. `(version)` returns the version as a symbol, e.g. `|0.11.1|` (it was a list `(major minor patch)` built by a 342-byte parser); a library `split` built on `explode` can extract the parts. Measured against the build with `nth`: PRG 30,745 -> 30,040; `(free)` 10,333 -> 11,129; new-symbol capacity 246 -> 277; node blocks after the prelude 1,145 -> 1,163. Per-function code sizes: compile with `cl65 -c -t cx16 -I. -O -l builtins.lst builtins.c` and subtract each `.proc` address from its `.endproc`. Candidates still to move into loadable files (sizes as of v0.11.0): the graphics builtins (~900 bytes), the register helpers `r`/`r@`/`r!`/`call`/`callsys` (~600), `vpeek`/`vpoke` (~310), `lsb`/`msb` (~90).
+- [x] `list-ref`, with `nth` on top (v0.11.2) — the prelude's list indexing is now R7RS `(list-ref list k)` (0-based, nil past the end, tail-recursive); `(nth n list)` is a one-line function calling it with the arguments swapped, for Common Lisp habits. `nth` was briefly a macro, but a function can be passed to `map`/`apply` and evaluates its arguments left to right; both cost about the same heap. Together 10 node blocks more than v0.11.1's `nth` alone (host: 1,163 -> 1,153 free after the prelude). Tests: `list-ref` directly (including index 499 of a 500-element list) and `nth` inside a lambda, also under `GC_STRESS`; one smoke input.
 
 ## Known bugs / TODO
 - [x] NULL write on symbol-memory exhaustion (v0.1.2) — `new_symbol` and `gensym` didn't check `malloc`/`strdup`. On failure they wrote through NULL to `$0000`, which on the X16 is the RAM-bank register, so the node heap at `$A000` was switched out: garbage lists, then "Undefined symbol" with an empty name on every later line. `symbol.c` now allocates via `sym_alloc`/`sym_strdup`, which `panic("out of symbol memory")` instead. Still fatal, but no longer silent corruption.
@@ -189,6 +190,7 @@ Testing setup (on any machine):
 - [ ] 10. Hash the symbol intern table — replace the O(n) linked-list scan in `intern()` with a fixed-size open-addressing hash table.
 - [x] `when`/`unless` (v0.3.0, prelude macros) and `and`/`or`/`cond` (v0.9.0, special forms in `eval.c`; see "Later additions").
 - [ ] Run the 5-byte-block build in the emulator over a longer session. The original note said only a compile and a `sizeof(block_t)==5` check were done; the later emulator runs of the macro/quasiquote work are not recorded here.
+- [ ] Function shorthand for `define`/`def`: `(define (name params...) body...)` meaning `(define name (lambda (params...) body...))`, as in R7RS, including dotted rest parameters `(define (f a . rest) ...)`. Small change to the `define` branch of `eval_inner`. Today `define` takes exactly a name and a value, so the shorthand is "Wrong number of arguments" (in the prelude that is fatal at startup).
 - [x] `version.txt` updated to match the latest tag (0.1.2). Consider generating it from the tag in a release step so it can't drift again.
 
 ## Notes

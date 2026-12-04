@@ -143,8 +143,8 @@ int main(void) {
   expect_int (env, "(second '(10 20 30))", 20);
   expect_int (env, "(third '(10 20 30))", 30);
 
-  /* list algorithms (list-ref/foldr/member were trimmed from the prelude
-     to save heap — not tested here anymore) */
+  /* list algorithms (foldr/member were trimmed from the prelude to save
+     heap — not tested here anymore) */
   expect_int (env, "(length (reverse '(1 2 3 4)))", 4);
   expect_int (env, "(car (reverse '(1 2 3)))", 3);
   expect_int (env, "(length (append '(1 2) '(3 4 5)))", 5);
@@ -199,10 +199,19 @@ int main(void) {
   expect_sym (env, "(ol 3000)", "#t");
   run(env, "(def al (lambda (n) (and true (if (= n 0) 'ok (al (- n 1))))))");
   expect_sym (env, "(al 3000)", "ok");
-  /* nth */
+  /* list-ref (R7RS order: list, then index) */
+  expect_int (env, "(list-ref '(10 20 30) 0)", 10);
+  expect_int (env, "(list-ref '(10 20 30) 2)", 30);
+  expect_nil (env, "(list-ref '(10 20 30) 3)");        /* past the end */
+  run(env, "(def mklist (lambda (n acc) (if (= n 0) acc (mklist (- n 1) (cons n acc)))))");
+  expect_int (env, "(list-ref (mklist 500 nil) 499)", 500);  /* tail recursion */
+  /* nth: a macro for (list-ref list n) with the index first */
   expect_int (env, "(nth 0 '(10 20 30))", 10);
   expect_int (env, "(nth 2 '(10 20 30))", 30);
   expect_nil (env, "(nth 3 '(10 20 30))");             /* past the end */
+  run(env, "(def nth-site (lambda (i) (nth i '(a b c))))");
+  expect_sym (env, "(nth-site 1)", "b");                /* inside a lambda */
+  expect_sym (env, "(nth-site 2)", "c");                /* displaced site */
   /* let (a prelude macro) */
   expect_int (env, "(let ((x 1) (y 2)) (+ x y))", 3);
   expect_int (env, "(let () 5)", 5);

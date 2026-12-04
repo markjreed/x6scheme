@@ -80,10 +80,11 @@
               acc
               (foldl f (f acc (car l)) (cdr l)))))
 
-; (nth n list): element n of list, counting from 0; nil past the end.
-; (Argument order as in Common Lisp; R7RS's list-ref takes the list first.)
-(def nth (lambda (n l) (if (= n 0) (car l) (nth (- n 1) (cdr l)))))
-; (Trimmed from the prelude to save heap: list-ref, member, cadddr, foldr.
+(def list-ref (lambda (l n) (if (= n 0) (car l) (list-ref (cdr l) (- n 1)))))
+; my fingers know common lisp better...
+(def nth (lambda (n l) (list-ref l n)))
+
+; (Trimmed from the prelude to save heap: member, cadddr, foldr.
 ;  Re-add if needed — they cost ~15-40 heap blocks each.)
 (def even? (lambda (n) (zero? (remainder n 2))))
 (def odd? (lambda (n) (not (even? n))))

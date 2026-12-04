@@ -97,6 +97,7 @@ undefined-thing
 ; textio.l (loaded last: it defines color)
 (load 'textio.l)
 (nth 1 *color-to-charcode*)
+(list-ref '(a b c) 1)
 ; plot moves the cursor onto rows that still hold earlier output, and the
 ; screen editor would read that text back as part of the next input line,
 ; so each plot test clears the screen after reading the position.

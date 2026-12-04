@@ -164,6 +164,8 @@ undefined-thing
 (load 'textio.l)
 (nth 1 *color-to-charcode*)
 => 5
+(list-ref '(a b c) 1)
+=> b
 (begin (plot 5 3) (let ((c (get-cursor))) (cls) c))
 => \X93(3 5)
 (begin (plot 7 2) (let ((c (list (get-row) (get-column)))) (cls) c))
