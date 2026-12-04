@@ -70,6 +70,10 @@ $9FB5
 (count-args 1 2 3)
 (first-rest 1 2 3)
 (fib 12)
+(define (sq3 x) (* x x x))
+(sq3 4)
+(define (args-of . xs) xs)
+(args-of 1 2 3)
 (deep 20)
 ; errors
 undefined-thing

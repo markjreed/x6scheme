@@ -2,7 +2,7 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.11.3, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.12.0, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
@@ -10,8 +10,9 @@ State as of v0.11.3, on `main` (`short-integers` merged after v0.9.0):
   special forms; v0.9.1 `quotient`/`remainder`/`modulo`; v0.10.0
   displacing macros; v0.11.0 `let`; v0.11.1 `nth`, `textio.l` fixes and
   fewer builtins; v0.11.2 `list-ref`; v0.11.3 the 256-byte REPL buffer
-  and the special-form tag (entries under "Later additions").
-  `version.txt` and `.version` say 0.11.3. `textio.l` (screen/text routines) was added by
+  and the special-form tag; v0.12.0 the `define` function shorthand
+  (entries under "Later additions"). `version.txt` and `.version` say
+  0.12.0. `textio.l` (screen/text routines) was added by
   hand after v0.9.1.
 
 Under discussion, not started (item 1, one node per symbol, is done in
@@ -168,6 +169,7 @@ Testing setup (on any machine):
 - [x] `list-ref`, with `nth` on top (v0.11.2) — the prelude's list indexing is now R7RS `(list-ref list k)` (0-based, nil past the end, tail-recursive); `(nth n list)` is a one-line function calling it with the arguments swapped, for Common Lisp habits. `nth` was briefly a macro, but a function can be passed to `map`/`apply` and evaluates its arguments left to right; both cost about the same heap. Together 10 node blocks more than v0.11.1's `nth` alone (host: 1,163 -> 1,153 free after the prelude). Tests: `list-ref` directly (including index 499 of a 500-element list) and `nth` inside a lambda, also under `GC_STRESS`; one smoke input.
 - [x] 256-byte REPL buffer (v0.11.3) — `buffer` in `repl.c` is 256 bytes (was 640), about three full 80-column lines per entry including continuation lines; longer code belongs in a file. 256 is also the most `getline` can fill, since it counts in a byte (passing 640 could already wrap the count). An entry that doesn't fit now gives "Input too long" and is dropped: `getline` reads and discards the rest of a line that doesn't fit and sets `getline_too_long`, and the REPL also stops when continuation lines leave no room. Before, the rest of a cut-off line came back as the next input line. Smoke cases: a 3-line entry that fits, a 4-line one that doesn't, then a normal entry. Net: `(free)` +262 bytes (384 of BSS, less 121 bytes of code for the overflow handling); new-symbol capacity 276 -> 287.
 - [x] Special-form tag (v0.11.3) — the symbol flags byte (formerly `needs_pipes`, now `flags`: `SYM_PIPES` = 1, `SYM_SPECIAL` = 2) marks the 13 names `eval_inner` dispatches on (`eval_init` interns them through `special()`). An ordinary call tests that bit and jumps straight to the named-call code instead of comparing the operator against every special-form name; special forms still go through the comparison chain (a `switch` would change more code for little gain). `symbol_t` stays 9 bytes. Cost: 73 bytes of code (a first version setting each flag separately was 239). Measured: `(f 12)` 144 -> 140 jiffies; 500-iteration loops 2-4 jiffies faster across the board; new-symbol capacity 287 -> 284.
+- [x] Function shorthand for `define`/`def` (v0.12.0) — `(define (name . formals) body...)` means `(define name (lambda formals body...))`, as in R7RS, so `(define (f a . rest) ...)` and `(define (f . args) ...)` take rest parameters. It returns the name, like the plain form. Inside a body it binds in the local frame. Errors: no body or three arguments to the plain form is "Wrong number of arguments"; a non-symbol name is "Wrong argument type" (checked before `make_binding`, which would otherwise write through a non-symbol). Cost: 153 bytes of code in `eval.c` (170 before sharing the name check between the two forms). Measured: new-symbol capacity 284 -> 277; `(f 12)` unchanged at 140. Tests: 18 cases in `tests/test-prelude.c` (also under `GC_STRESS`), 4 smoke inputs.
 
 ## Known bugs / TODO
 - [x] NULL write on symbol-memory exhaustion (v0.1.2) — `new_symbol` and `gensym` didn't check `malloc`/`strdup`. On failure they wrote through NULL to `$0000`, which on the X16 is the RAM-bank register, so the node heap at `$A000` was switched out: garbage lists, then "Undefined symbol" with an empty name on every later line. `symbol.c` now allocates via `sym_alloc`/`sym_strdup`, which `panic("out of symbol memory")` instead. Still fatal, but no longer silent corruption.
@@ -192,7 +194,9 @@ Testing setup (on any machine):
 - [ ] 10. Hash the symbol intern table — replace the O(n) linked-list scan in `intern()` with a fixed-size open-addressing hash table.
 - [x] `when`/`unless` (v0.3.0, prelude macros) and `and`/`or`/`cond` (v0.9.0, special forms in `eval.c`; see "Later additions").
 - [ ] Run the 5-byte-block build in the emulator over a longer session. The original note said only a compile and a `sizeof(block_t)==5` check were done; the later emulator runs of the macro/quasiquote work are not recorded here.
-- [ ] Function shorthand for `define`/`def`: `(define (name params...) body...)` meaning `(define name (lambda (params...) body...))`, as in R7RS, including dotted rest parameters `(define (f a . rest) ...)`. Small change to the `define` branch of `eval_inner`. Today `define` takes exactly a name and a value, so the shorthand is "Wrong number of arguments" (in the prelude that is fatal at startup).
+- [ ] Named `let`: `(let loop ((i 0) ...) body...)` binds `loop` to a procedure over the variables, then calls it with the inits; the usual way to write a loop. Could be part of the `let` macro (a symbol where the bindings go selects it), expanding to `((lambda () (define loop (lambda (i ...) body...)) (loop 0 ...)))`; `define` inside a body binds in that frame.
+- [ ] `let*`: like `let`, but each init sees the earlier bindings. A prelude macro expanding to nested `let`s.
+- [ ] `split`: a library function (e.g. in a `strings.l`) that splits a symbol at a separator character, built on `explode` and `implode`, so `(split (version) '|.|)` gives `(0 11 3)` (`implode` returns integers for digit strings). Needed now that `(version)` returns a symbol.
 - [x] `version.txt` updated to match the latest tag (0.1.2). Consider generating it from the tag in a release step so it can't drift again.
 
 ## Notes

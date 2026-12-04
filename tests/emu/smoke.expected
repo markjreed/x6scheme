@@ -124,6 +124,14 @@ $9FB5
 => (1 (2 3))
 (fib 12)
 => 144
+(define (sq3 x) (* x x x))
+=> sq3
+(sq3 4)
+=> 64
+(define (args-of . xs) xs)
+=> args-of
+(args-of 1 2 3)
+=> (1 2 3)
 (deep 20)
 => 20
 undefined-thing

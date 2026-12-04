@@ -102,6 +102,17 @@ static void expect_sym(node_t *env, const char *src, const char *want) {
     printf("ok   %-28s = %s\n", src, want);
   }
 }
+/* Check that 'src' fails with error 'want'. */
+static void expect_err(node_t *env, const char *src, error_t want) {
+  node_t *r = run(env, src);
+  if (r || eval_error() != want) {
+    printf("FAIL %-28s -> expected error %d, got %d\n", src, (int)want,
+           (int)eval_error());
+    failures++;
+  } else {
+    printf("ok   %-28s = error %d\n", src, (int)want);
+  }
+}
 /* Check that 'src' evaluates to the unspecified value. */
 static void expect_unspec(node_t *env, const char *src) {
   node_t *r = run(env, src);
@@ -225,6 +236,27 @@ int main(void) {
   expect_int (env, "((mk 5))", 10);                    /* same site, new values */
   run(env, "(def lp (lambda (n) (if (= n 0) 'done (let ((m (- n 1))) (lp m)))))");
   expect_sym (env, "(lp 3000)", "done");               /* tail call through let */
+  /* define shorthand: (define (name . formals) body...) */
+  expect_sym (env, "(define (sq2 x) (* x x))", "sq2");     /* returns the name */
+  expect_int (env, "(sq2 5)", 25);
+  run(env, "(def (add3 a b c) (+ a b c))");               /* def works too */
+  expect_int (env, "(add3 1 2 3)", 6);
+  run(env, "(define (fact n) (if (= n 0) 1 (* n (fact (- n 1)))))");
+  expect_int (env, "(fact 7)", 5040);                      /* recursion */
+  run(env, "(define (two-forms x) (set! x (+ x 1)) (* x 10))");
+  expect_int (env, "(two-forms 4)", 50);                   /* body forms */
+  run(env, "(define (cnt . xs) (length xs))");
+  expect_int (env, "(cnt 1 2 3)", 3);                      /* all args */
+  expect_int (env, "(cnt)", 0);
+  run(env, "(define (first-of a . more) (list a (length more)))");
+  expect_int (env, "(car (first-of 7 8 9))", 7);           /* dotted */
+  expect_int (env, "(cadr (first-of 7 8 9))", 2);
+  run(env, "(define (outer x) (define (inner y) (* y 2)) (inner x))");
+  expect_int (env, "(outer 4)", 8);                        /* local define */
+  expect_err (env, "inner", et_undefined);                 /* stayed local */
+  expect_err (env, "(define (nobody x))", et_arity);       /* no body */
+  expect_err (env, "(define (1 x) x)", et_type);           /* bad name */
+  expect_err (env, "(define v 1 2)", et_arity);            /* plain form: 2 args */
   /* user-defined function still works alongside prelude */
   run(env, "(def sq (lambda (x) (* x x)))");
   expect_int (env, "(sq 9)", 81);

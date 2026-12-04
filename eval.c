@@ -513,20 +513,30 @@ top:
     return car(args);
 
   } else if (opsym == sym_define || opsym == sym_def) {
-    if (!listp(args) || nilp(args) || nilp(cdr(args)) || !nilp(cdr(cdr(args)))) {
-#ifdef DEBUG
-      printf("arity error %s:%d", __FILE__, __LINE__);
-#endif
+    /* (define name value), or the function shorthand
+       (define (name . formals) body...) = (define name (lambda formals body...)),
+       which also allows rest parameters: (define (f a . rest) ...). */
+    if (!listp(args) || nilp(args) || nilp(cdr(args))) {
       _eval_error = et_arity;
       return NULL;
     }
     sym = car(args);
-    if (sym->type != nt_symbol) {
+    val = (node_t *)0;
+    if (sym->type == nt_pair) {      /* function shorthand */
+      val = make_closure_node(env, cdr(sym), cdr(args));
+      sym = car(sym);
+    } else if (!nilp(cddr(args))) {  /* (define name value) takes two */
+      _eval_error = et_arity;
+      return NULL;
+    }
+    if (sym->type != nt_symbol) {    /* checked before make_binding uses it */
       _eval_error = et_type;
       return NULL;
     }
-    val = EVAL(cadr(args), env);
-    if (!val) return NULL;
+    if (!val) {
+      val = EVAL(cadr(args), env);
+      if (!val) return NULL;
+    }
     _eval_error = make_binding(env, sym, val);
     if (_eval_error) return NULL;
     return sym;
