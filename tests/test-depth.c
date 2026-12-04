@@ -89,8 +89,8 @@ int main(void) {
     return 1;
   }
 
-  run("(def f (lambda (n) (if (< n 2) n (+ (f (- n 2)) (f (- n 1))))))");
-  run("(def d (lambda (n) (if (= n 0) 0 (+ 1 (d (- n 1))))))");
+  run("(define f (lambda (n) (if (< n 2) n (+ (f (- n 2)) (f (- n 1))))))");
+  run("(define d (lambda (n) (if (= n 0) 0 (+ 1 (d (- n 1))))))");
 
   /* The original failures: enough allocation to force an emergency GC
      while about 50 roots are live. */

@@ -2,7 +2,7 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.12.0, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.13.0, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
@@ -10,9 +10,9 @@ State as of v0.12.0, on `main` (`short-integers` merged after v0.9.0):
   special forms; v0.9.1 `quotient`/`remainder`/`modulo`; v0.10.0
   displacing macros; v0.11.0 `let`; v0.11.1 `nth`, `textio.l` fixes and
   fewer builtins; v0.11.2 `list-ref`; v0.11.3 the 256-byte REPL buffer
-  and the special-form tag; v0.12.0 the `define` function shorthand
-  (entries under "Later additions"). `version.txt` and `.version` say
-  0.12.0. `textio.l` (screen/text routines) was added by
+  and the special-form tag; v0.12.0 the `define` function shorthand;
+  v0.13.0 `def` and `&` removed (entries under "Later additions").
+  `version.txt` and `.version` say 0.13.0. `textio.l` (screen/text routines) was added by
   hand after v0.9.1.
 
 Under discussion, not started (item 1, one node per symbol, is done in
@@ -93,7 +93,7 @@ Testing setup (on any machine):
   ImageMagick (`magick out.gif -coalesce fr-%03d.png`).
 - Host tests (prelude, begin, midgc, callchain, macro, qq, depth, rest):
   see "Testing notes" at the end of this file.
-- Benchmark: `(def f (lambda (n) (if (< n 2) n (+ (f (- n 2)) (f (- n 1))))))`
+- Benchmark: `(define f (lambda (n) (if (< n 2) n (+ (f (- n 2)) (f (- n 1))))))`
   timed with `(jiffies)` around `(f 12)`: 154 jiffies in v0.5.0 (158 with
   32-bit integers), 151 in v0.7.0; `make measure` gives 142 in v0.8.2
   (single-line timing, see above). `(free)` at startup: 10,252 bytes in
@@ -168,8 +168,9 @@ Testing setup (on any machine):
 - [x] Fewer builtins (v0.11.1) — removed `clear` (the prelude's `(cls)` does the same), `color` (now only in `textio.l`, which must be loaded; the banner writes its PETSCII color codes 144, 1, 5 directly) and the unregistered `builtin_total_symbol_size` (with `total_symbol_size()` in `symbol.c`, used only by it). `abs` stays a builtin (range-checked: `(abs -32768)` is "Value out of range") and the prelude's shadowing `(def abs ...)` is gone. `(version)` returns the version as a symbol, e.g. `|0.11.1|` (it was a list `(major minor patch)` built by a 342-byte parser); a library `split` built on `explode` can extract the parts. Measured against the build with `nth`: PRG 30,745 -> 30,040; `(free)` 10,333 -> 11,129; new-symbol capacity 246 -> 277; node blocks after the prelude 1,145 -> 1,163. Per-function code sizes: compile with `cl65 -c -t cx16 -I. -O -l builtins.lst builtins.c` and subtract each `.proc` address from its `.endproc`. Candidates still to move into loadable files (sizes as of v0.11.0): the graphics builtins (~900 bytes), the register helpers `r`/`r@`/`r!`/`call`/`callsys` (~600), `vpeek`/`vpoke` (~310), `lsb`/`msb` (~90).
 - [x] `list-ref`, with `nth` on top (v0.11.2) — the prelude's list indexing is now R7RS `(list-ref list k)` (0-based, nil past the end, tail-recursive); `(nth n list)` is a one-line function calling it with the arguments swapped, for Common Lisp habits. `nth` was briefly a macro, but a function can be passed to `map`/`apply` and evaluates its arguments left to right; both cost about the same heap. Together 10 node blocks more than v0.11.1's `nth` alone (host: 1,163 -> 1,153 free after the prelude). Tests: `list-ref` directly (including index 499 of a 500-element list) and `nth` inside a lambda, also under `GC_STRESS`; one smoke input.
 - [x] 256-byte REPL buffer (v0.11.3) — `buffer` in `repl.c` is 256 bytes (was 640), about three full 80-column lines per entry including continuation lines; longer code belongs in a file. 256 is also the most `getline` can fill, since it counts in a byte (passing 640 could already wrap the count). An entry that doesn't fit now gives "Input too long" and is dropped: `getline` reads and discards the rest of a line that doesn't fit and sets `getline_too_long`, and the REPL also stops when continuation lines leave no room. Before, the rest of a cut-off line came back as the next input line. Smoke cases: a 3-line entry that fits, a 4-line one that doesn't, then a normal entry. Net: `(free)` +262 bytes (384 of BSS, less 121 bytes of code for the overflow handling); new-symbol capacity 276 -> 287.
-- [x] Special-form tag (v0.11.3) — the symbol flags byte (formerly `needs_pipes`, now `flags`: `SYM_PIPES` = 1, `SYM_SPECIAL` = 2) marks the 13 names `eval_inner` dispatches on (`eval_init` interns them through `special()`). An ordinary call tests that bit and jumps straight to the named-call code instead of comparing the operator against every special-form name; special forms still go through the comparison chain (a `switch` would change more code for little gain). `symbol_t` stays 9 bytes. Cost: 73 bytes of code (a first version setting each flag separately was 239). Measured: `(f 12)` 144 -> 140 jiffies; 500-iteration loops 2-4 jiffies faster across the board; new-symbol capacity 287 -> 284.
+- [x] Special-form tag (v0.11.3) — the symbol flags byte (formerly `needs_pipes`, now `flags`: `SYM_PIPES` = 1, `SYM_SPECIAL` = 2) marks the 13 names (11 since v0.13.0) `eval_inner` dispatches on (`eval_init` interns them through `special()`). An ordinary call tests that bit and jumps straight to the named-call code instead of comparing the operator against every special-form name; special forms still go through the comparison chain (a `switch` would change more code for little gain). `symbol_t` stays 9 bytes. Cost: 73 bytes of code (a first version setting each flag separately was 239). Measured: `(f 12)` 144 -> 140 jiffies; 500-iteration loops 2-4 jiffies faster across the board; new-symbol capacity 287 -> 284.
 - [x] Function shorthand for `define`/`def` (v0.12.0) — `(define (name . formals) body...)` means `(define name (lambda formals body...))`, as in R7RS, so `(define (f a . rest) ...)` and `(define (f . args) ...)` take rest parameters. It returns the name, like the plain form. Inside a body it binds in the local frame. Errors: no body or three arguments to the plain form is "Wrong number of arguments"; a non-symbol name is "Wrong argument type" (checked before `make_binding`, which would otherwise write through a non-symbol). Cost: 153 bytes of code in `eval.c` (170 before sharing the name check between the two forms). Measured: new-symbol capacity 284 -> 277; `(f 12)` unchanged at 140. Tests: 18 cases in `tests/test-prelude.c` (also under `GC_STRESS`), 4 smoke inputs.
+- [x] `define` only, `lambda` only (v0.13.0) — removed the special-form aliases `def` (for `define`) and `&` (for `lambda`). They existed so a definition typed at the REPL would fit on one 80-column line; with the `define` function shorthand, `load`, and multi-line input they aren't needed. `def` and `&` are now ordinary symbols ("Undefined symbol" unless you define them). All `.l` files, the smoke and measurement inputs and the C test strings use `define` (111 replacements) and `lambda`, and the `.l` files use the `(define (name . formals) body...)` shorthand for function definitions (55 of 56; `tests/emu/smoke.l` keeps one long-form definition on purpose). Entries above written before v0.13.0 still say `def`. No change in the prelude's heap use (1,153 free blocks); the PRG is smaller because the prelude text is shorter.
 
 ## Known bugs / TODO
 - [x] NULL write on symbol-memory exhaustion (v0.1.2) — `new_symbol` and `gensym` didn't check `malloc`/`strdup`. On failure they wrote through NULL to `$0000`, which on the X16 is the RAM-bank register, so the node heap at `$A000` was switched out: garbage lists, then "Undefined symbol" with an empty name on every later line. `symbol.c` now allocates via `sym_alloc`/`sym_strdup`, which `panic("out of symbol memory")` instead. Still fatal, but no longer silent corruption.

@@ -131,14 +131,14 @@ int main(void) {
   eval_init();
 
   /* --- lambdas --- */
-  run("(def all (lambda args args))");
+  run("(define all (lambda args args))");
   expect_str("(all)", "nil");
   expect_str("(all 1)", "(1)");
   expect_str("(all 1 2 3)", "(1 2 3)");
-  run("(def tail (lambda (a . rest) rest))");
+  run("(define tail (lambda (a . rest) rest))");
   expect_str("(tail 1)", "nil");
   expect_str("(tail 1 2 3)", "(2 3)");
-  run("(def two (lambda (a b . rest) (list a b rest)))");
+  run("(define two (lambda (a b . rest) (list a b rest)))");
   expect_str("(two 1 2)", "(1 2 nil)");
   expect_str("(two 1 2 3 4)", "(1 2 (3 4))");
   expect_err("(two 1)", et_arity);
@@ -146,24 +146,24 @@ int main(void) {
   /* rest args are evaluated like any others */
   expect_str("(tail 0 (+ 1 1) (+ 2 2))", "(2 4)");
   /* fixed-arity functions are unchanged */
-  run("(def fixed (lambda (a b) (+ a b)))");
+  run("(define fixed (lambda (a b) (+ a b)))");
   expect_str("(fixed 1 2)", "3");
   expect_err("(fixed 1)", et_arity);
   expect_err("(fixed 1 2 3)", et_arity);
   /* anonymous variadic lambda in operator position */
   expect_str("((lambda (x . ys) (cons x ys)) 1 2 3)", "(1 2 3)");
   /* a variadic sum, recursing through the rest list */
-  run("(def sum (lambda xs (if (car xs) (+ (car xs) (apply-sum (cdr xs))) 0)))");
-  run("(def apply-sum (lambda (l) (if (car l) (+ (car l) (apply-sum (cdr l))) 0)))");
+  run("(define sum (lambda xs (if (car xs) (+ (car xs) (apply-sum (cdr xs))) 0)))");
+  run("(define apply-sum (lambda (l) (if (car l) (+ (car l) (apply-sum (cdr l))) 0)))");
   expect_str("(sum 1 2 3 4 5)", "15");
   /* a malformed formals list */
-  run("(def bad (lambda (a . 5) a))");
+  run("(define bad (lambda (a . 5) a))");
   expect_err("(bad 1)", et_syntax);
 
   /* --- macros --- */
   run("(defmacro when (c . body) `(if ,c (begin ,@body)))");
   run("(defmacro unless (c . body) `(if ,c (void) (begin ,@body)))");
-  run("(def x 0)");
+  run("(define x 0)");
   expect_str("(when true (set! x 1) (set! x (+ x 1)) x)", "2");
   expect_unspecified("(when nil (set! x 99))");
   expect_str("x", "2");                 /* the false branch didn't run */
@@ -172,11 +172,11 @@ int main(void) {
   expect_str("x", "10");
   expect_err("(when)", et_arity);       /* c is required */
   /* when in tail position of a loop: TCO through the macro and begin */
-  run("(def loop (lambda (n) (when (> n 0) (set! x n) (loop (- n 1)))))");
+  run("(define loop (lambda (n) (when (> n 0) (set! x n) (loop (- n 1)))))");
   expect_unspecified("(loop 3000)");
   expect_str("x", "1");
   /* heavy expansion churn survives GC */
-  run("(def g (lambda (n acc) (if (> n 0) (when true (g (- n 1) (+ acc 2))) acc)))");
+  run("(define g (lambda (n acc) (if (> n 0) (when true (g (- n 1) (+ acc 2))) acc)))");
   expect_str("(g 4000 0)", "8000");
 
   printf("\n%s (%d failure%s)\n", failures ? "FAILURES" : "ALL PASS",

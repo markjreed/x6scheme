@@ -103,15 +103,15 @@ int main(void) {
   load_builtins(g_env);
   eval_init();
 
-  run("(def x 5)");
-  run("(def l '(1 2 3))");
+  run("(define x 5)");
+  run("(define l '(1 2 3))");
   /* compound operators and the dotted-pair reader (needed below) */
   expect_int("((lambda (n) (+ n 1)) 41)", 42);
   expect_int("(((lambda (a) (lambda (b) (+ a b))) 3) 4)", 7);
   expect_str("'(1 . 2)", "(1 . 2)");
   expect_str("'(1 2 . 3)", "(1 2 . 3)");
   /* anonymous closure in a tail loop survives GC (it is only rooted by eval) */
-  run("(def spin (lambda (n) (if (> n 0) ((lambda (m) (spin m)) (- n 1)) 0)))");
+  run("(define spin (lambda (n) (if (> n 0) ((lambda (m) (spin m)) (- n 1)) 0)))");
   expect_int("(spin 3000)", 0);
   /* reader shortcuts */
   expect_str("'`(a ,b ,@c)", "(quasiquote (a (unquote b) (unquote-splicing c)))");
@@ -136,19 +136,19 @@ int main(void) {
   expect_str("`(,@l ,@l)", "(1 2 3 1 2 3)");
   expect_str("`(1 ,(+ x 1) ,@(list 7 8) 9)", "(1 6 7 8 9)");
   /* splicing the last element must not disturb the spliced list */
-  run("(def m `(0 ,@l))");
+  run("(define m `(0 ,@l))");
   expect_str("l", "(1 2 3)");
   expect_str("m", "(0 1 2 3)");
   /* non-last splices are copied, so l is unchanged after appending */
-  run("(def m2 `(,@l 4))");
+  run("(define m2 `(,@l 4))");
   expect_str("l", "(1 2 3)");
   /* dotted tail */
   expect_str("`(a . ,x)", "(a . 5)");
   expect_str("`(a b . ,l)", "(a b 1 2 3)");
   /* unchanged templates are shared, not copied */
-  run("(def tmpl (lambda () `(a b c)))");
+  run("(define tmpl (lambda () `(a b c)))");
   expect_str("(eq? (tmpl) (tmpl))", "#t");
-  run("(def tmpl2 (lambda () `(a (b c) ,x)))");
+  run("(define tmpl2 (lambda () `(a (b c) ,x)))");
   expect_str("(eq? (car (cdr (tmpl2))) (car (cdr (tmpl2))))", "#t");
   /* errors */
   expect_err("`(,@x)", et_type);
@@ -156,23 +156,23 @@ int main(void) {
   expect_err("`(a (unquote 1 2))", et_arity);
   expect_err("`(a ,y-undefined)", et_undefined);
   /* gensym */
-  run("(def g1 (gensym))");
-  run("(def g2 (gensym))");
+  run("(define g1 (gensym))");
+  run("(define g2 (gensym))");
   expect_str("(eq? g1 g2)", "nil");
   expect_str("(eq? g1 g1)", "#t");
   expect_str("g1", "#:g1");
   expect_str("(eq? g1 '#:g1)", "nil");   /* uninterned: no typed symbol matches */
   /* a gensym-based macro: no variable capture */
   run("(defmacro swap! (a b) ((lambda (tmp) `((lambda (,tmp) (set! ,a ,b) (set! ,b ,tmp)) ,a)) (gensym)))");
-  run("(def p 1)"); run("(def q 2)");
+  run("(define p 1)"); run("(define q 2)");
   run("(swap! p q)");
   expect_str("(list p q)", "(2 1)");
-  run("(def tmp 10)"); run("(def r 20)");
+  run("(define tmp 10)"); run("(define r 20)");
   run("(swap! tmp r)");              /* would break if the macro used a plain 'tmp' */
   expect_str("(list tmp r)", "(20 10)");
   /* quasiquote macro in a tail loop (expansion + GC churn) */
   run("(defmacro my-when (c body) `(if ,c ,body nil))");
-  run("(def count (lambda (n acc) (if (> n 0) (my-when true (count (- n 1) (+ acc 1))) acc)))");
+  run("(define count (lambda (n acc) (if (> n 0) (my-when true (count (- n 1) (+ acc 1))) acc)))");
   expect_int("(count 3000 0)", 3000);
   printf("\n%s (%d failure%s)\n", failures ? "FAILURES" : "ALL PASS",
          failures, failures == 1 ? "" : "s");

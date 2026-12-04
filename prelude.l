@@ -11,23 +11,23 @@
 ; Comments start with ';' and run to end of line.
 
 ; --- list accessors beyond car/cdr ---
-(def before (free))
-(def caar   (lambda (l) (car (car l))))
-(def cadr   (lambda (l) (car (cdr l))))
-(def cdar   (lambda (l) (cdr (car l))))
-(def cddr   (lambda (l) (cdr (cdr l))))
-(def caddr  (lambda (l) (car (cdr (cdr l)))))
+(define before (free))
+(define (caar l) (car (car l)))
+(define (cadr l) (car (cdr l)))
+(define (cdar l) (cdr (car l)))
+(define (cddr l) (cdr (cdr l)))
+(define (caddr l) (car (cdr (cdr l))))
 
-(def first  (lambda (l) (car l)))
-(def second (lambda (l) (cadr l)))
-(def third  (lambda (l) (caddr l)))
-(def rest   (lambda (l) (cdr l)))
+(define (first l) (car l))
+(define (second l) (cadr l))
+(define (third l) (caddr l))
+(define (rest l) (cdr l))
 
 ; --- predicates ---
-(def not  (lambda (x) (if x nil true)))
-(def zero?     (lambda (n) (= n 0)))
-(def positive? (lambda (n) (> n 0)))
-(def negative? (lambda (n) (< n 0)))
+(define (not x) (if x nil true))
+(define (zero? n) (= n 0))
+(define (positive? n) (> n 0))
+(define (negative? n) (< n 0))
 
 ; --- control macros ---
 ; (when test body...) and (unless test body...) run the body forms in order
@@ -44,55 +44,50 @@
   `((lambda ,(map car bindings) ,@body) ,@(map cadr bindings)))
 ;
 ; --- small arithmetic helpers ---
-(def inc (lambda (n) (+ n 1)))
-(def dec (lambda (n) (- n 1)))
+(define (inc n) (+ n 1))
+(define (dec n) (- n 1))
 
 ; --- list algorithms ---
-(def reverse
-  (lambda (l)
-          (if (nil? l)
-              nil
-              (append (reverse (cdr l)) (cons (car l) nil)))))
+(define (reverse l)
+  (if (nil? l)
+      nil
+      (append (reverse (cdr l)) (cons (car l) nil))))
 
-(def append
-  (lambda (a b)
-          (if (nil? a)
-              b
-              (cons (car a) (append (cdr a) b)))))
+(define (append a b)
+  (if (nil? a)
+      b
+      (cons (car a) (append (cdr a) b))))
 
-(def map
-  (lambda (f l)
-          (if (nil? l)
-              nil
-              (cons (f (car l)) (map f (cdr l))))))
+(define (map f l)
+  (if (nil? l)
+      nil
+      (cons (f (car l)) (map f (cdr l)))))
 
-(def filter
-  (lambda (pred l)
-          (if (nil? l)
-              nil
-              (if (pred (car l))
-                  (cons (car l) (filter pred (cdr l)))
-                  (filter pred (cdr l))))))
+(define (filter pred l)
+  (if (nil? l)
+      nil
+      (if (pred (car l))
+          (cons (car l) (filter pred (cdr l)))
+          (filter pred (cdr l)))))
 
-(def foldl
-  (lambda (f acc l)
-          (if (nil? l)
-              acc
-              (foldl f (f acc (car l)) (cdr l)))))
+(define (foldl f acc l)
+  (if (nil? l)
+      acc
+      (foldl f (f acc (car l)) (cdr l))))
 
-(def list-ref (lambda (l n) (if (= n 0) (car l) (list-ref (cdr l) (- n 1)))))
+(define (list-ref l n) (if (= n 0) (car l) (list-ref (cdr l) (- n 1))))
 ; my fingers know common lisp better...
-(def nth (lambda (n l) (list-ref l n)))
+(define (nth n l) (list-ref l n))
 
 ; (Trimmed from the prelude to save heap: member, cadddr, foldr.
 ;  Re-add if needed — they cost ~15-40 heap blocks each.)
-(def even? (lambda (n) (zero? (remainder n 2))))
-(def odd? (lambda (n) (not (even? n))))
-(def fib (lambda (n)
-                 (if (< n 0)
-                     (if (even? n) (- (fib (- n))) (fib (- n)))
-                     (if (< n 2) n
-                         (+ (fib (- n 1)) (fib (- n 2)))))))
+(define (even? n) (zero? (remainder n 2)))
+(define (odd? n) (not (even? n)))
+(define (fib n)
+  (if (< n 0)
+      (if (even? n) (- (fib (- n))) (fib (- n)))
+      (if (< n 2) n
+          (+ (fib (- n 1)) (fib (- n 2))))))
 
-(def poweroff (lambda () (sys $FEC9 $00 $42 $01)))
-(def cls (lambda () (void (sys $FFD2 147))))
+(define (poweroff) (sys $FEC9 $00 $42 $01))
+(define (cls) (void (sys $FFD2 147)))

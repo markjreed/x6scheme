@@ -75,13 +75,13 @@ int main(void) {
   expect_int("(begin 10 20 (+ 5 5))", 10);  /* last is evaluated */
 
   /* ordering + side effects: later set! wins, begin returns last value */
-  run("(def x 0)");
+  run("(define x 0)");
   expect_int("(begin (set! x 1) (set! x 2) x)", 2);
   expect_int("x", 2);  /* side effects persisted */
 
   /* begin as a lambda body via multiple forms is already supported;
      begin lets us sequence inside a single-expression context like if */
-  run("(def y 0)");
+  run("(define y 0)");
   expect_int("(if true (begin (set! y 7) y) 0)", 7);
   expect_int("y", 7);
 

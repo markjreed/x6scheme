@@ -52,7 +52,7 @@ $9FB5
 ((lambda (n) (+ n 1)) 41)
 (when (> 2 1) 'a 'b)
 (list (and) (and 1 2) (and 1 nil 3) (or) (or nil 7) (or nil nil))
-(def z 0)
+(define z 0)
 (list (and nil (set! z 1)) (or 1 (set! z 2)) z)
 (cond ((> 1 2) 'a) ((< 1 2) 'b) (else 'c))
 (cond (nil 1) (else 'c))
@@ -63,8 +63,8 @@ $9FB5
 (let ((p 10)) (let ((p 20) (r p)) (list p r)))
 (qq-test 5 '(1 2))
 `(a ,(+ 1 2) ,@'(4 5))
-(def p 1)
-(def q 2)
+(define p 1)
+(define q 2)
 (swap! p q)
 (list p q)
 (count-args 1 2 3)
@@ -91,7 +91,7 @@ undefined-thing
 .. 2)
 (display 'once) (+ 1
 .. 2)
-(def n 0)
+(define n 0)
 (set! n (+ n 1)) (list n
 .. n)
 ; input buffer (256 bytes): a 3-line entry fits, a 4-line one doesn't
@@ -103,6 +103,9 @@ undefined-thing
 .. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff
 .. aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff))
 (+ 1 1)
+; def and & were removed: define and lambda only
+(def zz 1)
+((& (x) x) 5)
 ; removed builtins (color is in textio.l)
 (clear)
 (color 1)

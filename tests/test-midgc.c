@@ -51,12 +51,12 @@ int main(void){
   g_env=make_env(nil); gc_set_base(g_env); load_builtins(g_env); eval_init();
 
   /* build an N-element list, no GC between -- this is ONE expression */
-  run("(def build (lambda (n) (if (= n 0) nil (cons n (build (- n 1))))))");
-  run("(def len (lambda (l) (if (nil? l) 0 (+ 1 (len (cdr l))))))");
+  run("(define build (lambda (n) (if (= n 0) nil (cons n (build (- n 1))))))");
+  run("(define len (lambda (l) (if (nil? l) 0 (+ 1 (len (cdr l))))))");
   /* repeatedly build-and-measure within single expressions, discarding
      results so each build's garbage must be reclaimed mid-stream.
      This is the pattern that used to OOM. */
-  run("(def churn (lambda (n reps) (if (= reps 0) 42 (begin (build n) (churn n (- reps 1))))))");
+  run("(define churn (lambda (n reps) (if (= reps 0) 42 (begin (build n) (churn n (- reps 1))))))");
 
   gc(g_env);
   printf("heap before churn: %d blocks\n", blocks_available());

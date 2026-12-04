@@ -18,10 +18,8 @@ node_t *_undefined_symbol;
 /* Pre-interned special-form symbols for fast pointer-comparison dispatch. */
 static symbol_t *sym_quote;
 static symbol_t *sym_define;
-static symbol_t *sym_def;
 static symbol_t *sym_set;
 static symbol_t *sym_lambda;
-static symbol_t *sym_amp;
 static symbol_t *sym_if;
 static symbol_t *sym_begin;
 static symbol_t *sym_defmacro;
@@ -45,10 +43,8 @@ static symbol_t *special(const char *name) {
 void eval_init(void) {
   sym_quote  = special("quote");
   sym_define = special("define");
-  sym_def    = special("def");
   sym_set    = special("set!");
   sym_lambda = special("lambda");
-  sym_amp    = special("&");
   sym_if     = special("if");
   sym_begin  = special("begin");
   sym_defmacro = special("defmacro");
@@ -512,7 +508,7 @@ top:
     }
     return car(args);
 
-  } else if (opsym == sym_define || opsym == sym_def) {
+  } else if (opsym == sym_define) {
     /* (define name value), or the function shorthand
        (define (name . formals) body...) = (define name (lambda formals body...)),
        which also allows rest parameters: (define (f a . rest) ...). */
@@ -569,7 +565,7 @@ top:
     }
     return result;
 
-  } else if (opsym == sym_lambda || opsym == sym_amp) {
+  } else if (opsym == sym_lambda) {
     if (!listp(args) || nilp(args) || nilp(cdr(args))) {
 #ifdef DEBUG
       printf("arity error %s:%d", __FILE__, __LINE__);

@@ -166,7 +166,7 @@ int main(void) {
 
   /* and/or/cond (special forms in eval.c) */
   /* and: left to right, stops at the first false value */
-  run(env, "(def z 0)");
+  run(env, "(define z 0)");
   expect_sym (env, "(and)", "#t");
   expect_int (env, "(and 5)", 5);
   expect_int (env, "(and 1 2 3)", 3);
@@ -180,14 +180,14 @@ int main(void) {
   expect_nil (env, "(or nil nil)");
   expect_int (env, "(or 1 (set! z 99))", 1);
   expect_int (env, "z", 0);                       /* not evaluated */
-  run(env, "(def k 0)");
+  run(env, "(define k 0)");
   expect_int (env, "(or (begin (set! k (+ k 1)) k) 9)", 1);
   expect_int (env, "k", 1);                       /* evaluated once */
   expect_int (env, "(or nil (and 1 2))", 2);
   /* or doesn't capture the caller's variables (the macro version used a
      helper with parameters x and more) */
-  run(env, "(def x 'mine)");
-  run(env, "(def more 'theirs)");
+  run(env, "(define x 'mine)");
+  run(env, "(define more 'theirs)");
   expect_sym (env, "(or nil x)", "mine");
   expect_sym (env, "(or nil more)", "theirs");
   expect_int (env, "((lambda (x more) (or nil (+ x more))) 1 2)", 3);
@@ -204,42 +204,42 @@ int main(void) {
   expect_int (env, "(cond (true 1) ((set! z 99) 2))", 1);
   expect_int (env, "z", 0);                       /* later tests skipped */
   /* tail calls through each macro: deep loops, constant stack */
-  run(env, "(def cl (lambda (n) (cond ((= n 0) 'done) (else (cl (- n 1))))))");
+  run(env, "(define cl (lambda (n) (cond ((= n 0) 'done) (else (cl (- n 1))))))");
   expect_sym (env, "(cl 3000)", "done");
-  run(env, "(def ol (lambda (n) (or (= n 0) (ol (- n 1)))))");
+  run(env, "(define ol (lambda (n) (or (= n 0) (ol (- n 1)))))");
   expect_sym (env, "(ol 3000)", "#t");
-  run(env, "(def al (lambda (n) (and true (if (= n 0) 'ok (al (- n 1))))))");
+  run(env, "(define al (lambda (n) (and true (if (= n 0) 'ok (al (- n 1))))))");
   expect_sym (env, "(al 3000)", "ok");
   /* list-ref (R7RS order: list, then index) */
   expect_int (env, "(list-ref '(10 20 30) 0)", 10);
   expect_int (env, "(list-ref '(10 20 30) 2)", 30);
   expect_nil (env, "(list-ref '(10 20 30) 3)");        /* past the end */
-  run(env, "(def mklist (lambda (n acc) (if (= n 0) acc (mklist (- n 1) (cons n acc)))))");
+  run(env, "(define mklist (lambda (n acc) (if (= n 0) acc (mklist (- n 1) (cons n acc)))))");
   expect_int (env, "(list-ref (mklist 500 nil) 499)", 500);  /* tail recursion */
   /* nth: a macro for (list-ref list n) with the index first */
   expect_int (env, "(nth 0 '(10 20 30))", 10);
   expect_int (env, "(nth 2 '(10 20 30))", 30);
   expect_nil (env, "(nth 3 '(10 20 30))");             /* past the end */
-  run(env, "(def nth-site (lambda (i) (nth i '(a b c))))");
+  run(env, "(define nth-site (lambda (i) (nth i '(a b c))))");
   expect_sym (env, "(nth-site 1)", "b");                /* inside a lambda */
   expect_sym (env, "(nth-site 2)", "c");                /* displaced site */
   /* let (a prelude macro) */
   expect_int (env, "(let ((x 1) (y 2)) (+ x y))", 3);
   expect_int (env, "(let () 5)", 5);
-  run(env, "(def lx 10)");
+  run(env, "(define lx 10)");
   expect_int (env, "(let ((lx 1) (ly lx)) ly)", 10);   /* inits use outer env */
   expect_int (env, "lx", 10);                          /* outer lx unchanged */
   expect_int (env, "(let ((a 1)) (set! a (+ a 1)) a)", 2);  /* body forms */
   expect_int (env, "(let ((a 1)) (let ((b (+ a 1))) (+ a b)))", 3);
-  run(env, "(def mk (lambda (n) (let ((m (* n 2))) (lambda () m))))");
+  run(env, "(define mk (lambda (n) (let ((m (* n 2))) (lambda () m))))");
   expect_int (env, "((mk 4))", 8);                     /* closure over a let */
   expect_int (env, "((mk 5))", 10);                    /* same site, new values */
-  run(env, "(def lp (lambda (n) (if (= n 0) 'done (let ((m (- n 1))) (lp m)))))");
+  run(env, "(define lp (lambda (n) (if (= n 0) 'done (let ((m (- n 1))) (lp m)))))");
   expect_sym (env, "(lp 3000)", "done");               /* tail call through let */
   /* define shorthand: (define (name . formals) body...) */
   expect_sym (env, "(define (sq2 x) (* x x))", "sq2");     /* returns the name */
   expect_int (env, "(sq2 5)", 25);
-  run(env, "(def (add3 a b c) (+ a b c))");               /* def works too */
+  run(env, "(define (add3 a b c) (+ a b c))");               /* def works too */
   expect_int (env, "(add3 1 2 3)", 6);
   run(env, "(define (fact n) (if (= n 0) 1 (* n (fact (- n 1)))))");
   expect_int (env, "(fact 7)", 5040);                      /* recursion */
@@ -258,7 +258,7 @@ int main(void) {
   expect_err (env, "(define (1 x) x)", et_type);           /* bad name */
   expect_err (env, "(define v 1 2)", et_arity);            /* plain form: 2 args */
   /* user-defined function still works alongside prelude */
-  run(env, "(def sq (lambda (x) (* x x)))");
+  run(env, "(define sq (lambda (x) (* x x)))");
   expect_int (env, "(sq 9)", 81);
   expect_int (env, "(foldl + 0 (map sq '(1 2 3)))", 14);
 

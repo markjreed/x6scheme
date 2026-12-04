@@ -90,7 +90,7 @@ $9FB5
 => b
 (list (and) (and 1 2) (and 1 nil 3) (or) (or nil 7) (or nil nil))
 => (#t 2 nil nil 7 nil)
-(def z 0)
+(define z 0)
 => z
 (list (and nil (set! z 1)) (or 1 (set! z 2)) z)
 => (nil 1 0)
@@ -110,9 +110,9 @@ $9FB5
 => (a 5 1 2 b . 5)
 `(a ,(+ 1 2) ,@'(4 5))
 => (a 3 4 5)
-(def p 1)
+(define p 1)
 => p
-(def q 2)
+(define q 2)
 => q
 (swap! p q)
 => 2
@@ -157,7 +157,7 @@ undefined-thing
 => once
 => .. 
 => 3
-(def n 0)
+(define n 0)
 => n
 (set! n (+ n 1)) (list n
 .. n)
@@ -179,6 +179,10 @@ undefined-thing
 => Input too long
 (+ 1 1)
 => 2
+(def zz 1)
+=> Undefined symbol: def
+((& (x) x) 5)
+=> Undefined symbol: &
 (clear)
 => Undefined symbol: clear
 (color 1)

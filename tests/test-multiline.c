@@ -33,7 +33,7 @@ void load_builtins(node_t *env) { (void)env; }
    and reset between scenarios in main via multiple passes. For simplicity
    this harness runs ONE scenario; set via argv or edit `lines`. */
 static const char *lines[] = {
-  "(def square",
+  "(define square",
   "  (lambda (x)",
   "    (* x x)))",
   NULL
