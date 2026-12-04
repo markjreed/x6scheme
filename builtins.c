@@ -19,9 +19,6 @@
 #endif
 
 /* KERNAL color control codes, indexed by color number 0-15. */
-static char colors[] = {144, 5,   28,  159, 156, 30,  31,  158,
-                        129, 149, 150, 151, 152, 153, 154, 155};
-
 node_t *true;
 
 node_t *builtin_asc(node_t *args) {
@@ -77,75 +74,16 @@ node_t *builtin_void(node_t *args) {
   return unspecified;
 }
 
-node_t *builtin_clear(node_t *args) {
-  if (!check_args(args, ""))   /* no arguments */
-    return NULL;
-  chrout(147);
-  return make_integer_node(147);
-}
-
-node_t *builtin_color(node_t *args) {
-  int8_t fg, bg;
-  if (!check_args(args, "i?i"))   /* one or two integers */
-    return NULL;
-  fg = car(args)->value.integer;
-  if (fg < 0 || fg > 15) {
-    _eval_error = et_range;
-    return NULL;
-  }
-  if (!nilp(cdr(args))) {
-    bg = cadr(args)->value.integer;
-    if (bg < 0 || bg > 15) {
-      _eval_error = et_range;
-      return NULL;
-    }
-#if defined(__CX16__)
-    chrout(colors[bg]);
-    chrout(0x01);
-#else
-    *((char *)53281L) = bg;
-#endif
-  }
-  chrout(colors[fg]);
-  return unspecified;
-}
-
 #ifndef X6_VERSION
 #define X6_VERSION "unknown"
 #endif
 
-/* (version) => (major minor patch), e.g. (0 0 3). The full version string
-   (which may carry a git "-N-gHASH-dirty" suffix) is shown in the banner. */
+/* (version) => the version as a symbol, e.g. |0.11.1| (or with a git
+   suffix such as |0.11.1-2-gabc1234-dirty| for an untagged build). */
 node_t *builtin_version(node_t *args) {
-  const char *p = X6_VERSION;
-  integer_t part[3];
-  signed char i;
-  char n = 0;
-  node_t *list = nil;
-  node_t *num, *next;
   if (!check_args(args, ""))   /* no arguments */
     return NULL;
-  part[0] = part[1] = part[2] = 0;
-  while (n < 3 && *p >= '0' && *p <= '9') {
-    while (*p >= '0' && *p <= '9')
-      part[(int)n] = part[(int)n] * 10 + (*p++ - '0');
-    n++;
-    if (*p != '.')
-      break;
-    p++;
-  }
-  /* Build back to front, rooting the partial list and the new integer
-     across each allocation so an emergency GC can't sweep them. */
-  for (i = 2; i >= 0; --i) {
-    gc_push_root(list);
-    num = make_integer_node(part[(int)i]);
-    gc_push_root(num);
-    next = cons(num, list);
-    gc_pop_root();
-    gc_pop_root();
-    list = next;
-  }
-  return list;
+  return make_symbol_node(X6_VERSION);
 }
 
 /* (gensym) => a fresh uninterned symbol, for macro temporaries. */
@@ -282,7 +220,11 @@ node_t *builtin_implode(node_t *args) {
 }
 
 node_t *builtin_banner(node_t *args) {
-  builtin_color(cons(make_integer_node(1), cons(make_integer_node(0), nil)));
+  /* Black background, white text: PETSCII 144 (black), then 1 (swap
+     foreground and background), then 5 (white). (color) is in textio.l. */
+  chrout(144);
+  chrout(1);
+  chrout(5);
   chrout(147);
   putln("\nWelcome to Commander X6-Scheme " X6_VERSION ".");
   putln("Type (exit) to reboot to BASIC.\n");
@@ -1051,10 +993,6 @@ node_t *builtin_arithmetic_shift(node_t *args) {
   return make_integer_node(result);
 }
 
-node_t *builtin_total_symbol_size(node_t *dummy) {
-  node_t *result = dummy;
-  return make_integer_node(total_symbol_size());
-}
 /*
  * Builtin registration table.
  *
@@ -1098,8 +1036,6 @@ static const builtin_reg_t builtin_table[] = {
   { "car", builtin_car },
   { "cdr", builtin_cdr },
   { "char->integer", builtin_asc },
-  { "clear", builtin_clear },
-  { "color", builtin_color },
   { "cons", builtin_cons },
   { "write-char", builtin_chrout },
   { "display", builtin_display },

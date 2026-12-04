@@ -25,6 +25,10 @@
 => Wrong number of arguments
 (* 300 300)
 => Value out of range
+(list (abs -7) (abs 7) (abs 0))
+=> (7 7 0)
+(abs -32768)
+=> Value out of range
 (+ 32767 1)
 => Value out of range
 $9FB5
@@ -151,3 +155,20 @@ undefined-thing
 .. n)
 => .. 
 => (1 1)
+(clear)
+=> Undefined symbol: clear
+(color 1)
+=> Undefined symbol: color
+(eq? (version) (version))
+=> #t
+(load 'textio.l)
+(nth 1 *color-to-charcode*)
+=> 5
+(begin (plot 5 3) (let ((c (get-cursor))) (cls) c))
+=> \X93(3 5)
+(begin (plot 7 2) (let ((c (list (get-row) (get-column)))) (cls) c))
+=> \X93(2 7)
+(screen-size)
+=> (80 60)
+(list (width) (height))
+=> (80 60)

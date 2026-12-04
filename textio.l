@@ -6,11 +6,11 @@
 (define *default-height* 60)
 (define *color-to-charcode* 
     '($90 $05 $1c $9f $9c $1e $1f $9e $81 $95 $96 $97 $98 $99 $9a $9b))
-(define bell (lambda () (write-character 7)))
+(define bell (lambda () (write-char 7)))
 (define plot (lambda (col row) (sys $FFF0 0 row col 0)))
-(define get-cursor (lambda () 
-    ((lambda (results) (cons (cadr results) (caddr results))) 
-          (sys $FFF0 0 0 0 1))))
+; (get-cursor) => (row column); PLOT with carry set returns them in X, Y
+(define get-cursor (lambda ()
+    (let ((r (sys $FFF0 0 0 0 1))) (list (cadr r) (caddr r)))))
 (define get-row (lambda () (car (get-cursor))))
 (define get-column (lambda () (cadr (get-cursor))))
 (define set-column (lambda (col) (sys $FFF0 0 (get-row) col 0)))
@@ -24,8 +24,9 @@
 (define petscii-graphics (lambda() (petscii) (write-char $8e)))
 (define petscii-text (lambda() (petscii) (write-char $0e)))
 (define iso (lambda() (write-char $0f)))
-(define screen-size (lambda() 
-    ((lambda (r) (cons (cadr r) (list (cddr r))))(sys $FFED))))
+; (screen-size) => (columns rows); SCREEN returns them in X, Y
+(define screen-size (lambda()
+    (let ((r (sys $FFED))) (list (cadr r) (caddr r)))))
 (define width (lambda() (cadr (sys $FFED))))
 (define height (lambda() (caddr (sys $FFED))))
 (define waitkey (lambda() 

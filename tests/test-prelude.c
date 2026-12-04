@@ -199,6 +199,10 @@ int main(void) {
   expect_sym (env, "(ol 3000)", "#t");
   run(env, "(def al (lambda (n) (and true (if (= n 0) 'ok (al (- n 1))))))");
   expect_sym (env, "(al 3000)", "ok");
+  /* nth */
+  expect_int (env, "(nth 0 '(10 20 30))", 10);
+  expect_int (env, "(nth 2 '(10 20 30))", 30);
+  expect_nil (env, "(nth 3 '(10 20 30))");             /* past the end */
   /* let (a prelude macro) */
   expect_int (env, "(let ((x 1) (y 2)) (+ x y))", 3);
   expect_int (env, "(let () 5)", 5);

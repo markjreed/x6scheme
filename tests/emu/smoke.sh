@@ -11,7 +11,7 @@
 . tests/emu/lib.sh
 mkdir -p "$EMU_OUT"
 
-emu_run smoke tests/emu/smoke.in '(poweroff)' tests/emu/smoke.l
+emu_run smoke tests/emu/smoke.in '(poweroff)' tests/emu/smoke.l textio.l
 emu_transcript smoke tests/emu/smoke.in > "$EMU_OUT/smoke.actual"
 
 if [ "$1" = "-u" ]; then

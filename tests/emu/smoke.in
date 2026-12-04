@@ -16,6 +16,8 @@
 (quotient 7 0)
 (quotient 7)
 (* 300 300)
+(list (abs -7) (abs 7) (abs 0))
+(abs -32768)
 (+ 32767 1)
 $9FB5
 (list (< 1 2) (> 1 2) (= 3 3))
@@ -88,3 +90,17 @@ undefined-thing
 (def n 0)
 (set! n (+ n 1)) (list n
 .. n)
+; removed builtins (color is in textio.l)
+(clear)
+(color 1)
+(eq? (version) (version))
+; textio.l (loaded last: it defines color)
+(load 'textio.l)
+(nth 1 *color-to-charcode*)
+; plot moves the cursor onto rows that still hold earlier output, and the
+; screen editor would read that text back as part of the next input line,
+; so each plot test clears the screen after reading the position.
+(begin (plot 5 3) (let ((c (get-cursor))) (cls) c))
+(begin (plot 7 2) (let ((c (list (get-row) (get-column)))) (cls) c))
+(screen-size)
+(list (width) (height))
