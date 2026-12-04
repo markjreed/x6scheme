@@ -15,6 +15,7 @@
 X16EMU=${X16EMU:-x16emu}
 EMU_OUT=tests/emu/out
 EMU_TIMEOUT=${EMU_TIMEOUT:-300}   # safety net only; runs end with poweroff
+EMU_FLAGS=${EMU_FLAGS:-}          # extra x16emu options, e.g. -rtc
 
 # emu_run NAME INPUT TRAILER [FILE ...]
 #   NAME     base name for tests/emu/out/NAME.{bas,raw}
@@ -37,10 +38,10 @@ emu_run() {
     echo "$trailer"
   } > "$EMU_OUT/$name.bas"
   if command -v timeout > /dev/null 2>&1; then
-    timeout "$EMU_TIMEOUT" "$X16EMU" -fsroot "$root" -bas "$EMU_OUT/$name.bas" \
+    timeout "$EMU_TIMEOUT" "$X16EMU" $EMU_FLAGS -fsroot "$root" -bas "$EMU_OUT/$name.bas" \
       -echo -warp > "$EMU_OUT/$name.raw" 2>&1
   else
-    "$X16EMU" -fsroot "$root" -bas "$EMU_OUT/$name.bas" \
+    "$X16EMU" $EMU_FLAGS -fsroot "$root" -bas "$EMU_OUT/$name.bas" \
       -echo -warp > "$EMU_OUT/$name.raw" 2>&1
   fi
 }

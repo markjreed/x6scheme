@@ -32,6 +32,13 @@ v0.7.0; item 5 in v0.8.1; parts of item 4 in v0.8.2):
      single) so nodes stay 5 bytes; unpack into a 5-byte temp with a zero
      low byte before each call. Full precision would need 6-byte nodes and
      cut the heap to 1,365 blocks.
+   - Precision check before choosing: a 24-bit mantissa holds integers
+     exactly only up to 16,777,216. A current Unix-style timestamp
+     (~1.76e9) then has a resolution of 128 seconds, so `current-second`
+     (below) would be up to about a minute off. The full 5-byte format
+     (32-bit mantissa) resolves whole seconds. Decide between 4-byte
+     floats (5-byte nodes, more heap) and 5-byte floats (6-byte nodes,
+     1,365 blocks), or another representation for timestamps.
    - Zero page: the math library uses `$A9-$D3`; cc65 uses `$22-$3B` here.
    - Reading: avoid `VAL_1` (needs BASIC's zero page). Build the value with
      `ZEROFC`, then `MUL10` + `FINLOG` per digit, `DIV10` per decimal
@@ -198,6 +205,8 @@ Testing setup (on any machine):
 - [ ] Run the 5-byte-block build in the emulator over a longer session. The original note said only a compile and a `sizeof(block_t)==5` check were done; the later emulator runs of the macro/quasiquote work are not recorded here.
 - [ ] Named `let`: `(let loop ((i 0) ...) body...)` binds `loop` to a procedure over the variables, then calls it with the inits; the usual way to write a loop. Could be part of the `let` macro (a symbol where the bindings go selects it), expanding to `((lambda () (define loop (lambda (i ...) body...)) (loop 0 ...)))`; `define` inside a body binds in that frame.
 - [ ] `let*`: like `let`, but each init sees the earlier bindings. A prelude macro expanding to nested `let`s.
+- [x] `time.l` — a library with `(current-date)`: the KERNAL's `clock_get_date_time` (`$FF50`) as a list `(year month day hour minute second)`, a naive local time (lists stand in for records). The smoke test loads it with the emulator's `-rtc` option (the clock otherwise reads 2000-01-01 00:00:00) and checks the shape and ranges of the result (`date-ok?` in `tests/emu/smoke.l`). `tests/emu/lib.sh` takes extra emulator options in `EMU_FLAGS`.
+- [ ] `current-second` (waits for floats) — R7RS: an inexact number of seconds since 1970-01-01 TAI. Plan: take `(current-date)` from `time.l` (`(year month day hour minute second)` from the KERNAL's `clock_get_date_time` at `$FF50`, registers r0-r2), convert the date to days since 1970-01-01 with Howard Hinnant's days-from-civil algorithm, then `days * 86400 + hour * 3600 + minute * 60 + second`, plus 37 (TAI - UTC since 2017; correct as long as the clock isn't set to before then). The X16 clock is a naive local time with no zone or daylight-saving information, so it is treated as UTC. Blocked by 16-bit integers: the timestamp (~1.76e9), seconds in a day (86,399) and Hinnant's intermediate day-of-era value (up to 146,096) are all out of range. See the precision note under floats: a 4-byte float only resolves the timestamp to 128 seconds.
 - [ ] `split`: a library function (e.g. in a `strings.l`) that splits a symbol at a separator character, built on `explode` and `implode`, so `(split (version) '|.|)` gives `(0 11 3)` (`implode` returns integers for digit strings). Needed now that `(version)` returns a symbol.
 - [x] `version.txt` updated to match the latest tag (0.1.2). Consider generating it from the tag in a release step so it can't drift again.
 

@@ -195,6 +195,11 @@ undefined-thing
 => Undefined symbol: color
 (eq? (version) (version))
 => #t
+(load 'time.l)
+(date-ok? (current-date))
+=> #t
+(date-ok? '(2026 13 1 0 0 0))
+=> nil
 (load 'textio.l)
 (nth 1 *color-to-charcode*)
 => 5
