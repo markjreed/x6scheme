@@ -61,6 +61,9 @@ error_t eval_error() { return _eval_error; }
 
 node_t *undefined_symbol() { return _undefined_symbol; }
 
+/* Hot path: inline more (what -Oi does for the whole file). eval.c is
+   compiled with -O; only these functions get the larger code size. */
+#pragma codesize(push, 200)
 /*
  * Evaluate a non-pair expression (symbol lookup or self-evaluating atom)
  * without the cost of the full eval() wrapper (root pushes etc.). Callers
@@ -275,6 +278,7 @@ static error_t bind_formals(node_t *env, node_t *formals, node_t *args) {
   return nilp(args) ? et_ok : et_arity;
 }
 
+#pragma codesize(pop)
 static node_t *expand_macro(node_t *mac, node_t *args, node_t *env) {
   node_t *menv, *body, *result;
   /* The caller's frame is not reachable from the macro's frame (lexical
@@ -424,6 +428,9 @@ fail:
 #undef QQ_COPY_PREFIX
 }
 
+/* Hot path: inline more (what -Oi does for the whole file). eval.c is
+   compiled with -O; only these functions get the larger code size. */
+#pragma codesize(push, 200)
 static node_t *eval_inner(node_t *expr, node_t *env) {
   /* All locals declared at top for C89 compliance (cc65). */
   node_t *op, *args, *result, *sym, *val;
@@ -795,6 +802,7 @@ apply_closure:
 }
 
 #undef KEEP
+#pragma codesize(pop)
 /*
  * apply — kept for external callers (builtins.c uses it).
  * Internally eval uses apply_closure directly via goto.

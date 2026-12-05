@@ -2,7 +2,7 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.13.1, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.13.4, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
@@ -11,8 +11,9 @@ State as of v0.13.1, on `main` (`short-integers` merged after v0.9.0):
   displacing macros; v0.11.0 `let`; v0.11.1 `nth`, `textio.l` fixes and
   fewer builtins; v0.11.2 `list-ref`; v0.11.3 the 256-byte REPL buffer
   and the special-form tag; v0.12.0 the `define` function shorthand;
-  v0.13.0 `def` and `&` removed; v0.13.1 `current-jiffy` (entries under
-  "Later additions"). `version.txt` and `.version` say 0.13.1. `textio.l` (screen/text routines) was added by
+  v0.13.0 `def` and `&` removed; v0.13.1 `current-jiffy`; v0.13.2
+  `time.l`; v0.13.4 partial inlining in `eval.c` (entries under "Later
+  additions"). `version.txt` and `.version` say 0.13.4. `textio.l` (screen/text routines) was added by
   hand after v0.9.1.
 
 Under discussion, not started (item 1, one node per symbol, is done in
@@ -220,6 +221,7 @@ Testing setup (on any machine):
 - [ ] Run the 5-byte-block build in the emulator over a longer session. The original note said only a compile and a `sizeof(block_t)==5` check were done; the later emulator runs of the macro/quasiquote work are not recorded here.
 - [ ] Named `let`: `(let loop ((i 0) ...) body...)` binds `loop` to a procedure over the variables, then calls it with the inits; the usual way to write a loop. Could be part of the `let` macro (a symbol where the bindings go selects it), expanding to `((lambda () (define loop (lambda (i ...) body...)) (loop 0 ...)))`; `define` inside a body binds in that frame.
 - [ ] `let*`: like `let`, but each init sees the earlier bindings. A prelude macro expanding to nested `let`s.
+- [x] Partial inlining in `eval.c` (v0.13.4) — `eval.c` is compiled with `-O` instead of `-Oi`, and its hot functions (`eval`, `eval_atom`, `eval_args`, `call_fn`, `apply_builtin`, `bind_formals`, `eval_inner`) are wrapped in `#pragma codesize(push, 200)` / `#pragma codesize(pop)`, the setting `-Oi` uses. Macro expansion, quasiquote, `apply` and initialization use the default. Measured (X16): `eval.o` code 8,612 -> 7,804 bytes; `(free)` 11,218 -> 12,026; new-symbol capacity 278 -> 314; `(f 12)` 140 jiffies either way, loop benchmarks within a jiffy. Other variants measured: helpers only at 200 (`eval_inner` at the default) frees 2,149 bytes (375 symbols) but is ~3-4% slower (`(f 12)` 145); `eval_inner` only, 1,100 bytes, ~5% slower; plain `-O` for the whole file, 2,441 bytes (389 symbols), 7-10% slower (`(f 12)` 153). Not yet tried: the same per-function treatment for the other `-Oi` files (`environment.c`, `heap.c`, `lists.c`, `argcheck.c`).
 - [x] `time.l` — a library with `(current-date)`: the KERNAL's `clock_get_date_time` (`$FF50`) as a list `(year month day hour minute second)`, a naive local time (lists stand in for records). The smoke test loads it with the emulator's `-rtc` option (the clock otherwise reads 2000-01-01 00:00:00) and checks the shape and ranges of the result (`date-ok?` in `tests/emu/smoke.l`). `tests/emu/lib.sh` takes extra emulator options in `EMU_FLAGS`.
 - [ ] `current-second` (waits for floats) — R7RS: an inexact number of seconds since 1970-01-01 TAI. Plan: take `(current-date)` from `time.l` (`(year month day hour minute second)` from the KERNAL's `clock_get_date_time` at `$FF50`, registers r0-r2), convert the date to days since 1970-01-01 with Howard Hinnant's days-from-civil algorithm, then `days * 86400 + hour * 3600 + minute * 60 + second`, plus 37 (TAI - UTC since 2017; correct as long as the clock isn't set to before then). The X16 clock is a naive local time with no zone or daylight-saving information, so it is treated as UTC. Blocked by 16-bit integers: the timestamp (~1.76e9), seconds in a day (86,399) and Hinnant's intermediate day-of-era value (up to 146,096) are all out of range. The decided float format (full 5-byte, two nodes; see item 3) resolves whole seconds; a 4-byte float would only resolve the timestamp to 128 seconds.
 - [ ] `split`: a library function (e.g. in a `strings.l`) that splits a symbol at a separator character, built on `explode` and `implode`, so `(split (version) '|.|)` gives `(0 11 3)` (`implode` returns integers for digit strings). Needed now that `(version)` returns a symbol.
