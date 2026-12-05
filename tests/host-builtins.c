@@ -83,6 +83,9 @@ static node_t *b_gt(node_t *a) { return cmp(a, 4); }
 /* host stub: just report a fixed "free" count so (free) is defined */
 static node_t *b_eqp(node_t *a) { return car(a) == cadr(a) ? true : nil; }
 static node_t *b_void(node_t *a) { (void)a; return unspecified; }
+static node_t *b_symbolp(node_t *a) { return car(a)->type == nt_symbol ? true : nil; }
+static node_t *b_pairp(node_t *a) { return car(a)->type == nt_pair ? true : nil; }
+static node_t *b_gensym(node_t *a) { (void)a; return symbol_node(gensym()); }
 static node_t *b_abs(node_t *a) { integer_t v = car(a)->value.integer; return make_integer_node(v < 0 ? -v : v); }
 static node_t *b_free(node_t *a) { (void)a; return make_integer_node(13500); }
 
@@ -108,4 +111,7 @@ void load_builtins(node_t *env) {
   intern_builtin("abs", b_abs);   /* a builtin in builtins.c too */
   intern_builtin("eq?", b_eqp);
   intern_builtin("void", b_void);
+  intern_builtin("symbol?", b_symbolp);
+  intern_builtin("pair?", b_pairp);
+  intern_builtin("gensym", b_gensym);
 }

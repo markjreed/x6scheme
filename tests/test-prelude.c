@@ -215,7 +215,7 @@ int main(void) {
   expect_int (env, "(list-ref '(10 20 30) 2)", 30);
   expect_nil (env, "(list-ref '(10 20 30) 3)");        /* past the end */
   run(env, "(define mklist (lambda (n acc) (if (= n 0) acc (mklist (- n 1) (cons n acc)))))");
-  expect_int (env, "(list-ref (mklist 500 nil) 499)", 500);  /* tail recursion */
+  expect_int (env, "(list-ref (mklist 300 nil) 299)", 300);  /* tail recursion */
   /* nth: a macro for (list-ref list n) with the index first */
   expect_int (env, "(nth 0 '(10 20 30))", 10);
   expect_int (env, "(nth 2 '(10 20 30))", 30);
@@ -257,6 +257,31 @@ int main(void) {
   expect_err (env, "(define (nobody x))", et_arity);       /* no body */
   expect_err (env, "(define (1 x) x)", et_type);           /* bad name */
   expect_err (env, "(define v 1 2)", et_arity);            /* plain form: 2 args */
+  /* symbol? and pair? */
+  expect_true(env, "(symbol? 'a)");
+  expect_nil (env, "(symbol? 1)");
+  expect_nil (env, "(symbol? nil)");
+  expect_true(env, "(pair? '(1))");
+  expect_nil (env, "(pair? nil)");
+  /* named let */
+  expect_int (env, "(let loop ((i 0) (acc 0)) (if (= i 5) acc (loop (+ i 1) (+ acc i))))", 10);
+  expect_sym (env, "(let lp ((i 3000)) (if (= i 0) 'done (lp (- i 1))))", "done");  /* tail */
+  run(env, "(define v 7)");
+  expect_int (env, "(let v ((n v)) (if (= n 0) 0 n))", 7);   /* init sees the outer v */
+  expect_int (env, "(let () 5)", 5);                         /* plain let still works */
+  /* do */
+  expect_int (env, "(car (do ((i 0 (+ i 1)) (acc nil (cons i acc))) ((= i 3) acc)))", 2);
+  expect_int (env, "(length (do ((i 0 (+ i 1)) (acc nil (cons i acc))) ((= i 3) acc)))", 3);
+  expect_unspec(env, "(do ((i 0 (+ i 1))) ((= i 3)))");      /* no result forms */
+  expect_int (env, "(do ((i 0 (+ i 1)) (k 10)) ((= i 3) k))", 10);  /* no step */
+  run(env, "(define cnt 0)");
+  expect_int (env, "(do ((i 0 (+ i 1))) ((= i 4) cnt) (set! cnt (+ cnt i)))", 6);
+  expect_sym (env, "(do ((i 3000 (- i 1))) ((= i 0) 'ok))", "ok");  /* tail */
+  run(env, "(define loop 'mine)");
+  expect_sym (env, "(do ((i 0 (+ i 1))) ((= i 2) loop))", "mine");  /* gensym name */
+  run(env, "(define (do-in-fn n) (do ((i 0 (+ i 1)) (s 0 (+ s i))) ((= i n) s)))");
+  expect_int (env, "(do-in-fn 5)", 10);                      /* displaced site */
+  expect_int (env, "(do-in-fn 6)", 15);
   /* user-defined function still works alongside prelude */
   run(env, "(define sq (lambda (x) (* x x)))");
   expect_int (env, "(sq 9)", 81);

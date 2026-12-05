@@ -106,6 +106,12 @@ $9FB5
 => (1 2 3)
 (let ((p 10)) (let ((p 20) (r p)) (list p r)))
 => (20 10)
+(let loop ((i 0) (acc nil)) (if (= i 3) acc (loop (+ i 1) (cons i acc))))
+=> (2 1 0)
+(do ((i 0 (+ i 1)) (s 0 (+ s i))) ((= i 5) s))
+=> 10
+(list (symbol? 'a) (symbol? 1) (pair? '(1)) (pair? nil))
+=> (#t nil #t nil)
 (qq-test 5 '(1 2))
 => (a 5 1 2 b . 5)
 `(a ,(+ 1 2) ,@'(4 5))

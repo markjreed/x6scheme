@@ -702,6 +702,14 @@ node_t *builtin_eqp(node_t *args) {
   return same ? true : nil;
 }
 
+/* (symbol? x), (pair? x): one shared type test. */
+static node_t *type_is(node_t *args, node_type_t t) {
+  if (!check_args(args, "a"))   /* one argument, any type */
+    return NULL;
+  return car(args)->type == t ? true : nil;
+}
+node_t *builtin_symbolp(node_t *args) { return type_is(args, nt_symbol); }
+node_t *builtin_pairp(node_t *args) { return type_is(args, nt_pair); }
 node_t *builtin_nilp(node_t *args) {
   if (!check_args(args, "a"))   /* one argument, any type */
     return NULL;
@@ -897,6 +905,8 @@ static const builtin_reg_t builtin_table[] = {
   { "lsb", builtin_lsb },
   { "msb", builtin_msb },
   { "nil?", builtin_nilp },
+  { "symbol?", builtin_symbolp },
+  { "pair?", builtin_pairp },
   { "peek", builtin_peek },
   { "peekw", builtin_peekw },
   { "poke", builtin_poke },

@@ -35,13 +35,39 @@
 ; otherwise they return the unspecified value, which the REPL doesn't print.
 (defmacro when (c . body) `(if ,c (begin ,@body)))
 (defmacro unless (c . body) `(if ,c (void) (begin ,@body)))
+; (loop-expansion name vars inits body): the code for a loop procedure,
+; used by named let and do as they expand:
+;   (((lambda () (define (name var ...) body ...) name)) init ...)
+; The inner lambda defines the procedure in its own frame and returns it;
+; the outer call then evaluates the inits in the caller's environment, so
+; (as R7RS requires) they don't see name. The call is a tail call.
+(define (loop-expansion name vars inits body)
+  `(((lambda () (define (,name ,@vars) ,@body) ,name)) ,@inits))
 ; (let ((name init) ...) body...) is ((lambda (name ...) body...) init ...):
 ; the inits are evaluated in the enclosing environment, then the body runs
-; with the names bound. Macros are expanded once per use site, so after the
-; first run this is as fast as writing the lambda by hand. (No named let
-; or let* yet.)
+; with the names bound. Named let, (let loop ((name init) ...) body...),
+; binds loop to a procedure of the names, then calls it with the inits.
+; Macros are expanded once per use site, so after the first run this is as
+; fast as writing the code by hand. (No let* yet.)
 (defmacro let (bindings . body)
-  `((lambda ,(map car bindings) ,@body) ,@(map cadr bindings)))
+  (if (symbol? bindings)
+      (loop-expansion bindings (map car (car body)) (map cadr (car body))
+                      (cdr body))
+      `((lambda ,(map car bindings) ,@body) ,@(map cadr bindings))))
+; (do ((var init step) ...) (test result ...) command ...): start each var
+; at its init; while test is false, run the commands and set each var to
+; its step (a var without a step keeps its value); then return the results'
+; last value (unspecified if there are none). The loop procedure is named
+; with a gensym, so it can't collide with the program's own names (the
+; gensym runs once per use site).
+(define (do-step spec) (if (nil? (cddr spec)) (car spec) (caddr spec)))
+(defmacro do (specs test-clause . commands)
+  ((lambda (loop)
+     (loop-expansion loop (map car specs) (map cadr specs)
+       `((if ,(car test-clause)
+             (begin (void) ,@(cdr test-clause))
+             (begin ,@commands (,loop ,@(map do-step specs)))))))
+   (gensym)))
 ;
 ; --- small arithmetic helpers ---
 (define (inc n) (+ n 1))
