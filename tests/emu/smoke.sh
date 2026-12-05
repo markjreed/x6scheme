@@ -15,7 +15,8 @@ mkdir -p "$EMU_OUT"
 # current-date always reads 2000-01-01 00:00:00), so time.l reads a real
 # clock. Only the shape of the date is checked, not its value.
 EMU_FLAGS="-rtc $EMU_FLAGS"
-emu_run smoke tests/emu/smoke.in '(poweroff)' tests/emu/smoke.l textio.l time.l
+emu_run smoke tests/emu/smoke.in '(poweroff)' tests/emu/smoke.l textio.l time.l \
+  graphics.l
 emu_transcript smoke tests/emu/smoke.in > "$EMU_OUT/smoke.actual"
 
 if [ "$1" = "-u" ]; then

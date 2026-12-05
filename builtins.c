@@ -593,241 +593,76 @@ static node_t *byte_list(unsigned char *a, unsigned char *b, unsigned char *c,
   return list;
 }
 
+/* Set r's A, X, Y and flags from the (up to 4) integers in args, 0 for
+   any not given. Returns 0 with _eval_error set on a bad or extra value.
+   Shared by sys and call. */
+static char cpu_regs(node_t *args, struct regs *r) {
+  /* struct regs (<6502.h>) starts with the bytes a, x, y, flags in that
+     order, so they can be filled by index. */
+  unsigned char *b = &r->a;
+  char n = 0;
+  r->a = r->x = r->y = r->flags = 0;   /* flags 0: interrupts on, no decimal */
+  for (; !nilp(args); args = cdr(args)) {
+    if (n == 4) {
+      _eval_error = et_arity;
+      return 0;
+    }
+    b[(int)n++] = get_byte(args);
+    if (_eval_error) return 0;
+  }
+  return 1;
+}
 node_t *builtin_sys(node_t *args) {
-  node_t *p;
   struct regs r;
-
-  /* At least the address; up to 4 more register/flag bytes.
-     All must be integers. The per-byte range is checked by get_byte. */
+  /* The address, then up to 4 register/flag bytes (range: get_byte). */
   if (!check_args(args, "i*i"))
     return NULL;
-  p = car(args);
-
-  /* Clean defaults each call: flags = 0 => interrupts on, decimal off. */
-  r.a = 0;
-  r.x = 0;
-  r.y = 0;
-  r.flags = 0;
-  r.pc = ADDR(p);
-
-  args = cdr(args);
-  if (!nilp(args)) {
-    r.a = get_byte(args);
-    if (_eval_error) return NULL;
-    args = cdr(args);
-  }
-  if (!nilp(args)) {
-    r.x = get_byte(args);
-    if (_eval_error) return NULL;
-    args = cdr(args);
-  }
-  if (!nilp(args)) {
-    r.y = get_byte(args);
-    if (_eval_error) return NULL;
-    args = cdr(args);
-  }
-  if (!nilp(args)) {
-    r.flags = get_byte(args);
-    if (_eval_error) return NULL;
-    args = cdr(args);
-  }
-  if (!nilp(args)) {
-#ifdef DEBUG
-printf("arity error %s:%d", __FILE__, __LINE__);
-#endif
-    _eval_error = et_arity;
+  r.pc = ADDR(car(args));
+  if (!cpu_regs(cdr(args), &r))
     return NULL;
-  }
-
   _sys(&r);  /* call r.pc with A/X/Y/flags; results written back into r */
-
   return byte_list(&r.a, &r.x, &r.y, &r.flags);
 }
-
-/* ------------------------------------------------------------------ */
-/* Register access + graphics, moved out of the prelude to save heap.  */
-/*                                                                      */
-/* The X16 KERNAL graphics routines read 16-bit parameters from zero-  */
-/* page words at addresses 2, 4, 6, ... ("register" N lives at 2+2*N). */
-/* These builtins pour a Scheme list into those words and then call    */
-/* the KERNAL routine via _sys — the same thing the old prelude        */
-/* (r/args!/arg!/call/callsys/frame/...) did, but in C with no node    */
-/* heap cost and no per-element arg! recursion.                         */
-/* ------------------------------------------------------------------ */
-
-/* zero-page word "register" N. */
-static uint16_t *reg_ptr(integer_t n) {
-  return (uint16_t *)(uint16_t)(2 + 2 * n);
-}
-
-/* (r N) -> address of register N (2 + 2N). */
-node_t *builtin_r(node_t *args) {
-  if (!check_args(args, "i"))
-    return NULL;
-  return make_integer_node(2 + 2 * car(args)->value.integer);
-}
-
-/* (r@ N) -> word value of register N. */
-node_t *builtin_r_get(node_t *args) {
-  if (!check_args(args, "i"))
-    return NULL;
-  return make_integer_node((integer_t)*reg_ptr(car(args)->value.integer));
-}
-
-/* (r! N V) -> store word V into register N; returns V. */
-node_t *builtin_r_set(node_t *args) {
-  integer_t v;
-  if (!check_args(args, "ii"))
-    return NULL;
-  v = cadr(args)->value.integer;
-  *reg_ptr(car(args)->value.integer) = (uint16_t)v;
-  return cadr(args);
-}
-
-/* Write each element of 'vals' (a list of integers) into zero-page
-   registers 0,1,2,... Returns et_ok, or sets _eval_error and returns
-   et_type on a non-integer element. */
-static error_t poke_args(node_t *vals) {
-  integer_t n = 0;
-  while (!nilp(vals)) {
-    if (car(vals)->type != nt_integer) {
-      _eval_error = et_type;
-      return et_type;
-    }
-    *reg_ptr(n++) = (uint16_t)car(vals)->value.integer;
-    vals = cdr(vals);
-  }
-  return et_ok;
-}
-
-/* Invoke a KERNAL routine at 'addr' with A/X/Y all 0 and the given flags
-   byte (bit 0 = carry). Several X16 GRAPH routines use carry as a mode
-   flag (e.g. fill vs outline), matching the old prelude which passed the
-   fill flag as the sys "preg" (processor status) argument. */
-static void sys_call_f(uint16_t addr, uint8_t flags) {
-  struct regs rr;
-  rr.a = 0; rr.x = 0; rr.y = 0; rr.flags = flags;
-  rr.pc = addr;
-  _sys(&rr);
-}
-
-/* Invoke a KERNAL routine with A/X/Y/flags all 0. */
-static void sys_call(uint16_t addr) {
-  sys_call_f(addr, 0);
-}
-
-/* (call ADDR ARGLIST): poke ARGLIST into registers, then call ADDR. */
-node_t *builtin_lcall(node_t *args) {
-  if (!check_args(args, "i?p"))
-    return NULL;
-  if (poke_args(cadr(args)))
-    return NULL;
-  sys_call(ADDR(car(args)));
-  return nil;
-}
-
-/* (callsys ADDR ARGLIST A X Y P): poke ARGLIST, then call ADDR with the
-   given A/X/Y/flags register values. */
-node_t *builtin_lcallsys(node_t *args) {
-  struct regs rr;
-  if (!check_args(args, "i?piiii"))
-    return NULL;
-  if (poke_args(cadr(args)))
-    return NULL;
-  rr.pc    = ADDR(car(args));
-  rr.a     = (uint8_t)caddr(args)->value.integer;
-  rr.x     = (uint8_t)car(cdr(cddr(args)))->value.integer;       /* 4th */
-  rr.y     = (uint8_t)car(cddr(cddr(args)))->value.integer;      /* 5th */
-  rr.flags = (uint8_t)car(cdr(cddr(cddr(args))))->value.integer; /* 6th */
-  _sys(&rr);
-  return nil;
-}
-
-#ifdef __CX16__
-/* (screen MODE): KERNAL screen_mode at $ff5f with A = MODE. */
-node_t *builtin_screen(node_t *args) {
-  struct regs rr;
-  if (!check_args(args, "i"))
-    return NULL;
-  rr.a = (uint8_t)car(args)->value.integer;
-  rr.x = 0; rr.y = 0; rr.flags = 0; rr.pc = 0xff5f;
-  _sys(&rr);
-  return nil;
-}
-
-/* (gr): switch to 320x200 graphics (screen 128) then clear via $ff20. */
-node_t *builtin_gr(node_t *args) {
-  struct regs rr;
-  if (!check_args(args, ""))
-    return NULL;
-  /* screen 128 */
-  rr.a = 128; rr.x = 0; rr.y = 0; rr.flags = 0; rr.pc = 0xff5f;
-  _sys(&rr);
-  /* GRAPH_clear ($ff20) with reg 0 = 0 */
-  *reg_ptr(0) = 0;
-  sys_call(0xff20);
-  return nil;
-}
-
 /*
- * Shared rectangle-based primitive. The KERNAL routine at 'addr' reads
- * x,y,width,height from registers 0..3. 'colr' sets the draw color via
- * GRAPH_set_colors ($ff29): outline uses stroke only; filled sets both
- * stroke and fill. 'fill' selects outline (0) vs filled (1).
+ * (call ADDR [WORDS [A [X [Y [FLAGS]]]]]): store the integers in the list
+ * WORDS in the KERNAL's zero-page registers r0, r1, ... (the 16-bit words
+ * at 2, 4, 6, ...), then call ADDR with the given A/X/Y/flags (0 if not
+ * given; flag bit 0 is the carry). Returns nil: unlike sys it builds no
+ * result list, which makes it the cheap way to call the GRAPH routines
+ * (graphics.l). At most 16 words: r15 is at $20-$21, and cc65's own zero
+ * page starts at $22.
  */
-static node_t *draw_rect_prim(node_t *args, uint16_t addr, char fill) {
-  struct regs rr;
-  integer_t x, y, w, h, colr;
-  if (!check_args(args, "iiiii"))   /* x y width height color */
+#define REG_WORDS ((uint16_t *)2)
+node_t *builtin_call(node_t *args) {
+  struct regs r;
+  node_t *w;
+  char n = 0;
+  if (!check_args(args, "i?p*i"))
     return NULL;
-  x = car(args)->value.integer;
-  y = cadr(args)->value.integer;
-  w = caddr(args)->value.integer;
-  h = car(cdr(cddr(args)))->value.integer;
-  colr = car(cddr(cddr(args)))->value.integer;
-
-  /* Set the draw color(s) via GRAPH_set_colors ($ff29). The old prelude
-     did (sys $ff29 color) for outline and (sys $ff29 color color) for
-     filled — i.e. A = stroke color always, and for filled shapes X = the
-     same color too. */
-  rr.a = (uint8_t)colr;
-  rr.x = fill ? (uint8_t)colr : 0;
-  rr.y = 0; rr.flags = 0; rr.pc = 0xff29;
-  _sys(&rr);
-
-  *reg_ptr(0) = (uint16_t)x;
-  *reg_ptr(1) = (uint16_t)y;
-  *reg_ptr(2) = (uint16_t)w;
-  *reg_ptr(3) = (uint16_t)h;
-  /* Call the draw routine with carry = fill, exactly as the old prelude
-     passed preg (processor status) = fill to callsys. */
-  sys_call_f(addr, fill ? 0x01 : 0x00);
+  r.pc = ADDR(car(args));
+  args = cdr(args);
+  if (!nilp(args)) {
+    for (w = car(args); w->type == nt_pair; w = cdr(w)) {
+      if (n == 16) {
+        _eval_error = et_range;
+        return NULL;
+      }
+      if (car(w)->type != nt_integer) {
+        _eval_error = et_type;
+        return NULL;
+      }
+      REG_WORDS[(int)n++] = (uint16_t)car(w)->value.integer;
+    }
+    args = cdr(args);
+  }
+  if (!cpu_regs(args, &r))
+    return NULL;
+  _sys(&r);
   return nil;
 }
-
-node_t *builtin_frame(node_t *args) { return draw_rect_prim(args, 0xff2f, 0); }
-node_t *builtin_rect (node_t *args) { return draw_rect_prim(args, 0xff2f, 1); }
-node_t *builtin_ring (node_t *args) { return draw_rect_prim(args, 0xff35, 0); }
-node_t *builtin_oval (node_t *args) { return draw_rect_prim(args, 0xff35, 1); }
-
-/* (line X1 Y1 X2 Y2 COLOR): set stroke color, poke 4 coords, draw. */
-node_t *builtin_line(node_t *args) {
-  struct regs rr;
-  if (!check_args(args, "iiiii"))
-    return NULL;
-  rr.a = (uint8_t)car(cddr(cddr(args)))->value.integer;  /* color (5th) */
-  rr.x = 0; rr.y = 0; rr.flags = 0; rr.pc = 0xff29;
-  _sys(&rr);
-  *reg_ptr(0) = (uint16_t)car(args)->value.integer;
-  *reg_ptr(1) = (uint16_t)cadr(args)->value.integer;
-  *reg_ptr(2) = (uint16_t)caddr(args)->value.integer;
-  *reg_ptr(3) = (uint16_t)car(cdr(cddr(args)))->value.integer;
-  sys_call(0xff2c);
-  return nil;
-}
-#endif
-
-
+/* The register (r, r@, r!), callsys and graphics routines (screen, gr,
+   frame, rect, ring, oval, line) are in graphics.l since v0.14.0, built on
+   call above. */
 node_t *builtin_list(node_t *args) {
   return args;
 }
@@ -1038,8 +873,6 @@ static const builtin_reg_t builtin_table[] = {
   { "bitwise-ior", builtin_bitwise_ior },
   { "bitwise-xor", builtin_bitwise_xor },
   { "bitwise-not", builtin_bitwise_not },
-  { "call", builtin_lcall },
-  { "callsys", builtin_lcallsys },
   { "car", builtin_car },
   { "cdr", builtin_cdr },
   { "char->integer", builtin_asc },
@@ -1068,18 +901,9 @@ static const builtin_reg_t builtin_table[] = {
   { "peekw", builtin_peekw },
   { "poke", builtin_poke },
   { "pokew", builtin_pokew },
-  { "r", builtin_r },
-  { "r@", builtin_r_get },
-  { "r!", builtin_r_set },
   { "sys", builtin_sys },
+  { "call", builtin_call },
 #if defined(__CX16__)
-  { "frame", builtin_frame },
-  { "gr", builtin_gr },
-  { "line", builtin_line },
-  { "oval", builtin_oval },
-  { "rect", builtin_rect },
-  { "ring", builtin_ring },
-  { "screen", builtin_screen },
   { "vpeek", builtin_vpeek },
   { "vpoke", builtin_vpoke },
 #endif
