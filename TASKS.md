@@ -2,7 +2,7 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.15.0, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.15.2, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
@@ -13,8 +13,9 @@ State as of v0.15.0, on `main` (`short-integers` merged after v0.9.0):
   and the special-form tag; v0.12.0 the `define` function shorthand;
   v0.13.0 `def` and `&` removed; v0.13.1 `current-jiffy`; v0.13.2
   `time.l`; v0.13.4 partial inlining in `eval.c`; v0.14.0 `graphics.l`;
-  v0.15.0 named `let` and `do` (entries under "Later additions").
-  `version.txt` and `.version` say 0.15.0. `textio.l` (screen/text routines) was added by
+  v0.15.0 named `let` and `do`; v0.15.2 floats phase 1, the ROM math
+  glue (item 3; entries under "Later additions"). `version.txt` and
+  `.version` say 0.15.2. `textio.l` (screen/text routines) was added by
   hand after v0.9.1.
 
 Under discussion, not started (item 1, one node per symbol, is done in
@@ -56,6 +57,34 @@ v0.7.0; item 5 in v0.8.1; parts of item 4 in v0.8.2):
      builtins (`exact`/`inexact`, `floor`/`round`/`truncate`, `integer?`,
      `exact?`, ...) 200-400: about 1.2-2 KB, which would cut new-symbol
      capacity from ~280 to roughly 150-200. Hence the RAM work first.
+   - Phase 1 done (ROM glue prototype; checked against the x16-rom and
+     x16-docs sources): `fpglue.s` has one routine, `fp_call(addr)`, that
+     runs any math-library entry point with A/X/Y from `fp_a`/`fp_x`/`fp_y`
+     (results written back), with ROM bank 4 selected (cc65 programs run
+     with ROM bank 0) and the previous bank restored. Errors: the library
+     reports overflow, division by zero and "illegal quantity" through
+     BASIC's `error`, which begins `JMP (IERROR)` via `$0300` with the
+     error number in X; `fp_call` points `$0300` at its own handler for
+     the call, which restores the 6502 stack pointer saved before the
+     call, and returns the error number (0 if none); the vector and ROM
+     bank are restored on both paths. Verified in the emulator: 1/0 comes
+     back as an error and the REPL carries on, `$0300` unchanged.
+     Measured: 103 bytes of code + 10 of BSS (the 300-500 byte glue
+     estimate below assumed per-routine wrappers; those are now just a
+     constant and a call each). A temporary test builtin `(fp-test op a b)`
+     in `fp.c` (op 0-3 = + - * /; returns the `FOUT` text) is 286 bytes and
+     goes away in phase 2 (smoke cases too). Results: 7/2 -> 3.5, 1/3 -> .333333333,
+     32767*32767 -> 1.07367629E+09 (9 digits, full 5-byte precision).
+     Conventions: `GIVAYF` A = high, Y = low; `MOVFM`, `CONUPK`, `FADD`,
+     `FSUB`, `FMULT`, `FDIV` take the memory pointer as A = low, Y = high,
+     but `MOVMF` as X = low, Y = high; `FSUB`/`FDIV` compute MEM - FACC and
+     MEM / FACC. `FOUT` writes ASCIIZ text at `$0100` with a leading space
+     for a positive value, no leading zero (`.333333333`) and E notation
+     for large values. Math variables: zero page `$A9-$D3` (cc65 uses
+     `$22-$7F`, the KERNAL registers `$02-$21`) and `FPVARS` at
+     `$03CA-$03D2` (not golden RAM). Avoid `AYINT`/`GETADR` for range
+     checks (they raise errors; convert in C from the packed bytes, or let
+     fp_call catch it).
    - Zero page: the math library uses `$A9-$D3`; cc65 uses `$22-$3B` here.
    - Reading: avoid `VAL_1` (needs BASIC's zero page). Build the value with
      `ZEROFC`, then `MUL10` + `FINLOG` per digit, `DIV10` per decimal

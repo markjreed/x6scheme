@@ -663,6 +663,9 @@ node_t *builtin_call(node_t *args) {
 /* The register (r, r@, r!), callsys and graphics routines (screen, gr,
    frame, rect, ring, oval, line) are in graphics.l since v0.14.0, built on
    call above. */
+#ifdef __CX16__
+node_t *builtin_fp_test(node_t *args);   /* fp.c: phase 1 prototype */
+#endif
 node_t *builtin_list(node_t *args) {
   return args;
 }
@@ -914,6 +917,7 @@ static const builtin_reg_t builtin_table[] = {
   { "sys", builtin_sys },
   { "call", builtin_call },
 #if defined(__CX16__)
+  { "fp-test", builtin_fp_test },
   { "vpeek", builtin_vpeek },
   { "vpoke", builtin_vpoke },
 #endif
