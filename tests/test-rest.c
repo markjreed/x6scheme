@@ -33,9 +33,10 @@ node_t *true;
 
 /* tiny builtin set */
 static node_t *b_add(node_t *a) {
-  node_t *r = make_integer_node(0), *p;
-  for (p = a; !nilp(p); p = cdr(p)) r->value.integer += car(p)->value.integer;
-  return r;
+  node_t *p;
+  integer_t r = 0;
+  for (p = a; !nilp(p); p = cdr(p)) r += car(p)->value.integer;
+  return make_integer_node(r);
 }
 static node_t *b_sub(node_t *a) {
   return make_integer_node(car(a)->value.integer - cadr(a)->value.integer);

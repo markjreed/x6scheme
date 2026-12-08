@@ -23,7 +23,7 @@ void panic(char *m) { fprintf(stderr, "PANIC: %s\n", m); exit(2); }
 node_t *true;
 
 /* tiny builtin set */
-static node_t *b_add(node_t *a){node_t*r=make_integer_node(0),*p;for(p=a;!nilp(p);p=cdr(p))r->value.integer+=car(p)->value.integer;return r;}
+static node_t *b_add(node_t *a){integer_t r=0;node_t*p;for(p=a;!nilp(p);p=cdr(p))r+=car(p)->value.integer;return make_integer_node(r);}
 void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("nil"), nil);
   true = make_symbol_node("#t"); gc_push_root(true);  /* root across the next allocation */

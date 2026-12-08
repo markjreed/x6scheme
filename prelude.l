@@ -11,17 +11,16 @@
 ; Comments start with ';' and run to end of line.
 
 ; --- list accessors beyond car/cdr ---
-(define before (free))
 (define (caar l) (car (car l)))
 (define (cadr l) (car (cdr l)))
 (define (cdar l) (cdr (car l)))
 (define (cddr l) (cdr (cdr l)))
 (define (caddr l) (car (cdr (cdr l))))
 
-(define (first l) (car l))
-(define (second l) (cadr l))
-(define (third l) (caddr l))
-(define (rest l) (cdr l))
+(define first car)
+(define second cadr)
+(define third caddr)
+(define rest cdr)
 
 ; --- predicates ---
 (define (not x) (if x nil true))
@@ -109,11 +108,5 @@
 ;  Re-add if needed — they cost ~15-40 heap blocks each.)
 (define (even? n) (zero? (remainder n 2)))
 (define (odd? n) (not (even? n)))
-(define (fib n)
-  (if (< n 0)
-      (if (even? n) (- (fib (- n))) (fib (- n)))
-      (if (< n 2) n
-          (+ (fib (- n 1)) (fib (- n 2))))))
-
 (define (poweroff) (sys $FEC9 $00 $42 $01))
 (define (cls) (void (sys $FFD2 147)))

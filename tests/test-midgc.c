@@ -23,8 +23,8 @@ void putstr(char*s){fputs(s,stdout);}
 void putln(char*s){fputs(s,stdout);putchar('\n');}
 
 node_t *true;
-static node_t *b_add(node_t*a){node_t*r=make_integer_node(0),*p;for(p=a;!nilp(p);p=cdr(p))r->value.integer+=car(p)->value.integer;return r;}
-static node_t *b_sub(node_t*a){node_t*r,*p;if(nilp(cdr(a))){r=make_integer_node(0);p=a;}else{r=make_integer_node(car(a)->value.integer);p=cdr(a);}for(;!nilp(p);p=cdr(p))r->value.integer-=car(p)->value.integer;return r;}
+static node_t *b_add(node_t*a){integer_t r=0;node_t*p;for(p=a;!nilp(p);p=cdr(p))r+=car(p)->value.integer;return make_integer_node(r);}
+static node_t *b_sub(node_t*a){integer_t r;node_t*p;if(nilp(cdr(a))){r=0;p=a;}else{r=car(a)->value.integer;p=cdr(a);}for(;!nilp(p);p=cdr(p))r-=car(p)->value.integer;return make_integer_node(r);}
 static node_t *b_cons(node_t*a){return nilp(cdr(a))?cons(car(a),nil):cons(car(a),cadr(a));}
 static node_t *b_car(node_t*a){return nilp(car(a))?nil:caar(a);}
 static node_t *b_cdr(node_t*a){return nilp(car(a))?nil:cdr(car(a));}

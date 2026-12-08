@@ -15,27 +15,29 @@
 
 node_t *true;
 
+/* (Accumulate in locals: small integer nodes are shared, never changed.) */
 static node_t *b_add(node_t *a) {
-  node_t *r, *p;
+  node_t *p;
+  integer_t r = 0;
   if (!check_args(a, "*i")) return NULL;
-  r = make_integer_node(0);
-  for (p = a; !nilp(p); p = cdr(p)) r->value.integer += car(p)->value.integer;
-  return r;
+  for (p = a; !nilp(p); p = cdr(p)) r += car(p)->value.integer;
+  return make_integer_node(r);
 }
 static node_t *b_sub(node_t *a) {
-  node_t *r, *p;
+  node_t *p;
+  integer_t r;
   if (!check_args(a, "i*i")) return NULL;
-  if (nilp(cdr(a))) { r = make_integer_node(0); p = a; }
-  else { r = make_integer_node(car(a)->value.integer); p = cdr(a); }
-  for (; !nilp(p); p = cdr(p)) r->value.integer -= car(p)->value.integer;
-  return r;
+  if (nilp(cdr(a))) { r = 0; p = a; }
+  else { r = car(a)->value.integer; p = cdr(a); }
+  for (; !nilp(p); p = cdr(p)) r -= car(p)->value.integer;
+  return make_integer_node(r);
 }
 static node_t *b_mul(node_t *a) {
-  node_t *r, *p;
+  node_t *p;
+  integer_t r = 1;
   if (!check_args(a, "*i")) return NULL;
-  r = make_integer_node(1);
-  for (p = a; !nilp(p); p = cdr(p)) r->value.integer *= car(p)->value.integer;
-  return r;
+  for (p = a; !nilp(p); p = cdr(p)) r *= car(p)->value.integer;
+  return make_integer_node(r);
 }
 static node_t *b_car(node_t *a) {
   if (!check_args(a, "p")) return NULL;

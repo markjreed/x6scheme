@@ -97,6 +97,7 @@ int main(void) {
   expect_int("(f 11)", 89);
   expect_int("(f 12)", 144);
   expect_int("(f 15)", 610);
+  run("(define (fib n) (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))");  /* not in the prelude since v0.17.1 */
   expect_int("(fib 12)", 144);
 
   /* Deep, but within the limit (the X16's own limit is about 28 levels;

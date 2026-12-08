@@ -35,9 +35,9 @@ void dump_ast(node_t*n,char l){(void)n;(void)l;}
 void panic(char*m){fprintf(stderr,"PANIC: %s\n",m);exit(2);}
 node_t *true;
 
-static node_t*b_add(node_t*a){if(!check_args(a,"*i"))return NULL;node_t*r=make_integer_node(0),*p;for(p=a;!nilp(p);p=cdr(p))r->value.integer+=car(p)->value.integer;return r;}
-static node_t*b_mul(node_t*a){if(!check_args(a,"*i"))return NULL;node_t*r=make_integer_node(1),*p;for(p=a;!nilp(p);p=cdr(p))r->value.integer*=car(p)->value.integer;return r;}
-static node_t*b_sub(node_t*a){if(!check_args(a,"i*i"))return NULL;node_t*r,*p;if(nilp(cdr(a))){r=make_integer_node(0);p=a;}else{r=make_integer_node(car(a)->value.integer);p=cdr(a);}for(;!nilp(p);p=cdr(p))r->value.integer-=car(p)->value.integer;return r;}
+static node_t*b_add(node_t*a){if(!check_args(a,"*i"))return NULL;integer_t r=0;node_t*p;for(p=a;!nilp(p);p=cdr(p))r+=car(p)->value.integer;return make_integer_node(r);}
+static node_t*b_mul(node_t*a){if(!check_args(a,"*i"))return NULL;integer_t r=1;node_t*p;for(p=a;!nilp(p);p=cdr(p))r*=car(p)->value.integer;return make_integer_node(r);}
+static node_t*b_sub(node_t*a){if(!check_args(a,"i*i"))return NULL;integer_t r;node_t*p;if(nilp(cdr(a))){r=0;p=a;}else{r=car(a)->value.integer;p=cdr(a);}for(;!nilp(p);p=cdr(p))r-=car(p)->value.integer;return make_integer_node(r);}
 static node_t*b_car(node_t*a){if(!check_args(a,"p"))return NULL;return nilp(car(a))?nil:caar(a);}
 static node_t*b_cdr(node_t*a){if(!check_args(a,"p"))return NULL;return nilp(car(a))?nil:cdr(car(a));}
 static node_t*b_cons(node_t*a){if(!check_args(a,"a?a"))return NULL;return nilp(cdr(a))?cons(car(a),nil):cons(car(a),cadr(a));}

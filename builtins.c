@@ -582,18 +582,21 @@ node_t *builtin_jiffies_per_second(node_t *args) {
 
 /* Shared variadic bitwise reducer for and/ior/xor. */
 static node_t *bitwise(node_t *args, char mode) {
-  node_t *result, *p;
+  node_t *p;
+  integer_t r;
   if (!check_args(args, "*i"))   /* zero or more integers */
     return NULL;
-  result = make_integer_node(mode == BIT_AND ? -1 : 0);
+  /* Accumulate in a local, not in a result node: make_integer_node shares
+     one static node for each small value, so nodes must not be changed. */
+  r = mode == BIT_AND ? -1 : 0;
   for (p = args; !nilp(p); p = cdr(p)) {
     switch (mode) {
-    case BIT_AND: result->value.integer &= car(p)->value.integer; break;
-    case BIT_IOR: result->value.integer |= car(p)->value.integer; break;
-    default:      result->value.integer ^= car(p)->value.integer; break;
+    case BIT_AND: r &= car(p)->value.integer; break;
+    case BIT_IOR: r |= car(p)->value.integer; break;
+    default:      r ^= car(p)->value.integer; break;
     }
   }
-  return result;
+  return make_integer_node(r);
 }
 
 node_t *builtin_bitwise_and(node_t *args) { return bitwise(args, BIT_AND); }

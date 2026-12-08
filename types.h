@@ -61,10 +61,10 @@ typedef int16_t integer_t;
 typedef struct node_t {
   node_type_t type;
   union {
+    integer_t integer;   /* first, so static nodes can be initialized */
     struct pair_t pair;
     struct symflags_t sym;   /* nt_symbol: see symbol_t below */
     function_t function;
-    integer_t integer;
     struct { struct node_t *ext; unsigned char b[2]; } fl;  /* nt_float */
     unsigned char b[4];                                     /* nt_floatext */
   } value;
