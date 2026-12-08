@@ -2,7 +2,7 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.16.0, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.17.0, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
@@ -13,9 +13,10 @@ State as of v0.16.0, on `main` (`short-integers` merged after v0.9.0):
   and the special-form tag; v0.12.0 the `define` function shorthand;
   v0.13.0 `def` and `&` removed; v0.13.1 `current-jiffy`; v0.13.2
   `time.l`; v0.13.4 partial inlining in `eval.c`; v0.14.0 `graphics.l`;
-  v0.15.0 named `let` and `do`; v0.15.2 and v0.16.0 floats phases 1
-  (ROM math glue) and 2 (literals, printing) (item 3; entries under "Later
-  additions"). `version.txt` and `.version` say 0.16.0. `textio.l` (screen/text routines) was added by
+  v0.15.0 named `let` and `do`; v0.15.2, v0.16.0 and v0.17.0 floats
+  phases 1 (ROM math glue), 2 (literals, printing) and 3 (arithmetic,
+  overflow to float, whole floats as integers) (item 3; entries under
+  "Later additions"). `version.txt` and `.version` say 0.17.0. `textio.l` (screen/text routines) was added by
   hand after v0.9.1.
 
 Under discussion, not started (item 1, one node per symbol, is done in
@@ -112,6 +113,54 @@ v0.7.0; item 5 in v0.8.1; parts of item 4 in v0.8.2):
      host test runner links `fp.c` and `-lm`), 7 smoke inputs. Not yet:
      arithmetic (phase 3; `(+ 1.5 1)` is a type error), `eqv?` by value,
      `explode` of a float.
+   - Phase 3 done (v0.17.0): arithmetic and comparisons. The integer
+     and comparison builtins moved from `builtins.c` to `numbers.c`
+     (`numbers.h`), which also builds on the host, so the float tests run
+     the real code. `+ - * /` share `arith()`: one pass over the arguments
+     checks their types and looks for a float; all-integer arguments take
+     the integer path unchanged; a float argument, an inexact division
+     (`(/ 7 2)` is 3.5, `(/ 6 2)` stays 3) or an integer overflow redoes
+     the whole fold in the accumulator (`fp_op`: FADD/FSUB/FMULT/FDIV,
+     which compute MEM op FACC). Division by zero and float overflow are
+     "Value out of range". The comparisons compute the sign of prev - cur
+     for integers directly and for floats with FCOMP. `eqv?` compares
+     floats by their packed bytes; `(eqv? 2 2.0)` is false, `(= 2 2.0)`
+     true. Speed: a first version (check_args plus a separate float scan
+     plus a function-pointer table) slowed integer code ~3-7%; the single
+     pass and a `switch` brought `(f 12)` and the loop benchmarks back to
+     v0.16.0's times. Cost of the arithmetic: 627 bytes (`(free)` 11,001
+     -> 10,374).
+   - Integer overflow promotion (v0.17.0, measured as an experiment and
+     kept): `+ - * /` redo an overflowing integer operation in floats
+     (`(* 300 300)` is 90000, `(+ 32767 1)` 32768, `(/ -32768 -1)` 32768;
+     `(+ 32767 1 -1)` is a float 32767 because the intermediate sum
+     overflowed). Cost: none in code (3 bytes less: the range-error exits
+     became jumps into the float path) or speed (only an overflowing
+     operation takes it). Downsides: integers past 2^32 (4,294,967,296)
+     lose exactness (13! prints 6.2270208E+09), and an overflowed value
+     beyond 16 bits is a type error later in an integer-only builtin
+     rather than a range error at the overflow.
+   - Whole floats in integer-only builtins (v0.17.0): `check_args`
+     replaces, in the argument list, a float with a whole value that fits
+     by the integer (`fp_coerce_int` in `fp.c`, decoding the packed bytes
+     with 16-bit operations only). Spec `i`: -32768..32767; new spec `u`
+     (unsigned 16-bit; the address arguments of `peek`, `peekw`, `poke`,
+     `pokew` (also its value), `vpeek`, `vpoke`, `sys`, `call`):
+     -32768..65535, stored as the same 16 bits as hex literals are, so a
+     decimal 40000 is the address `$9C40`. A float that isn't whole or
+     doesn't fit is "Wrong argument type" (not "Value out of range").
+     `abs` takes any number: a float stays a float (ROM ABS), and -32768
+     becomes the float 32768. Cost: 263 bytes for the coercion (a first
+     version was 389, in `argcheck.c` under `-Oi`; moved to `fp.c`, one
+     call site, a bit-at-a-time shift) plus 110 for `u` and `abs`.
+     Not done (estimated): `quotient`/`remainder`/`modulo` on whole
+     floats beyond 16 bits, e.g. `(remainder 90000 7)` (~200-300 bytes:
+     FDIV, INT with a correction for negatives, then the remainder), and
+     `explode` of a float (~40-60).
+   - Measured, v0.16.0 -> v0.17.0: PRG 29,834 -> 30,839; `(free)` 11,001
+     -> 9,996; new-symbol capacity 315 -> 270; `(f 12)` 146 -> 147.
+     Tests: `tests/test-float.c` now 95 checks (also under `GC_STRESS`),
+     smoke 145 inputs.
    - Zero page: the math library uses `$A9-$D3`; cc65 uses `$22-$3B` here.
    - Reading: avoid `VAL_1` (needs BASIC's zero page). Build the value with
      `ZEROFC`, then `MUL10` + `FINLOG` per digit, `DIV10` per decimal

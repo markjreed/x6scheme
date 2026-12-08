@@ -3,6 +3,7 @@
 #pragma static-locals(on)
 #include "argcheck.h"
 #include "eval.h"
+#include "fp.h"
 #include "lists.h"
 #include "types.h"
 
@@ -10,6 +11,8 @@
 int spec_type_ok(node_t *node, char t) {
   switch (t) {
   case 'i': return node->type == nt_integer;
+  case 'u': return node->type == nt_integer;
+  case 'n': return node->type == nt_integer || node->type == nt_float;
   case 's': return node->type == nt_symbol;
   case 'p': return node->type == nt_pair || node->type == nt_nil;
   case 'a': return 1;
@@ -21,6 +24,12 @@ int spec_type_ok(node_t *node, char t) {
    is "Wrong number of arguments", not "Wrong argument type". So a type
    mismatch is only noted while walking the list, and reported at the end if
    the count turned out to be right. */
+/* The argument in this list cell satisfies t. For 'i' and 'u' a float
+   with a whole value in range is accepted, and replaced by the integer. */
+static char cell_ok(node_t *cell, char t) {
+  return spec_type_ok(car(cell), t) ||
+         ((t == 'i' || t == 'u') && fp_coerce_int(cell, t == 'u'));
+}
 int check_args(node_t *args, const char *spec) {
   const char *s = spec;
   char t;
@@ -34,7 +43,7 @@ int check_args(node_t *args, const char *spec) {
       ++s;
       if (nilp(args))
         goto done;          /* absent is fine */
-      if (!spec_type_ok(car(args), t))
+      if (!cell_ok(args, t))
         bad_type = 1;
       args = cdr(args);
       /* After an optional arg, nothing more is required; but allow the
@@ -48,7 +57,7 @@ int check_args(node_t *args, const char *spec) {
         break;
       ++s;
       while (!nilp(args)) {
-        if (!spec_type_ok(car(args), t))
+        if (!cell_ok(args, t))
           bad_type = 1;
         args = cdr(args);
       }
@@ -61,7 +70,7 @@ int check_args(node_t *args, const char *spec) {
       _eval_error = et_arity;
       return 0;
     }
-    if (!spec_type_ok(car(args), t))
+    if (!cell_ok(args, t))
       bad_type = 1;
     args = cdr(args);
   }

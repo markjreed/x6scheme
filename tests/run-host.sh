@@ -13,7 +13,7 @@
 # Run from the repository root (the Makefile's test targets do).
 
 CC=${CC:-cc}
-CORE="eval.c environment.c lists.c read.c symbol.c types.c heap.c argcheck.c prelude.c prelude_run.c fp.c"
+CORE="eval.c environment.c lists.c read.c symbol.c types.c heap.c argcheck.c prelude.c prelude_run.c fp.c numbers.c"
 ALL="prelude begin midgc callchain macro qq depth rest float"
 STRESS_DEFAULT="prelude begin macro qq rest callchain float"
 

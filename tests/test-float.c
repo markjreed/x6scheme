@@ -6,6 +6,7 @@
 #include "fp.h"
 #include "heap.h"
 #include "lists.h"
+#include "numbers.h"
 #include "read.h"
 #include "symbol.h"
 #include "types.h"
@@ -31,6 +32,20 @@ void load_builtins(node_t *env) {
   make_binding(env, make_symbol_node("true"), true); gc_pop_root();
   intern_builtin("list", b_list);
   intern_builtin("car", b_car);
+  /* the real arithmetic builtins (numbers.c) */
+  intern_builtin("+", builtin_add);
+  intern_builtin("-", builtin_sub);
+  intern_builtin("*", builtin_mul);
+  intern_builtin("/", builtin_div);
+  intern_builtin("<", builtin_lt);
+  intern_builtin("<=", builtin_le);
+  intern_builtin("=", builtin_eq);
+  intern_builtin(">=", builtin_ge);
+  intern_builtin(">", builtin_gt);
+  intern_builtin("eqv?", builtin_eqp);
+  intern_builtin("quotient", builtin_quotient);
+  intern_builtin("remainder", builtin_remainder);
+  intern_builtin("abs", builtin_abs);
 }
 static int failures = 0;
 static node_t *g_env;
@@ -118,6 +133,75 @@ int main(void) {
     run(src);
   }
   expect("keep", "(1.5 2.5 3.5)");
+  /* arithmetic: integers stay integers, any float makes a float */
+  expect("(+ 1 2)", "3");
+  expect_type("(+ 1 2)", nt_integer);
+  expect("(+ 1.5 2)", "3.5");
+  expect("(+ 1 2.5 3)", "6.5");
+  expect("(- 5.5)", "-5.5");
+  expect("(- 10 2.5)", "7.5");
+  expect("(- 1 0.25 0.25)", ".5");
+  expect("(* 2 2.5)", "5");
+  expect_type("(* 2 2.5)", nt_float);
+  expect("(+)", "0");
+  expect("(*)", "1");
+  expect("(- 0.1 0.1)", "0");
+  /* division: exact stays an integer, otherwise a float */
+  expect("(/ 6 2)", "3");
+  expect_type("(/ 6 2)", nt_integer);
+  expect("(/ 7 2)", "3.5");
+  expect_type("(/ 7 2)", nt_float);
+  expect("(/ -7 2)", "-3.5");
+  expect("(/ 1 3)", ".333333333");
+  expect("(/ 2)", ".5");
+  expect("(/ 1)", "1");
+  expect("(/ 12 2 3)", "2");
+  expect("(/ 12 5 2)", "1.2");
+  expect("(/ 1.5 .5)", "3");
+  /* errors: division by zero, float overflow */
+  expect("(/ 1 0)", "error 5");
+  expect("(/ 1.5 0)", "error 5");
+  expect("(* 1e30 1e30)", "error 5");
+  /* integer overflow redoes the whole operation in floats */
+  expect("(+ 32767 1)", "32768");
+  expect_type("(+ 32767 1)", nt_float);
+  expect("(* 300 300)", "90000");
+  expect("(- -32768 1)", "-32769");
+  expect("(/ -32768 -1)", "32768");
+  expect("(+ 32767 1 -1)", "32767");
+  expect_type("(+ 32767 1 -1)", nt_float);  /* a float, though it fits */
+  expect("(+ 1 'a)", "error 3");
+  expect("(quotient 7.5 2)", "error 3");     /* not a whole number */
+  /* integer-only builtins accept whole floats that fit in 16 bits */
+  expect("(quotient 10.0 4)", "2");
+  expect_type("(quotient 10.0 4)", nt_integer);
+  expect("(remainder (+ 32767 1 -1) 10)", "7");
+  expect("(quotient -32768.0 2)", "-16384");
+  expect("(quotient 32768.0 2)", "error 3");  /* doesn't fit */
+  expect("(remainder (* 300 300) 7)", "error 3");
+  /* abs: integers stay integers, floats floats; -32768 becomes a float */
+  expect("(abs -7)", "7");
+  expect_type("(abs -7)", nt_integer);
+  expect("(abs -2.5)", "2.5");
+  expect("(abs -5.0)", "5");
+  expect_type("(abs -5.0)", nt_float);
+  expect("(abs -32768)", "32768");
+  expect_type("(abs -32768)", nt_float);
+  expect("(abs 'x)", "error 3");
+  /* comparisons across integers and floats */
+  expect("(< 1 1.5 2)", "#t");
+  expect("(< 1 2.5 2)", "nil");
+  expect("(= 2 2.0)", "#t");
+  expect("(= 0.1 0.1)", "#t");
+  expect("(>= 3.0 3 2.9)", "#t");
+  expect("(> 1e10 32767)", "#t");
+  expect("(<= -1.5 -1.5 0)", "#t");
+  expect("(< 2 1)", "nil");
+  /* eqv?: floats by value, never equal to an integer */
+  expect("(eqv? 1.5 1.5)", "#t");
+  expect("(eqv? 2.0 2.0)", "#t");
+  expect("(eqv? 2 2.0)", "nil");
+  expect("(eqv? 1.5 2.5)", "nil");
   printf("\n%s (%d failure%s)\n", failures ? "FAILURES" : "ALL PASS",
          failures, failures == 1 ? "" : "s");
   return failures ? 1 : 0;

@@ -13,7 +13,14 @@ extern unsigned char fp_a, fp_x, fp_y;
 unsigned char __fastcall__ fp_call(unsigned addr);
 
 /* ROM math library entry points (ROM bank 4). */
+#define GIVAYF 0xfe03   /* FACC = signed word (A = high, Y = low) */
 #define FOUT   0xfe06   /* FACC to ASCIIZ text at $0100 */
+#define FSUB   0xfe12   /* FACC = MEM - FACC (A = low, Y = high) */
+#define FADD   0xfe18   /* FACC = MEM + FACC */
+#define FMULT  0xfe1e   /* FACC = MEM * FACC */
+#define FDIV   0xfe24   /* FACC = MEM / FACC */
+#define FCOMP  0xfe54   /* A = sign of FACC - MEM (0, 1 or $FF) */
+#define ABS    0xfe4e   /* FACC = |FACC| */
 #define NEGOP  0xfe33   /* FACC = -FACC */
 #define MOVFM  0xfe63   /* FACC = MEM (A = low, Y = high) */
 #define MOVMF  0xfe66   /* MEM = FACC (X = low, Y = high) */
@@ -26,6 +33,7 @@ char fp_zero(void) { return fp_call(ZEROFC); }
 char fp_mul10(void) { return fp_call(MUL10); }
 char fp_div10(void) { return fp_call(DIV10); }
 char fp_negate(void) { return fp_call(NEGOP); }
+char fp_abs(void) { return fp_call(ABS); }
 char fp_add_small(signed char d) {
   fp_a = (unsigned char)d;
   return fp_call(FINLOG);
@@ -39,6 +47,23 @@ char fp_store(unsigned char *mem) {
   fp_x = (unsigned char)(unsigned)mem;
   fp_y = (unsigned char)((unsigned)mem >> 8);
   return fp_call(MOVMF);
+}
+char fp_from_int(integer_t v) {
+  fp_a = (unsigned char)((uint16_t)v >> 8);
+  fp_y = (unsigned char)v;
+  return fp_call(GIVAYF);
+}
+static const unsigned fp_ops[] = { FADD, FSUB, FMULT, FDIV };
+char fp_op(char op, const unsigned char *mem) {
+  fp_a = (unsigned char)(unsigned)mem;
+  fp_y = (unsigned char)((unsigned)mem >> 8);
+  return fp_call(fp_ops[(int)op]);
+}
+signed char fp_compare(const unsigned char *mem) {
+  fp_a = (unsigned char)(unsigned)mem;
+  fp_y = (unsigned char)((unsigned)mem >> 8);
+  fp_call(FCOMP);
+  return (signed char)fp_a;
 }
 const char *fp_text(void) {
   const char *text = (const char *)0x100;   /* where FOUT puts it */
@@ -65,7 +90,33 @@ char fp_zero(void) { facc = 0; return 0; }
 char fp_mul10(void) { facc *= 10; return fp_check(); }
 char fp_div10(void) { facc /= 10; return fp_check(); }
 char fp_negate(void) { facc = -facc; return 0; }
+char fp_abs(void) { facc = fabs(facc); return 0; }
 char fp_add_small(signed char d) { facc += d; return fp_check(); }
+char fp_from_int(integer_t v) { facc = v; return 0; }
+static double mem_value(const unsigned char *mem) {
+  double save = facc, v;
+  fp_load(mem);
+  v = facc;
+  facc = save;
+  return v;
+}
+char fp_op(char op, const unsigned char *mem) {
+  double m = mem_value(mem);
+  switch (op) {
+  case FP_ADD: facc = m + facc; break;
+  case FP_SUB: facc = m - facc; break;
+  case FP_MUL: facc = m * facc; break;
+  default:
+    if (facc == 0)
+      return 1;                         /* the ROM's division by zero */
+    facc = m / facc;
+  }
+  return fp_check();
+}
+signed char fp_compare(const unsigned char *mem) {
+  double m = mem_value(mem);
+  return facc < m ? -1 : facc > m;
+}
 /* packed: exponent byte (bias 128, 0 means zero), then the mantissa
    0.1xxx... in binary, most significant byte first, its leading 1 bit
    replaced by the sign */
@@ -174,6 +225,46 @@ node_t *make_float_node(void) {
   f->value.fl.b[0] = m[0];
   f->value.fl.b[1] = m[1];
   return f;
+}
+/* FACC = n, an integer or a float */
+char fp_load_node(node_t *n) {
+  unsigned char m[FP_SIZE];
+  if (n->type == nt_integer)
+    return fp_from_int(n->value.integer);
+  float_bytes(n, m);
+  return fp_load(m);
+}
+/* If the argument in this list cell is a float with a whole value that
+   fits, replace it with that integer, so builtins that read integers
+   accept it. Fits means -32768..32767, or with wide set -32768..65535
+   (an unsigned 16-bit value such as an address; 32768..65535 are stored
+   as the same 16 bits, as hex literals are). The packed format gives the
+   value without the ROM: exponent byte e (bias 128) means e - 128 integer
+   bits, all in the two high mantissa bytes when e <= 144; the bits
+   shifted out, and the two low mantissa bytes, must be 0. */
+char fp_coerce_int(node_t *cell, char wide) {
+  unsigned char m[FP_SIZE];
+  uint16_t v = 0;
+  if (car(cell)->type != nt_float)
+    return 0;
+  float_bytes(car(cell), m);
+  if (m[0]) {
+    if (m[0] < 129 || m[0] > 144 || m[3] || m[4])
+      return 0;                    /* not whole, or too big */
+    v = ((uint16_t)(m[1] | 0x80) << 8) | m[2];
+    for (; m[0] < 144; ++m[0], v >>= 1)
+      if (v & 1)
+        return 0;                  /* a fraction */
+    if (m[1] & 0x80) {             /* negative */
+      if (v > 0x8000u)
+        return 0;
+      v = 0u - v;
+    } else if (v > 0x7FFFu && !wide) {
+      return 0;
+    }
+  }
+  car(cell) = make_integer_node((integer_t)v);
+  return 1;
 }
 void float_bytes(node_t *f, unsigned char *mem) {
   mem[0] = f->value.fl.b[0];

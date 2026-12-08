@@ -1,5 +1,7 @@
 #include "environment.h"
 #include "eval.h"
+#include "fp.h"
+#include "numbers.h"
 #include "heap.h"
 #include "argcheck.h"
 #include "lists.h"
@@ -227,7 +229,7 @@ node_t *builtin_banner(node_t *args) {
   chrout(5);
   chrout(147);
   putln("\nWelcome to Commander X6-Scheme " X6_VERSION ".");
-  putln("Type (exit) to reboot to BASIC.\n");
+  putln("Type (exit) to reboot to BASIC, (poweroff) to shut down.\n");
   return args;
 }
 
@@ -275,149 +277,6 @@ node_t *builtin_cons(node_t *args) {
   return cons(car(args), cadr(args));
 }
 
-/*
- * 16-bit integer arithmetic with overflow detection. Each helper computes
- * *r and returns 1, or returns 0 (and sets et_range) if the true result
- * doesn't fit in integer_t. Only 16-bit operations are used, so none of
- * cc65's 32-bit runtime is linked. (When floats are added, these are where
- * an overflowing result gets promoted instead.)
- */
-static char overflow(void) {
-  _eval_error = et_range;
-  return 0;
-}
-
-static char int_add(integer_t a, integer_t b, integer_t *r) {
-  integer_t s = (integer_t)((uint16_t)a + (uint16_t)b);
-  if (((a ^ s) & (b ^ s)) < 0)       /* both operands' signs differ from s */
-    return overflow();
-  *r = s;
-  return 1;
-}
-
-static char int_sub(integer_t a, integer_t b, integer_t *r) {
-  integer_t d = (integer_t)((uint16_t)a - (uint16_t)b);
-  if (((a ^ b) & (a ^ d)) < 0)       /* signs differ and the result flipped */
-    return overflow();
-  *r = d;
-  return 1;
-}
-
-static char int_mul(integer_t a, integer_t b, integer_t *r) {
-  uint16_t ua = a < 0 ? 0u - (uint16_t)a : (uint16_t)a;
-  uint16_t ub = b < 0 ? 0u - (uint16_t)b : (uint16_t)b;
-  char neg = (a < 0) != (b < 0);
-  uint16_t limit = neg ? 0x8000u : 0x7FFFu;
-  if (ub && ua > limit / ub)
-    return overflow();
-  *r = (integer_t)(neg ? 0u - ua * ub : ua * ub);
-  return 1;
-}
-
-/* Truncating division, as in C. Division by zero and MIN / -1 (whose
-   result doesn't fit) are range errors. */
-static char int_div(integer_t a, integer_t b, integer_t *r) {
-  if (b == 0 || (b == -1 && a == INTEGER_MIN))
-    return overflow();
-  *r = a / b;
-  return 1;
-}
-
-/* Remainder after truncating division: takes the sign of a, as C's %
-   does. (remainder -7 2) is -1. */
-static char int_remainder(integer_t a, integer_t b, integer_t *r) {
-  if (b == 0)
-    return overflow();
-  *r = b == -1 ? 0 : a % b;          /* MIN % -1 is undefined in C */
-  return 1;
-}
-/* Remainder after floor division: takes the sign of b. (modulo -7 2) is
-   1. Differs from remainder only when the signs differ and it's nonzero;
-   the adjusted result is between remainder and b, so it can't overflow. */
-static char int_modulo(integer_t a, integer_t b, integer_t *r) {
-  if (!int_remainder(a, b, r))
-    return 0;
-  if (*r && ((*r < 0) != (b < 0)))
-    *r += b;
-  return 1;
-}
-
-node_t *builtin_abs(node_t *args) {
-  integer_t n;
-  if (!check_args(args, "i"))   /* one integer */
-    return NULL;
-  n = car(args)->value.integer;
-  if (n < 0 && !int_sub(0, n, &n))
-    return NULL;
-  return make_integer_node(n);
-}
-
-node_t *builtin_add(node_t *args) {
-  node_t *result;
-  node_t *p;
-  if (!check_args(args, "*i"))
-    return NULL;
-  result = make_integer_node(0);
-  for (p = args; !nilp(p); p = cdr(p))
-    if (!int_add(result->value.integer, car(p)->value.integer,
-                 &result->value.integer))
-      return NULL;
-  return result;
-}
-
-node_t *builtin_mul(node_t *args) {
-  node_t *result, *p;
-  if (!check_args(args, "*i"))   /* zero or more integers */
-    return NULL;
-  result = make_integer_node(1);
-  for (p = args; !nilp(p); p = cdr(p))
-    if (!int_mul(result->value.integer, car(p)->value.integer,
-                 &result->value.integer))
-      return NULL;
-  return result;
-}
-
-/* Shared left fold for - and /: (op a) applies to (identity, a), and
-   (op a b c ...) folds left from a. */
-static node_t *fold_left(node_t *args, integer_t identity,
-                         char (*op)(integer_t, integer_t, integer_t *)) {
-  node_t *result, *p;
-  if (!check_args(args, "i*i"))   /* one or more integers */
-    return NULL;
-  if (nilp(cdr(args))) {
-    result = make_integer_node(identity);
-    p = args;
-  } else {
-    result = make_integer_node(car(args)->value.integer);
-    p = cdr(args);
-  }
-  for (; !nilp(p); p = cdr(p))
-    if (!op(result->value.integer, car(p)->value.integer,
-            &result->value.integer))
-      return NULL;
-  return result;
-}
-
-node_t *builtin_sub(node_t *args) { return fold_left(args, 0, int_sub); }
-node_t *builtin_div(node_t *args) { return fold_left(args, 1, int_div); }
-/* Apply op to exactly two integer arguments. */
-static node_t *int_op2(node_t *args,
-                       char (*op)(integer_t, integer_t, integer_t *)) {
-  integer_t r;
-  if (!check_args(args, "ii"))   /* exactly two integers */
-    return NULL;
-  if (!op(car(args)->value.integer, cadr(args)->value.integer, &r))
-    return NULL;
-  return make_integer_node(r);
-}
-/* (quotient a b): integer division, truncating toward zero. Same as / on
-   two integers today; / will return a float for an inexact result once
-   floats exist, and quotient stays integer. (remainder a b) is the
-   matching remainder (sign of a), (modulo a b) the floor-division
-   remainder (sign of b), as in R7RS. */
-node_t *builtin_quotient(node_t *args) { return int_op2(args, int_div); }
-node_t *builtin_remainder(node_t *args) { return int_op2(args, int_remainder); }
-node_t *builtin_modulo(node_t *args) { return int_op2(args, int_modulo); }
 
 
 /* (lsb n), (msb n): the low and high bytes of n as a 16-bit word. */
@@ -453,13 +312,13 @@ static int byte_value(node_t *node) {
 }
 
 node_t *builtin_peek(node_t *args) {
-  if (!check_args(args, "i"))   /* one integer (address) */
+  if (!check_args(args, "u"))   /* one integer (address) */
     return NULL;
   return make_integer_node(*(uint8_t *)ADDR(car(args)));
 }
 
 node_t *builtin_peekw(node_t *args) {
-  if (!check_args(args, "i"))   /* one integer (address) */
+  if (!check_args(args, "u"))   /* one integer (address) */
     return NULL;
   return make_integer_node((integer_t)*(uint16_t *)ADDR(car(args)));
 }
@@ -468,7 +327,7 @@ node_t *builtin_poke(node_t *args) {
   uint8_t *addr;
   uint8_t old;
   int v;
-  if (!check_args(args, "ii"))   /* address, value */
+  if (!check_args(args, "ui"))   /* address, value */
     return NULL;
   if ((v = byte_value(cadr(args))) < 0)
     return NULL;
@@ -481,7 +340,7 @@ node_t *builtin_poke(node_t *args) {
 node_t *builtin_pokew(node_t *args) {
   uint16_t *addr;
   uint16_t old;
-  if (!check_args(args, "ii"))   /* address, value */
+  if (!check_args(args, "uu"))   /* address, value */
     return NULL;
   addr = (uint16_t *)ADDR(car(args));
   old = *addr;
@@ -517,7 +376,7 @@ static void vera_select(uint16_t addr, char bank) {
 
 node_t *builtin_vpeek(node_t *args) {
   char bank;
-  if (!check_args(args, "i?i"))   /* address, optional bank */
+  if (!check_args(args, "u?i"))   /* address, optional bank */
     return NULL;
   bank = vera_bank(cdr(args));
   if (_eval_error)
@@ -530,7 +389,7 @@ node_t *builtin_vpoke(node_t *args) {
   char bank;
   uint8_t old;
   int v;
-  if (!check_args(args, "ii?i"))   /* address, value, optional bank */
+  if (!check_args(args, "ui?i"))   /* address, value, optional bank */
     return NULL;
   if ((v = byte_value(cadr(args))) < 0)
     return NULL;
@@ -615,7 +474,7 @@ static char cpu_regs(node_t *args, struct regs *r) {
 node_t *builtin_sys(node_t *args) {
   struct regs r;
   /* The address, then up to 4 register/flag bytes (range: get_byte). */
-  if (!check_args(args, "i*i"))
+  if (!check_args(args, "u*i"))
     return NULL;
   r.pc = ADDR(car(args));
   if (!cpu_regs(cdr(args), &r))
@@ -637,7 +496,7 @@ node_t *builtin_call(node_t *args) {
   struct regs r;
   node_t *w;
   char n = 0;
-  if (!check_args(args, "i?p*i"))
+  if (!check_args(args, "u?p*i"))
     return NULL;
   r.pc = ADDR(car(args));
   args = cdr(args);
@@ -673,34 +532,6 @@ node_t *builtin_length(node_t *args) {
   return make_integer_node(length(car(args)));
 }
 
-/*
- * (eq? a b), also registered as eqv?. Values with identity (pairs,
- * closures, macros) are the same only if they're the same object. So are
- * symbols, nil and the unspecified value, which each have exactly one node
- * (a symbol's node is embedded in its symbol_t). Integers and builtins
- * compare by value, because they're boxed in fresh nodes: every integer
- * is a new node, and a builtin used as a value gets a new node each time.
- * Floats will need
- * eqv? to also require the same type: (eqv? 2 2.0) is false.
- */
-node_t *builtin_eqp(node_t *args) {
-  node_t *a, *b;
-  char same;
-  if (!check_args(args, "aa"))   /* exactly two arguments */
-    return NULL;
-  a = car(args);
-  b = cadr(args);
-  if (a == b)
-    return true;
-  if (a->type != b->type)
-    return nil;
-  switch (a->type) {
-  case nt_integer: same = a->value.integer == b->value.integer;   break;
-  case nt_builtin: same = a->value.function == b->value.function; break;
-  default:         same = 0;                     /* distinct objects */
-  }
-  return same ? true : nil;
-}
 
 /* (symbol? x), (pair? x): one shared type test. */
 static node_t *type_is(node_t *args, node_type_t t) {
@@ -716,50 +547,6 @@ node_t *builtin_nilp(node_t *args) {
   return nilp(car(args)) ? true : nil;
 }
 
-/* Comparison modes for the shared comparator. */
-#define CMP_LT 0
-#define CMP_LE 1
-#define CMP_EQ 2
-#define CMP_GE 3
-#define CMP_GT 4
-
-/*
- * Shared chained comparator for < <= = >= >.  A result is true iff every
- * adjacent pair satisfies the relation (e.g. (< 1 2 3) => true).
- * One function serves all five operators, saving program space.
- */
-static node_t *compare(node_t *args, char mode) {
-  char first = 1;
-  integer_t prev = 0, cur;
-  char ok;
-
-  if (!check_args(args, "*i"))   /* zero or more integers */
-    return NULL;
-
-  for (; !nilp(args); args = cdr(args)) {
-    cur = car(args)->value.integer;
-    if (!first) {
-      switch (mode) {
-      case CMP_LT: ok = prev <  cur; break;
-      case CMP_LE: ok = prev <= cur; break;
-      case CMP_EQ: ok = prev == cur; break;
-      case CMP_GE: ok = prev >= cur; break;
-      default:     ok = prev >  cur; break;  /* CMP_GT */
-      }
-      if (!ok)
-        return nil;
-    }
-    prev = cur;
-    first = 0;
-  }
-  return true;
-}
-
-node_t *builtin_lt(node_t *args) { return compare(args, CMP_LT); }
-node_t *builtin_le(node_t *args) { return compare(args, CMP_LE); }
-node_t *builtin_eq(node_t *args) { return compare(args, CMP_EQ); }
-node_t *builtin_ge(node_t *args) { return compare(args, CMP_GE); }
-node_t *builtin_gt(node_t *args) { return compare(args, CMP_GT); }
 
 node_t *builtin_apply(node_t *args) {
   if (!check_args(args, "a?p"))   /* function, optional arg-list */
@@ -834,11 +621,12 @@ node_t *builtin_arithmetic_shift(node_t *args) {
   } else if (n == 0) {
     result = 0;
   } else {
-    if (count >= 15)
-      return overflow(), (node_t *)0;
+    if (count >= 15 ||
+        (integer_t)((uint16_t)n << count) >> count != n) {  /* bits lost */
+      _eval_error = et_range;
+      return NULL;
+    }
     result = (integer_t)((uint16_t)n << count);
-    if ((result >> count) != n)       /* bits (or the sign) were lost */
-      return overflow(), (node_t *)0;
   }
   return make_integer_node(result);
 }

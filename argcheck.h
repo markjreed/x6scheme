@@ -12,6 +12,11 @@
  *
  * Spec grammar (one directive per character, left to right):
  *   'i'  required argument, must be an integer      (nt_integer)
+ *   'n'  required argument, an integer or a float   (a number)
+ *   'u'  an unsigned 16-bit value, such as an address: an integer, or a
+ *        whole float -32768..65535 (stored as the same 16 bits)
+ * 'i' and 'u' also accept a float with a whole value in range, which is
+ * replaced in the argument list by the integer.
  *   's'  required argument, must be a symbol         (nt_symbol)
  *   'p'  required argument, must be a pair/list      (nt_pair)
  *   'a'  required argument, any type

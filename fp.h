@@ -16,10 +16,22 @@ char fp_mul10(void);                      /* FACC *= 10 */
 char fp_div10(void);                      /* FACC /= 10 */
 char fp_add_small(signed char d);         /* FACC += d */
 char fp_negate(void);                     /* FACC = -FACC */
+char fp_abs(void);                        /* FACC = |FACC| */
 char fp_load(const unsigned char *mem);   /* FACC = MEM */
 char fp_store(unsigned char *mem);        /* MEM = FACC */
 const char *fp_text(void);                /* FACC as text, as FOUT writes it
                                              (without the sign space) */
+char fp_from_int(integer_t v);            /* FACC = v */
+/* FACC = MEM op FACC, op one of these (the order is the ROM's: MEM - FACC,
+   MEM / FACC) */
+#define FP_ADD 0
+#define FP_SUB 1
+#define FP_MUL 2
+#define FP_DIV 3
+char fp_op(char op, const unsigned char *mem);
+signed char fp_compare(const unsigned char *mem);  /* sign of FACC - MEM */
+char fp_load_node(node_t *n);             /* FACC = an integer or float node */
 node_t *make_float_node(void);            /* a new float node holding FACC */
 void float_bytes(node_t *f, unsigned char *mem);  /* MEM = the node's value */
+char fp_coerce_int(node_t *cell, char wide); /* whole float in a list cell -> integer */
 #endif
