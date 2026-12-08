@@ -33,5 +33,5 @@ signed char fp_compare(const unsigned char *mem);  /* sign of FACC - MEM */
 char fp_load_node(node_t *n);             /* FACC = an integer or float node */
 node_t *make_float_node(void);            /* a new float node holding FACC */
 void float_bytes(node_t *f, unsigned char *mem);  /* MEM = the node's value */
-char fp_coerce_int(node_t *cell, char wide); /* whole float in a list cell -> integer */
+char fp_coerce_int(node_t *cell, char wide); /* float in a list cell -> integer, or an error */
 #endif

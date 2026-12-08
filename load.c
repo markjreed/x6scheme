@@ -22,9 +22,9 @@
 #include "lists.h"
 #include "nonstdio.h"
 #include "read.h"
+#include "symbol.h"
 #include "types.h"
 #include <cbm.h>
-#include <stdlib.h>
 #include <string.h>
 
 #define LOAD_DEVICE     8
@@ -157,7 +157,7 @@ node_t *builtin_load(node_t *args) {
     return NULL;
   }
 
-  buf = (char *)malloc(LOAD_BUF_SIZE);
+  buf = mem_take_top(LOAD_BUF_SIZE);  /* from the top of free main RAM */
   if (!buf) {
     cbm_k_close(lfn);
     clear_status();
@@ -191,7 +191,7 @@ node_t *builtin_load(node_t *args) {
   parser_restore(&saved);
   --load_depth;
 
-  free(buf);
+  mem_give_top(LOAD_BUF_SIZE);
   cbm_k_close(lfn);
   clear_status();
 

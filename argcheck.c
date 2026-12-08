@@ -24,16 +24,20 @@ int spec_type_ok(node_t *node, char t) {
    is "Wrong number of arguments", not "Wrong argument type". So a type
    mismatch is only noted while walking the list, and reported at the end if
    the count turned out to be right. */
-/* The argument in this list cell satisfies t. For 'i' and 'u' a float
-   with a whole value in range is accepted, and replaced by the integer. */
+/* et_ok if the argument in this list cell satisfies t, else the error.
+   For 'i' and 'u' a float with a whole value in range is accepted, and
+   replaced by the integer; a whole float out of range is et_range. */
 static char cell_ok(node_t *cell, char t) {
-  return spec_type_ok(car(cell), t) ||
-         ((t == 'i' || t == 'u') && fp_coerce_int(cell, t == 'u'));
+  if (spec_type_ok(car(cell), t))
+    return et_ok;
+  if ((t == 'i' || t == 'u') && car(cell)->type == nt_float)
+    return fp_coerce_int(cell, t == 'u');
+  return et_type;
 }
 int check_args(node_t *args, const char *spec) {
   const char *s = spec;
-  char t;
-  char bad_type = 0;
+  char t, e;
+  char bad = et_ok;           /* the first type or range error found */
   while (*s) {
     if (*s == '?') {
       /* Optional single argument of the following type. */
@@ -43,8 +47,8 @@ int check_args(node_t *args, const char *spec) {
       ++s;
       if (nilp(args))
         goto done;          /* absent is fine */
-      if (!cell_ok(args, t))
-        bad_type = 1;
+      if ((e = cell_ok(args, t)) && !bad)
+        bad = e;
       args = cdr(args);
       /* After an optional arg, nothing more is required; but allow the
          spec to continue describing further optionals. */
@@ -57,8 +61,8 @@ int check_args(node_t *args, const char *spec) {
         break;
       ++s;
       while (!nilp(args)) {
-        if (!cell_ok(args, t))
-          bad_type = 1;
+        if ((e = cell_ok(args, t)) && !bad)
+          bad = e;
         args = cdr(args);
       }
       /* '*' consumes everything; anything after it in the spec is ignored. */
@@ -70,8 +74,8 @@ int check_args(node_t *args, const char *spec) {
       _eval_error = et_arity;
       return 0;
     }
-    if (!cell_ok(args, t))
-      bad_type = 1;
+    if ((e = cell_ok(args, t)) && !bad)
+      bad = e;
     args = cdr(args);
   }
   /* Spec exhausted: any leftover args are an arity error. */
@@ -80,8 +84,8 @@ int check_args(node_t *args, const char *spec) {
     return 0;
   }
 done:
-  if (bad_type) {
-    _eval_error = et_type;
+  if (bad) {
+    _eval_error = bad;
     return 0;
   }
   return 1;

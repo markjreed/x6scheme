@@ -211,8 +211,8 @@ undefined-thing
 => (#t nil)
 (list (+ 32767 1) (* 300 300) (- -32768 1) (/ -32768 -1))
 => (32768 90000 -32769 32768)
-(list (bitwise-and 6.0 3) (remainder (+ 32767 1 -1) 10) (lsb 258.0))
-=> (2 7 2)
+(list (bitwise-and 6.0 3) (remainder (+ 32767 1 -1) 10))
+=> (2 7)
 (remainder 7.5 2)
 => Wrong argument type
 (begin (pokew 2 40000.0) (peekw 2))
@@ -262,6 +262,22 @@ undefined-thing
 => (2 8 32)
 (list (r! 5 4660) (r@ 5))
 => (4660 4660)
+(list (lsb 258) (msb 258) (lsb 258.0) (msb -1) (lsb -1))
+=> (2 1 2 255 255)
+(define vo (vpeek 0))
+=> vo
+(list (= (vpoke 0 65) vo) (vpeek 0) (= (vpoke 0 vo) 65) (= (vpeek 0) vo))
+=> (#t 65 #t #t)
+(list (vpeek 129472) (begin (vpoke 81920 7) (vpeek 81920)) (vpeek 81920.0))
+=> (0 7 7)
+(= (vpeek 131071) (vpeek 131071))
+=> #t
+(vpeek 131072)
+=> Value out of range
+(vpeek 1.5)
+=> Wrong argument type
+(peek 65536)
+=> Value out of range
 (begin (call $ff29 '(1 2 3) 1) (list (r@ 0) (r@ 1) (r@ 2)))
 => (1 2 3)
 (call $ff29 '(1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17))

@@ -245,10 +245,9 @@ node_t *builtin_free(node_t *args) {
   unsigned int total;
   if (!check_args(args, ""))   /* no arguments */
     return NULL;
-  /* At most 8 KB of node heap plus a few KB of C heap and 1 KB of arena,
-     so the total fits in 15 bits; clamp just in case. */
-  total = (unsigned int)blocks_available() * sizeof(block_t)
-          + _heapmaxavail() + sym_arena_avail();
+  /* At most 8 KB of node heap plus a few KB of main RAM for symbols, so
+     the total fits in 15 bits; clamp just in case. */
+  total = (unsigned int)blocks_available() * sizeof(block_t) + mem_avail();
   return make_integer_node(total > (unsigned int)INTEGER_MAX
                            ? INTEGER_MAX : (integer_t)total);
 }
@@ -279,18 +278,6 @@ node_t *builtin_cons(node_t *args) {
 
 
 
-/* (lsb n), (msb n): the low and high bytes of n as a 16-bit word. */
-node_t *builtin_lsb(node_t *args) {
-  if (!check_args(args, "i"))   /* one integer */
-    return NULL;
-  return make_integer_node((uint16_t)car(args)->value.integer & 0xff);
-}
-
-node_t *builtin_msb(node_t *args) {
-  if (!check_args(args, "i"))   /* one integer */
-    return NULL;
-  return make_integer_node((uint16_t)car(args)->value.integer >> 8);
-}
 
 /*
  * Memory access. Addresses are 16-bit integers treated as unsigned, so
@@ -348,60 +335,6 @@ node_t *builtin_pokew(node_t *args) {
   return make_integer_node((integer_t)old);
 }
 
-#if defined(__CX16__)
-/*
- * (vpeek addr [bank]), (vpoke addr value [bank]): VERA video memory. VRAM
- * is 17 bits; addr is the low 16 bits and bank (0 or 1, default 0) is bit
- * 16. Sets VERA data port 0's address directly, which avoids cc65's
- * 32-bit vpeek()/vpoke() interface.
- */
-/* The optional bank argument (0 or 1), or et_range. */
-static char vera_bank(node_t *args) {
-  integer_t bank = 0;
-  if (!nilp(args)) {
-    bank = car(args)->value.integer;
-    if (bank & ~1) {
-      _eval_error = et_range;
-      return 0;
-    }
-  }
-  return (char)bank;
-}
-
-static void vera_select(uint16_t addr, char bank) {
-  VERA.control &= ~1;                 /* ADDRSEL = 0: use data port 0 */
-  VERA.address = addr;
-  VERA.address_hi = bank;             /* bit 16; no auto-increment */
-}
-
-node_t *builtin_vpeek(node_t *args) {
-  char bank;
-  if (!check_args(args, "u?i"))   /* address, optional bank */
-    return NULL;
-  bank = vera_bank(cdr(args));
-  if (_eval_error)
-    return NULL;
-  vera_select(ADDR(car(args)), bank);
-  return make_integer_node(VERA.data0);
-}
-
-node_t *builtin_vpoke(node_t *args) {
-  char bank;
-  uint8_t old;
-  int v;
-  if (!check_args(args, "ui?i"))   /* address, value, optional bank */
-    return NULL;
-  if ((v = byte_value(cadr(args))) < 0)
-    return NULL;
-  bank = vera_bank(cddr(args));
-  if (_eval_error)
-    return NULL;
-  vera_select(ADDR(car(args)), bank);
-  old = VERA.data0;                   /* increment is 0: address stays put */
-  VERA.data0 = (uint8_t)v;
-  return make_integer_node(old);
-}
-#endif
 
 uint8_t get_byte(node_t *args) {
   node_t *p = car(args);
@@ -693,8 +626,6 @@ static const builtin_reg_t builtin_table[] = {
   { "jiffies-per-second", builtin_jiffies_per_second },
   { "length", builtin_length },
   { "list", builtin_list },
-  { "lsb", builtin_lsb },
-  { "msb", builtin_msb },
   { "nil?", builtin_nilp },
   { "symbol?", builtin_symbolp },
   { "pair?", builtin_pairp },
@@ -704,10 +635,6 @@ static const builtin_reg_t builtin_table[] = {
   { "pokew", builtin_pokew },
   { "sys", builtin_sys },
   { "call", builtin_call },
-#if defined(__CX16__)
-  { "vpeek", builtin_vpeek },
-  { "vpoke", builtin_vpoke },
-#endif
   { 0, 0 }
 };
 

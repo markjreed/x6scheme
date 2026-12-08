@@ -63,49 +63,85 @@ static symbol_t *find_symbol(const char *string, char needs_pipes) {
 }
 
 /*
- * Symbol storage. Symbols (structs and names) are never freed, so they are
- * bump-allocated: no per-block overhead, no fragmentation.
- *
- * On the X16 the first 1 KB comes from "golden RAM", $0400-$07FF, which the
- * KERNAL leaves free for programs and the cc65 cx16 config doesn't use. This
- * keeps the builtin and prelude names out of the small cc65 C heap (between
- * the end of BSS and the C stack). Once the arena is full, allocation falls
- * back to malloc. Host builds use malloc only, so ASan still checks them.
+ * Main-RAM storage, without cc65's malloc/free (about 850 bytes of code).
+ * Symbols (structs and names) are never freed, so they are bump-allocated
+ * from up to three areas, in this order:
+ *  1. golden RAM, $0400-$07FF, which the KERNAL leaves free for programs
+ *     and the cc65 cx16 config doesn't use;
+ *  2. the prelude's source text, which run_prelude hands over as it is
+ *     consumed (mem_reclaim): the parser only moves forward and the
+ *     reader copies names, so text before the parse position is dead;
+ *  3. the gap between the end of the program's BSS and the bottom of the
+ *     C stack. Symbols take it from the bottom; load's buffers are taken
+ *     from the top (mem_take_top) and given back in reverse order, since
+ *     loads nest.
+ * Host builds use malloc for symbols, so ASan still checks them.
  *
  * A NULL result must never be written through: on the X16, address $0000 is
  * the RAM-bank register, so the write would switch out the node heap at
  * $A000 and silently corrupt everything. Running out panics instead.
  */
 #if defined(__CX16__)
-#define SYM_ARENA_START ((char *)0x0400)
-#define SYM_ARENA_END   ((char *)0x0800)
-static char *sym_arena_next = SYM_ARENA_START;
-#endif
-
-static void *sym_alloc(size_t size) {
-  void *p;
-#if defined(__CX16__)
-  if (size <= (size_t)(SYM_ARENA_END - sym_arena_next)) {
-    p = sym_arena_next;
-    sym_arena_next += size;
-    return p;
+extern char _BSS_RUN__[], _BSS_SIZE__[], _HIMEM__[], _STACKSIZE__[];
+static char *golden_next = (char *)0x0400;
+#define GOLDEN_END ((char *)0x0800)
+static char *text_next, *text_end;     /* reclaimed prelude text */
+static char *gap_lo, *gap_hi;          /* the gap: symbols up, buffers down */
+static void gap_init(void) {
+  if (!gap_lo) {
+    gap_lo = _BSS_RUN__ + (unsigned)_BSS_SIZE__;
+    gap_hi = _HIMEM__ - (unsigned)_STACKSIZE__;
   }
-#endif
-  p = malloc(size);
+}
+/* The prelude text from 'from' up to 'upto' is no longer needed. Calls come
+   in order, each continuing where the last one stopped. */
+void mem_reclaim(char *from, char *upto) {
+  if (!text_end)
+    text_next = from;
+  text_end = upto;
+}
+/* Take size bytes from the top of the gap (NULL if there isn't room);
+   give them back with mem_give_top, most recent first. */
+char *mem_take_top(unsigned size) {
+  gap_init();
+  if ((unsigned)(gap_hi - gap_lo) < size)
+    return (char *)0;
+  gap_hi -= size;
+  return gap_hi;
+}
+void mem_give_top(unsigned size) { gap_hi += size; }
+static void *sym_alloc(size_t size) {
+  char *p;
+  if (size <= (size_t)(GOLDEN_END - golden_next)) {
+    p = golden_next;
+    golden_next += size;
+  } else if (size <= (size_t)(text_end - text_next)) {
+    p = text_next;
+    text_next += size;
+  } else {
+    gap_init();
+    if (size > (size_t)(gap_hi - gap_lo))
+      panic("out of symbol memory");
+    p = gap_lo;
+    gap_lo += size;
+  }
+  return p;
+}
+/* Bytes of main RAM left for symbols (and load's buffers). */
+unsigned int mem_avail(void) {
+  gap_init();
+  return (unsigned)(GOLDEN_END - golden_next) + (unsigned)(text_end - text_next) +
+         (unsigned)(gap_hi - gap_lo);
+}
+#else
+static void *sym_alloc(size_t size) {
+  void *p = malloc(size);
   if (!p)
     panic("out of symbol memory");
   return p;
 }
-
-/* Bytes left in the golden-RAM symbol arena (0 on host builds). */
-unsigned int sym_arena_avail(void) {
-#if defined(__CX16__)
-  return (unsigned int)(SYM_ARENA_END - sym_arena_next);
-#else
-  return 0;
+unsigned int mem_avail(void) { return 0; }
 #endif
-}
-
 static char *sym_strdup(const char *string) {
   char *p = (char *)sym_alloc(strlen(string) + 1);
   strcpy(p, string);

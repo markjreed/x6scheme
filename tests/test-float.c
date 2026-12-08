@@ -177,8 +177,8 @@ int main(void) {
   expect_type("(quotient 10.0 4)", nt_integer);
   expect("(remainder (+ 32767 1 -1) 10)", "7");
   expect("(quotient -32768.0 2)", "-16384");
-  expect("(quotient 32768.0 2)", "error 3");  /* doesn't fit */
-  expect("(remainder (* 300 300) 7)", "error 3");
+  expect("(quotient 32768.0 2)", "error 5");  /* doesn't fit: range */
+  expect("(remainder (* 300 300) 7)", "error 5");
   /* abs: integers stay integers, floats floats; -32768 becomes a float */
   expect("(abs -7)", "7");
   expect_type("(abs -7)", nt_integer);

@@ -41,3 +41,26 @@
 (define (line x1 y1 x2 y2 c)
   (call $ff29 nil c)
   (call $ff2c (list x1 y1 x2 y2)))
+
+; --- video memory and bytes (C builtins until v0.17.2) ---
+; (vpeek addr), (vpoke addr value): VERA video memory. VRAM addresses are
+; 17 bits, 0-131071: those above 65535 are floats (they don't fit an
+; integer; hex literals stop at $FFFF). A negative integer is a bank-0
+; address $8000-$FFFF, as with peek. Past 131071 is "Value out of range"
+; (raised by pokew, whose word can't hold addr - 65536 then). vera-select
+; sets data port 0's address directly: ADDRx_L/M at $9F20 (a word),
+; ADDRx_H at $9F22 (bit 0 = address bit 16, increment 0), with ADDRSEL
+; (bit 0 of CTRL, $9F25) cleared; DATA0 is $9F23. vpoke returns the old
+; value.
+(define (vera-select addr)
+  (poke $9f25 (bitwise-and (peek $9f25) 254))
+  (if (< addr 65536)
+      (begin (pokew $9f20 addr) (poke $9f22 0))
+      (begin (pokew $9f20 (- addr 65536)) (poke $9f22 1))))
+(define (vpeek addr) (vera-select addr) (peek $9f23))
+(define (vpoke addr value)
+  (vera-select addr)
+  (let ((old (peek $9f23))) (poke $9f23 value) old))
+; (lsb n), (msb n): the low and high bytes of n as a 16-bit word.
+(define (lsb n) (bitwise-and n 255))
+(define (msb n) (bitwise-and (arithmetic-shift n -8) 255))

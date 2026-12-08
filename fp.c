@@ -234,9 +234,10 @@ char fp_load_node(node_t *n) {
   float_bytes(n, m);
   return fp_load(m);
 }
-/* If the argument in this list cell is a float with a whole value that
-   fits, replace it with that integer, so builtins that read integers
-   accept it. Fits means -32768..32767, or with wide set -32768..65535
+/* The argument in this list cell is a float. If its value is whole and
+   fits, replace it with that integer (et_ok), so builtins that read
+   integers accept it; a fraction is et_type, a whole value too big for the
+   range et_range. Fits means -32768..32767, or with wide set -32768..65535
    (an unsigned 16-bit value such as an address; 32768..65535 are stored
    as the same 16 bits, as hex literals are). The packed format gives the
    value without the ROM: exponent byte e (bias 128) means e - 128 integer
@@ -245,26 +246,26 @@ char fp_load_node(node_t *n) {
 char fp_coerce_int(node_t *cell, char wide) {
   unsigned char m[FP_SIZE];
   uint16_t v = 0;
-  if (car(cell)->type != nt_float)
-    return 0;
   float_bytes(car(cell), m);
   if (m[0]) {
-    if (m[0] < 129 || m[0] > 144 || m[3] || m[4])
-      return 0;                    /* not whole, or too big */
+    if (m[0] > 144)
+      return et_range;             /* 65536 or more in size */
+    if (m[0] < 129 || m[3] || m[4])
+      return et_type;              /* a fraction */
     v = ((uint16_t)(m[1] | 0x80) << 8) | m[2];
     for (; m[0] < 144; ++m[0], v >>= 1)
       if (v & 1)
-        return 0;                  /* a fraction */
+        return et_type;            /* a fraction */
     if (m[1] & 0x80) {             /* negative */
       if (v > 0x8000u)
-        return 0;
+        return et_range;
       v = 0u - v;
     } else if (v > 0x7FFFu && !wide) {
-      return 0;
+      return et_range;
     }
   }
   car(cell) = make_integer_node((integer_t)v);
-  return 1;
+  return et_ok;
 }
 void float_bytes(node_t *f, unsigned char *mem) {
   mem[0] = f->value.fl.b[0];
