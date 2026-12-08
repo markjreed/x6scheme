@@ -13,6 +13,12 @@ typedef char node_type_t;
 #define nt_builtin  9
 #define nt_macro    10   /* same layout as nt_closure; args are not evaluated */
 #define nt_unspecified 11 /* the single static "no value" node; see lists.c */
+/* A float is the ROM math library's 5-byte packed format (exponent, then a
+   32-bit mantissa with the sign in its top bit), split over two nodes so
+   every other node stays 5 bytes: the nt_float node holds a pointer to an
+   nt_floatext node plus bytes 0-1, the extension holds bytes 2-4. See fp.c. */
+#define nt_float    12
+#define nt_floatext 13
 
 extern char *node_types[];
 
@@ -59,6 +65,8 @@ typedef struct node_t {
     struct symflags_t sym;   /* nt_symbol: see symbol_t below */
     function_t function;
     integer_t integer;
+    struct { struct node_t *ext; unsigned char b[2]; } fl;  /* nt_float */
+    unsigned char b[4];                                     /* nt_floatext */
   } value;
 } node_t;
 /*

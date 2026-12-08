@@ -18,6 +18,7 @@ void parser_restore(const parser_state_t *s);
 void skip_space();
 node_t *read_node();
 node_t *read_list(char skip);
-node_t *read_integer(char base);
+node_t *read_integer(char base);   /* hex ($) and binary (%) literals */
+node_t *read_decimal(void);        /* integer or float */
 node_t *read_symbol();
 #endif

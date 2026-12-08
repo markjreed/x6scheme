@@ -1,3 +1,4 @@
+#include "fp.h"
 #include "heap.h"
 #include "lists.h"
 #include "nonstdio.h"
@@ -50,6 +51,13 @@ void pnhelper(node_t *head, char level) {
   case nt_integer:
     putint(head->value.integer);
     return;
+  case nt_float: {
+    unsigned char m[FP_SIZE];
+    float_bytes(head, m);
+    fp_load(m);
+    putstr((char *)fp_text());     /* FOUT's format */
+    return;
+  }
 
   case nt_symbol:
     if (print_escaped && sym_needs_pipes(sym_of(head))) {

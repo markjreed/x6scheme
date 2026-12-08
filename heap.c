@@ -164,6 +164,10 @@ void mark_reachable(node_t *head) {
     if (t & GC_MARK)
       return;
     head->type = t | GC_MARK;
+    if (t == nt_float) {           /* mark its extension node, a leaf */
+      head = head->value.fl.ext;
+      continue;
+    }
     if (t != nt_closure && t != nt_pair && t != nt_macro)
       break;
     mark_reachable(car(head));

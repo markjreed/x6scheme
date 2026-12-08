@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fp.h"
 #include "heap.h"
 #include "lists.h"
 #include "nonstdio.h"
@@ -40,9 +41,14 @@ static char is_space(unsigned char c) {
 /* A '.' is the dotted-pair marker only when whitespace (or the end of the
    input) follows it, so names like fizzbuzz.l, a.b or ... are ordinary
    symbols. Skip_space has already run, so whitespace precedes it. */
+/* Does c end a token (symbol or number)? */
+static char is_delim(char c) {
+  return !c || is_space(c) || c == '(' || c == ')' || c == ';';
+}
 static char is_dot_token(uint16_t p) {
   return buffer[p] == '.' && (!buffer[p + 1] || is_space(buffer[p + 1]));
 }
+static char starts_number(uint16_t p);   /* below, with read_decimal */
 /* Skip whitespace and ; comments (to the end of the line). */
 void skip_space() {
   for (;;) {
@@ -118,23 +124,8 @@ node_t *read_node() {
 #endif 
     result = NULL;
   } else {
-    if (buffer[pos] >= '0' && buffer[pos] <= '9') {
-#ifdef DEBUG
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("read_node: result = read_integer()\n");
-#endif
-      result = read_integer(10);
-    } else if (buffer[pos] == '-' && buffer[pos + 1] &&
-               buffer[pos + 1] >= '0' && buffer[pos + 1] <= '9') {
-#ifdef DEBUG
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("read_node: result = read_integer()\n");
-#endif
-      result = read_integer(10);
+    if (starts_number(pos)) {
+      result = read_decimal();
     } else {
       switch (buffer[pos]) {
       case ')':
@@ -369,6 +360,104 @@ node_t *read_list(char skip) {
  *    (peek, poke and sys treat them as unsigned).
  * Anything larger is a range error.
  */
+#define is_digit(c) ((c) >= '0' && (c) <= '9')
+/* The number reader's scan pointer, in zero page: reading through it is a
+   single indexed load, where a pointer elsewhere costs a copy each time. */
+#pragma bss-name (push, "ZEROPAGE")
+static const char *np;
+#pragma bss-name (pop)
+#pragma zpsym ("np")
+/* Does a decimal number start at buffer[p]? An optional '-', then a
+   digit, or a '.' followed by a digit (.5, -.5). */
+static char starts_number(uint16_t p) {
+  np = buffer + p;
+  if (*np == '-')
+    ++np;
+  if (*np == '.')
+    ++np;
+  return is_digit(*np);
+}
+/*
+ * A decimal number. Just digits that fit in 16 bits make an integer;
+ * a '.', an exponent (e or E, optional sign) or a value too big make a
+ * float, built in the floating-point accumulator a digit at a time:
+ * FACC = FACC * 10 + digit, then one multiply or divide by 10 per power
+ * of ten of the exponent less the digits after the point. A number too
+ * big for a float, or an exponent past 99, is "Value out of range"; a
+ * number not followed by a delimiter (1.5x) is a syntax error.
+ */
+node_t *read_decimal(void) {
+  const char *start;
+  node_t *result;
+  uint16_t mag;
+  int16_t scale, e;
+  char neg, point, d;
+  skip_space();
+  np = buffer + pos;
+  neg = *np == '-';
+  if (neg)
+    ++np;
+  start = np;
+  /* the integer case: digits only, at most 32767 (32768 if negative) */
+  for (mag = 0; is_digit(*np); ++np) {
+    d = *np - '0';
+    if (mag > 3276 || (mag == 3276 && d > 7 + neg))
+      break;                          /* too big: read it as a float */
+    mag = mag * 10 + d;
+  }
+  if (!is_digit(*np) && *np != '.' && (*np | 0x20) != 'e') {
+    result = make_integer_node((integer_t)(neg ? 0u - mag : mag));
+    goto end;
+  }
+  /* the float case: read it again from the start */
+  np = start;
+  scale = 0;
+  point = 0;
+  if (fp_zero())
+    goto range;
+  for (;; ++np) {
+    if (is_digit(*np)) {
+      if (fp_mul10() || fp_add_small(*np - '0'))
+        goto range;
+      scale -= point;                 /* a digit after the point */
+    } else if (*np == '.' && !point) {
+      point = 1;
+    } else {
+      break;
+    }
+  }
+  if ((*np | 0x20) == 'e') {
+    d = *++np == '-';                 /* the exponent's sign */
+    if (d || *np == '+')
+      ++np;
+    if (!is_digit(*np))
+      goto syntax;
+    for (e = 0; is_digit(*np); ++np)
+      if ((e = e * 10 + (*np - '0')) > 99)
+        goto range;
+    scale += d ? -e : e;
+  }
+  for (; scale > 0; --scale)
+    if (fp_mul10())
+      goto range;
+  for (; scale < 0; ++scale)
+    if (fp_div10())
+      goto range;
+  if (neg && fp_negate())
+    goto range;
+  result = make_float_node();
+end:
+  pos = (uint16_t)(np - buffer);
+  if (!is_delim(*np))
+    goto syntax;
+  return result;
+range:
+  _error = et_range;
+  return NULL;
+syntax:
+  _error = et_syntax;
+  return NULL;
+}
 node_t *read_integer(char base) {
   uint16_t mag = 0;
   uint16_t limit;
@@ -426,7 +515,7 @@ node_t *read_symbol() {
       copy[p++] = ch;
       continue;
     }
-    if (is_space(ch) || ch == '(' || ch == ')' || ch == ';') {
+    if (is_delim(ch)) {
       pos--;
       break;
     }

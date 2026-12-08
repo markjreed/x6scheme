@@ -13,9 +13,9 @@
 # Run from the repository root (the Makefile's test targets do).
 
 CC=${CC:-cc}
-CORE="eval.c environment.c lists.c read.c symbol.c types.c heap.c argcheck.c prelude.c prelude_run.c"
-ALL="prelude begin midgc callchain macro qq depth rest"
-STRESS_DEFAULT="prelude begin macro qq rest callchain"
+CORE="eval.c environment.c lists.c read.c symbol.c types.c heap.c argcheck.c prelude.c prelude_run.c fp.c"
+ALL="prelude begin midgc callchain macro qq depth rest float"
+STRESS_DEFAULT="prelude begin macro qq rest callchain float"
 
 stress=
 if [ "$1" = "-s" ]; then
@@ -47,7 +47,7 @@ for t in $suites; do
   exe=tests/build/$name
   out=tests/build/$name.out
   if ! $CC -g -O1 -fsanitize=address,undefined -w -DHEAP_HOSTED $flags \
-       -I. -Itests tests/test-$t.c $extra $CORE -o "$exe" 2> "$out"; then
+       -I. -Itests tests/test-$t.c $extra $CORE -lm -o "$exe" 2> "$out"; then
     echo "BUILD FAIL  $name (see $out)"
     failed=1
     continue

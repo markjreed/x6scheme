@@ -2,7 +2,7 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.15.2, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.16.0, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
@@ -13,9 +13,9 @@ State as of v0.15.2, on `main` (`short-integers` merged after v0.9.0):
   and the special-form tag; v0.12.0 the `define` function shorthand;
   v0.13.0 `def` and `&` removed; v0.13.1 `current-jiffy`; v0.13.2
   `time.l`; v0.13.4 partial inlining in `eval.c`; v0.14.0 `graphics.l`;
-  v0.15.0 named `let` and `do`; v0.15.2 floats phase 1, the ROM math
-  glue (item 3; entries under "Later additions"). `version.txt` and
-  `.version` say 0.15.2. `textio.l` (screen/text routines) was added by
+  v0.15.0 named `let` and `do`; v0.15.2 and v0.16.0 floats phases 1
+  (ROM math glue) and 2 (literals, printing) (item 3; entries under "Later
+  additions"). `version.txt` and `.version` say 0.16.0. `textio.l` (screen/text routines) was added by
   hand after v0.9.1.
 
 Under discussion, not started (item 1, one node per symbol, is done in
@@ -85,6 +85,33 @@ v0.7.0; item 5 in v0.8.1; parts of item 4 in v0.8.2):
      `$03CA-$03D2` (not golden RAM). Avoid `AYINT`/`GETADR` for range
      checks (they raise errors; convert in C from the packed bytes, or let
      fp_call catch it).
+   - Phase 2 done (v0.16.0): float literals and printing. `nt_float`
+     (pointer to the extension + packed bytes 0-1) and `nt_floatext`
+     (bytes 2-4); `make_float_node()` allocates the extension first and
+     roots it; `mark_reachable` steps from a float to its extension.
+     `fp.h`/`fp.c`: accumulator operations (`fp_zero`, `fp_mul10`,
+     `fp_div10`, `fp_add_small` = FINLOG, `fp_negate`, `fp_load` = MOVFM,
+     `fp_store` = MOVMF, `fp_text` = FOUT without the sign space); on the
+     X16 each is a `fp_call`, in host builds a C double with the same
+     packed format and FOUT's formatting rules (verified: identical text
+     for 32 inputs in the emulator). Reader (`read_decimal` in `read.c`):
+     digits that fit in 16 bits stay an integer; a '.', an exponent or a
+     value too big make a float built digit by digit (FACC*10 + digit,
+     then one MUL10/DIV10 per power of ten); `.5` and `-.5` are numbers;
+     overflow or an exponent past 99 is "Value out of range"; a number not
+     followed by a delimiter (`1.5x`, `1.2.3`, `12abc`) is a syntax error
+     (`12abc` used to be a range error). `implode` of all-digit text uses
+     the same reader, so `(implode '(9 9 9 9 9))` is the float 99999.
+     Printing: FOUT's format (`.1`, `3`, `1.5E-03`, `1.23456789E+09`).
+     `fp-test` removed. Sizes: `read_decimal` and its helpers ~560 bytes
+     (a first version was 1,190; a zero-page scan pointer via
+     `#pragma zpsym` and a shared `is_delim` brought it down), `fp.c` 457
+     (still room to shrink), glue 103. Against v0.15.0: PRG 28,616 ->
+     29,834; `(free)` 12,229 -> 11,001; new-symbol capacity 371 -> 315.
+     Tests: `tests/test-float.c` (35 checks, also under `GC_STRESS`; the
+     host test runner links `fp.c` and `-lm`), 7 smoke inputs. Not yet:
+     arithmetic (phase 3; `(+ 1.5 1)` is a type error), `eqv?` by value,
+     `explode` of a float.
    - Zero page: the math library uses `$A9-$D3`; cc65 uses `$22-$3B` here.
    - Reading: avoid `VAL_1` (needs BASIC's zero page). Build the value with
      `ZEROFC`, then `MUL10` + `FINLOG` per digit, `DIV10` per decimal
