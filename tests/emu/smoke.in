@@ -61,6 +61,8 @@ $9FB5
 (unless (> 2 1) 'a)
 (let ((x 1) (y 2)) (list x y (+ x y)))
 (let ((p 10)) (let ((p 20) (r p)) (list p r)))
+(let* ((p 10) (q (+ p 1)) (r (* q 2))) (list p q r))
+(let* () 5)
 (let loop ((i 0) (acc nil)) (if (= i 3) acc (loop (+ i 1) (cons i acc))))
 (do ((i 0 (+ i 1)) (s 0 (+ s i))) ((= i 5) s))
 (list (symbol? 'a) (symbol? 1) (pair? '(1)) (pair? nil))

@@ -47,12 +47,18 @@
 ; with the names bound. Named let, (let loop ((name init) ...) body...),
 ; binds loop to a procedure of the names, then calls it with the inits.
 ; Macros are expanded once per use site, so after the first run this is as
-; fast as writing the code by hand. (No let* yet.)
+; fast as writing the code by hand.
 (defmacro let (bindings . body)
   (if (symbol? bindings)
       (loop-expansion bindings (map car (car body)) (map cadr (car body))
                       (cdr body))
       `((lambda ,(map car bindings) ,@body) ,@(map cadr bindings))))
+; (let* ((name init) ...) body...): like let, but each init sees the
+; bindings before it; nested lets, one per binding. (let* () body...) is
+; (begin body...), so a define directly in its body defines in the
+; enclosing scope (R7RS would open a new one; this keeps the macro small).
+(defmacro let* (b . body)
+  (if (nil? b) `(begin ,@body) `(let (,(car b)) (let* ,(cdr b) ,@body))))
 ; (do ((var init step) ...) (test result ...) command ...): start each var
 ; at its init; while test is false, run the commands and set each var to
 ; its step (a var without a step keeps its value); then return the results'

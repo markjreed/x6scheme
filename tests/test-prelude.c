@@ -263,6 +263,19 @@ int main(void) {
   expect_nil (env, "(symbol? nil)");
   expect_true(env, "(pair? '(1))");
   expect_nil (env, "(pair? nil)");
+  /* let*: each init sees the earlier bindings */
+  expect_int (env, "(let* ((x 1) (y (+ x 1)) (z (* y 3))) z)", 6);
+  expect_int (env, "(let* () 5)", 5);
+  expect_int (env, "(let* ((a 1)) a)", 1);
+  run(env, "(define lx 10)");
+  expect_int (env, "(let* ((lx 1) (ly lx)) ly)", 1);       /* sees the new lx */
+  expect_int (env, "lx", 10);                               /* outer unchanged */
+  expect_int (env, "(let* ((a 1)) (set! a (+ a 1)) a)", 2);
+  run(env, "(define (ls n) (let* ((m (+ n 1)) (k (* m 2))) k))");
+  expect_int (env, "(ls 1)", 4);
+  expect_int (env, "(ls 2)", 6);                            /* displaced site */
+  run(env, "(define (lsl n) (if (= n 0) 'done (let* ((m (- n 1))) (lsl m))))");
+  expect_sym (env, "(lsl 3000)", "done");                   /* tail call */
   /* named let */
   expect_int (env, "(let loop ((i 0) (acc 0)) (if (= i 5) acc (loop (+ i 1) (+ acc i))))", 10);
   expect_sym (env, "(let lp ((i 3000)) (if (= i 0) 'done (lp (- i 1))))", "done");  /* tail */
