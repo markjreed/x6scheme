@@ -29,6 +29,14 @@ node_t *builtin_asc(node_t *args) {
   return make_integer_node(sym_name(car(args))[0]);
 }
 
+/* (symbol-length sym): the number of characters in sym's name, without
+   building the list explode would. (symbol-length '||) is 0. */
+node_t *builtin_symbol_length(node_t *args) {
+  if (!check_args(args, "s"))
+    return NULL;
+  return make_integer_node((integer_t)strlen(sym_name(car(args))));
+}
+
 node_t *builtin_chr(node_t *args) {
   char buffer[2];
   if (!check_args(args, "i"))
@@ -142,18 +150,25 @@ node_t *builtin_explode(node_t *args) {
    (of any length) by name, integers by their decimal text. Returns the
    length, or -1 with _eval_error set (et_type for a non-list or another
    kind of element, et_range past IMPLODE_MAX-1 characters). */
+static int join_names(node_t *p);
+
 static int implode_text(node_t *args) {
-  node_t *p, *e;
-  const char *s;
-  char num[7];
-  int len = 0, n;
   if (!check_args(args, "p"))   /* one list (nil accepted) */
     return -1;
-  p = car(args);
-  if (!listp(p)) {
+  if (!listp(car(args))) {
     _eval_error = et_type;
     return -1;
   }
+  return join_names(car(args));
+}
+
+/* The loop behind implode_text, for a list already known to be proper
+   (symbol-append passes its argument list straight in). */
+static int join_names(node_t *p) {
+  node_t *e;
+  const char *s;
+  char num[7];
+  int len = 0, n;
   for (; !nilp(p); p = cdr(p)) {
     e = car(p);
     if (e->type == nt_symbol) {
@@ -183,6 +198,43 @@ static int implode_text(node_t *args) {
 node_t *builtin_implode_symbol(node_t *args) {
   if (implode_text(args) < 0)
     return NULL;
+  return make_symbol_node(atom_text);
+}
+
+/* (symbol-append sym ...): the symbol whose name joins the arguments'
+   names, like R7RS string-append; integers count by their decimal text, as
+   in implode-symbol. (symbol-append) is the empty-named symbol ||. */
+node_t *builtin_symbol_append(node_t *args) {
+  if (join_names(args) < 0)
+    return NULL;
+  return make_symbol_node(atom_text);
+}
+
+/* (subsymbol sym start [end]): the symbol named by characters start up to
+   (not including) end of sym's name, like R7RS substring; end defaults to
+   the length. Needs 0 <= start <= end <= length, else "Value out of
+   range". (subsymbol 'abc 1 1) is ||. */
+node_t *builtin_subsymbol(node_t *args) {
+  const char *name;
+  uint16_t len, start, end;
+  if (!check_args(args, "si?i"))
+    return NULL;
+  name = sym_name(car(args));
+  len = strlen(name);   /* < IMPLODE_MAX: the reader, implode and
+                           symbol-append all limit names to 127 chars */
+  /* As unsigned, a negative index is huge, so the test below also
+     rejects start < 0 and end < 0. */
+  args = cdr(args);
+  start = car(args)->value.integer;
+  args = cdr(args);
+  end = nilp(args) ? len : (uint16_t)car(args)->value.integer;
+  if (start > end || end > len) {
+    _eval_error = et_range;
+    return NULL;
+  }
+  end -= start;
+  memcpy(atom_text, name + start, end);
+  atom_text[end] = '\0';
   return make_symbol_node(atom_text);
 }
 
@@ -616,6 +668,9 @@ static const builtin_reg_t builtin_table[] = {
   { "load", builtin_load },
   { "version", builtin_version },
   { "explode", builtin_explode },
+  { "symbol-length", builtin_symbol_length },
+  { "symbol-append", builtin_symbol_append },
+  { "subsymbol", builtin_subsymbol },
   { "gensym", builtin_gensym },
   { "implode", builtin_implode },
   { "implode-symbol", builtin_implode_symbol },

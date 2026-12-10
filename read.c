@@ -493,33 +493,37 @@ node_t *read_integer(char base) {
 node_t *read_symbol() {
   char in_pipes = 0;
   char backslash = 0;
-  char copy[80];
-  char p = 0;
+  char copy[80];        /* names up to 79 characters, plus the NUL */
+  unsigned char p = 0;
+  char ch, too_long = 0;
   skip_space();
-  while (buffer[pos] && p < sizeof(copy)) {
-    char ch = buffer[pos++];
+  /* Read the whole name even if it doesn't fit, so the rest of it isn't
+     read back as another symbol; a name that didn't fit is an error. */
+  while (buffer[pos]) {
+    ch = buffer[pos++];
     if (backslash) {
-      copy[p++] = ch;
       backslash = 0;
-      continue;
-    }
-    if (ch == 92) {
+    } else if (ch == 92) {
       backslash = 1;
       continue;
-    }
-    if (ch == '|') {
+    } else if (ch == '|') {
       in_pipes = 1 - in_pipes;
       continue;
+    } else if (!in_pipes) {
+      if (is_delim(ch)) {
+        pos--;
+        break;
+      }
+      ch = ascii_tolower(ch);
     }
-    if (in_pipes) {
+    if (p < sizeof(copy) - 1)
       copy[p++] = ch;
-      continue;
-    }
-    if (is_delim(ch)) {
-      pos--;
-      break;
-    }
-    copy[p++] = ascii_tolower(ch);
+    else
+      too_long = 1;
+  }
+  if (too_long) {
+    _error = et_range;
+    return NULL;
   }
   copy[p] = '\0';
   return make_symbol_node(copy);

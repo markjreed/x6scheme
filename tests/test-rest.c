@@ -180,6 +180,42 @@ int main(void) {
   run("(define g (lambda (n acc) (if (> n 0) (when true (g (- n 1) (+ acc 2))) acc)))");
   expect_str("(g 4000 0)", "8000");
 
+  /* --- reader: symbol names longer than its 80-byte buffer ---
+     read_symbol used to write its NUL one byte past the buffer for an
+     80-character name, and split a longer one into two symbols. */
+  {
+    static char src[256];
+    int n;
+    for (n = 78; n <= 82; ++n) {
+      node_t *e;
+      memset(src, 'a', n);
+      strcpy(src + n, " b");           /* a delimiter, then another token */
+      init_parser(src);
+      e = read_node();
+      if (n <= 79 ? !(e && e->type == nt_symbol &&
+                      strlen(sym_name(e)) == (size_t)n)
+                  : (e || parse_error() != et_range)) {
+        printf("FAIL %d-character symbol -> %s\n", n,
+               e ? "a node" : "error");
+        failures++;
+      } else {
+        printf("ok   %d-character symbol %s\n", n,
+               n <= 79 ? "read" : "is a range error");
+      }
+    }
+    /* the same limit inside |...| */
+    memset(src, 'x', 85);
+    src[0] = '|';
+    strcpy(src + 85, "|");
+    init_parser(src);
+    if (read_node() || parse_error() != et_range) {
+      printf("FAIL 84-character |...| symbol\n");
+      failures++;
+    } else {
+      printf("ok   84-character |...| symbol is a range error\n");
+    }
+  }
+
   printf("\n%s (%d failure%s)\n", failures ? "FAILURES" : "ALL PASS",
          failures, failures == 1 ? "" : "s");
   return failures ? 1 : 0;
