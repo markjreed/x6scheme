@@ -23,6 +23,7 @@ EMU_FLAGS=${EMU_FLAGS:-}          # extra x16emu options, e.g. -rtc
 #   TRAILER  last line to paste: "(poweroff)" for the REPL, or "POWEROFF"
 #            if the run ends back in BASIC (e.g. after a panic)
 #   FILE     extra files (e.g. .l sources) to put next to the PRG
+# Returns nonzero if the interpreter didn't start (after one retry).
 emu_run() {
   name=$1 input=$2 trailer=$3
   shift 3
@@ -37,12 +38,28 @@ emu_run() {
     grep -v '^;' "$input" | sed 's/^\.\. //'   # drop comments, continuation marks
     echo "$trailer"
   } > "$EMU_OUT/$name.bas"
+  # The interpreter's banner contains "(exit)". Without it the PRG never
+  # started (the pasted lines went to BASIC instead), which would look like
+  # every test failing; try once more, then report it as what it is.
+  emu_once "$root" "$name"
+  if ! grep -aq '(exit)' "$EMU_OUT/$name.raw"; then
+    echo "($name: the interpreter did not start; retrying)" >&2
+    emu_once "$root" "$name"
+    if ! grep -aq '(exit)' "$EMU_OUT/$name.raw"; then
+      echo "FAIL        $name: the interpreter did not start" \
+           "(see $EMU_OUT/$name.raw)" >&2
+      return 1
+    fi
+  fi
+}
+# one emulator run of tests/emu/out/NAME.bas with fsroot ROOT
+emu_once() {
   if command -v timeout > /dev/null 2>&1; then
-    timeout "$EMU_TIMEOUT" "$X16EMU" $EMU_FLAGS -fsroot "$root" -bas "$EMU_OUT/$name.bas" \
-      -echo -warp > "$EMU_OUT/$name.raw" 2>&1
+    timeout "$EMU_TIMEOUT" "$X16EMU" $EMU_FLAGS -fsroot "$1" -bas "$EMU_OUT/$2.bas" \
+      -echo -warp > "$EMU_OUT/$2.raw" 2>&1
   else
-    "$X16EMU" $EMU_FLAGS -fsroot "$root" -bas "$EMU_OUT/$name.bas" \
-      -echo -warp > "$EMU_OUT/$name.raw" 2>&1
+    "$X16EMU" $EMU_FLAGS -fsroot "$1" -bas "$EMU_OUT/$2.bas" \
+      -echo -warp > "$EMU_OUT/$2.raw" 2>&1
   fi
 }
 

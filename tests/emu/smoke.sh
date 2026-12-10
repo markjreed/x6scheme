@@ -16,7 +16,7 @@ mkdir -p "$EMU_OUT"
 # clock. Only the shape of the date is checked, not its value.
 EMU_FLAGS="-rtc $EMU_FLAGS"
 emu_run smoke tests/emu/smoke.in '(poweroff)' tests/emu/smoke.l textio.l time.l \
-  graphics.l
+  graphics.l || exit 1
 emu_transcript smoke tests/emu/smoke.in > "$EMU_OUT/smoke.actual"
 
 if [ "$1" = "-u" ]; then

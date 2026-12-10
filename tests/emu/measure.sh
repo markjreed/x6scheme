@@ -9,7 +9,7 @@
 mkdir -p "$EMU_OUT"
 
 # Run 1: free memory at startup, then the fib benchmark.
-emu_run measure tests/emu/measure.in '(poweroff)'
+emu_run measure tests/emu/measure.in '(poweroff)' || exit 1
 emu_transcript measure tests/emu/measure.in > "$EMU_OUT/measure.txt"
 # The 1st and 3rd inputs' results; see measure.in.
 free=$(awk '/^=> /{n++; if (n==1) print $2}' "$EMU_OUT/measure.txt")
@@ -17,7 +17,7 @@ fib=$(awk '/^=> /{n++; if (n==3) print $2}' "$EMU_OUT/measure.txt")
 
 # Run 2: create symbols until symbol memory runs out. That panics back to
 # BASIC, so this run ends with BASIC's POWEROFF instead of (poweroff).
-emu_run symcap tests/emu/symcap.in POWEROFF tests/emu/symcap.l
+emu_run symcap tests/emu/symcap.in POWEROFF tests/emu/symcap.l || exit 1
 syms=$(grep -a -B1 'out of symbol memory' "$EMU_OUT/symcap.raw" | head -1 | tr -d '\r')
 
 # Host: node blocks free after the prelude (printed by test-prelude).
