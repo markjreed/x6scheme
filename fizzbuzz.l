@@ -15,13 +15,6 @@
       (display (fizz-or-buzz i))
         (newline)))
 
-(define (display-padded n value)
-  (display value)
-  (do ((k (if (symbol? value) (symbol-length value) (length (explode value)))
-          (+ k 1)))
-      ((>= k n))
-    (write-char 32)))
-
 (define (fizzbuzz-table major)
     (let* ((columns (quotient (width) 10))
            (rows (quotient (+ 100 columns -1) columns)))
@@ -35,7 +28,5 @@
                         (display (fizz-or-buzz n)))))
             (newline))))
 
-(define (fizzbuzz-col) (fizzbuzz-table #t))
-(define (fizzbuzz-row) (fizzbuzz-table #f))
-
-(define (time fn) (let ((t0 (current-jiffy))) (fn) (- (current-jiffy) t0)))
+(define (fizzbuzz-col) (fizzbuzz-table 'column))
+(define (fizzbuzz-row) (fizzbuzz-table 'row))
