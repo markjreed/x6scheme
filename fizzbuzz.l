@@ -15,18 +15,27 @@
       (display (fizz-or-buzz i))
         (newline)))
 
-; FizzBuzz 1-100 as a table of 10-character columns across the screen,
-; numbered down the columns (col-major) or along the rows. Integer division
-; throughout: (/ 100 8) would be the float 12.5.
-(define (fizzbuzz-table col-major)
-    (let* ((start-row (get-row))
-           (columns (quotient (width) 10))
-           (rows (quotient (+ 100 columns -1) columns)))   ; rounded up
+(define (display-padded n value)
+  (display value)
+  (do ((k (if (symbol? value) (symbol-length value) (length (explode value)))
+          (+ k 1)))
+      ((>= k n))
+    (write-char 32)))
+
+(define (fizzbuzz-table major)
+    (let* ((columns (quotient (width) 10))
+           (rows (quotient (+ 100 columns -1) columns)))
         (do ((i 0 (+ i 1))) ((>= i rows))
             (do ((j 0 (+ j 1))) ((>= j columns))
-                (let ((n (if col-major (+ (* j rows) i 1) (+ (* i columns) j 1))))
+                (let ((n (if (eq? major 'column) 
+                             (+ (* j rows) i 1) 
+                             (+ (* i columns) j 1))))
                     (when (<= n 100)
-                        (plot (* j 10) (+ start-row i))
-                        (display (fizz-or-buzz n))))))))
+                        (set-column (* j 10))
+                        (display (fizz-or-buzz n)))))
+            (newline))))
+
 (define (fizzbuzz-col) (fizzbuzz-table #t))
 (define (fizzbuzz-row) (fizzbuzz-table #f))
+
+(define (time fn) (let ((t0 (current-jiffy))) (fn) (- (current-jiffy) t0)))

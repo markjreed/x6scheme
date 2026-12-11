@@ -2,7 +2,7 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.19.3, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.19.4, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
