@@ -276,6 +276,19 @@ undefined-thing
 => #t
 (date-ok? '(2026 13 1 0 0 0))
 => nil
+(>= (time (lambda () (fib 10))) 0)
+=> #t
+(load 'strings.l)
+(split '|0.19.5| '|.|)
+=> (0 19 5)
+(list (split '|a,,b| '|,|) (split '|,a,| '|,|))
+=> ((a || b) (|| a ||))
+(list (split 'abc '|,|) (split '|| '|,|) (split 12345 '|3|))
+=> ((abc) (||) (12 45))
+(split '|x:-5:1.5| '|:|)
+=> (x -5 |\X801\X80.\X805|)
+(split 'abc)
+=> Wrong number of arguments
 (load 'textio.l)
 (nth 1 *color-to-charcode*)
 => 5
