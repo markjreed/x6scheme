@@ -205,5 +205,6 @@ node_t *builtin_load(node_t *args) {
     return NULL;
   }
   _eval_error = et_ok;
+  gc_seal_request();   /* the library's code becomes permanent at the next gc() */
   return unspecified;
 }

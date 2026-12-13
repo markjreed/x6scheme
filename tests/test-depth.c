@@ -88,6 +88,8 @@ int main(void) {
     printf("prelude load failed\n");
     return 1;
   }
+  gc_seal_request();   /* as the REPL does */
+  gc(g_env);
 
   run("(define f (lambda (n) (if (< n 2) n (+ (f (- n 2)) (f (- n 1))))))");
   run("(define d (lambda (n) (if (= n 0) 0 (+ 1 (d (- n 1))))))");

@@ -57,6 +57,7 @@ int main() {
      against a nearly-full heap (the loop's gc only runs AFTER each
      iteration), which can panic unless the user happens to run a trivial
      expression like (free) first. */
+  gc_seal_request();   /* the prelude becomes permanent */
   gc(env);
 
   for (;; gc(env)) {

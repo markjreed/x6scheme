@@ -742,6 +742,7 @@ top:
         gc_pop_root();
         car(expr) = symbol_node(sym_begin);
       }
+      gc_wb(expr);                   /* expr may be permanent library code */
       goto top;
     }
     if (op->type == nt_builtin) {

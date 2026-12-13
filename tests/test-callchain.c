@@ -77,6 +77,7 @@ static void ok_call(const char *src){
 int main(void){
   g_env=make_env(nil); gc_set_base(g_env); load_builtins(g_env); eval_init();
   if(run_prelude(g_env)!=et_ok){printf("prelude load failed\n");return 1;}
+  gc_seal_request();   /* as the REPL does */
   gc(g_env);
 
   /* Reproduce the original crash shape WITHOUT the (now-C) graphics

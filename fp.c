@@ -265,6 +265,7 @@ char fp_coerce_int(node_t *cell, char wide) {
     }
   }
   car(cell) = make_integer_node((integer_t)v);
+  gc_wb(cell);
   return et_ok;
 }
 void float_bytes(node_t *f, unsigned char *mem) {

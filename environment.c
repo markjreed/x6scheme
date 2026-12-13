@@ -52,6 +52,7 @@ error_t make_binding(node_t *env, node_t *symbol, node_t *value) {
   sym_bound(sym_of(symbol)) = 1;
   if (!nilp(binding)) {
     cdr(binding) = value;
+    gc_wb(binding);
   } else {
     /* Neither the (possibly brand-new) value nor the binding is reachable
        until linked into env; root them across the two allocations. */
@@ -60,6 +61,7 @@ error_t make_binding(node_t *env, node_t *symbol, node_t *value) {
     binding = cons(symbol, value);
     gc_push_root(binding);
     cdr(env) = cons(binding, cdr(env));
+    gc_wb(env);
     gc_pop_root(); gc_pop_root(); gc_pop_root();
   }
   return et_ok;
@@ -72,6 +74,7 @@ error_t set_binding(node_t *env, node_t *symbol, node_t *value) {
   if (nilp(binding))
     return et_undefined;
   cdr(binding) = value;
+  gc_wb(binding);
   return et_ok;
 }
 
@@ -85,6 +88,7 @@ void remove_binding(node_t *env, node_t *symbol) {
     sym = car(binding);
     if (sym == symbol) {
       cdr(prev) = cdr(bindings);
+      gc_wb(prev);
       return;
     }
     prev = bindings;

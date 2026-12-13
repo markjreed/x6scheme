@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* static locals avoid cc65's slow software-stack addressing; valid only for
    non-recursive functions, so mark_reachable (recursive) is excluded. */
@@ -32,6 +33,43 @@ static block_t _heap_storage[HEAP_SIZE];
 static block_t *heap_end = _heap + HEAP_SIZE;
 static block_t *fresh = _heap + HEAP_SIZE;
 static block_t *free_list = (block_t *)0;   /* linked through value.pair.car */
+
+/*
+ * Permanent blocks. gc_seal_request() (after the prelude and after each
+ * load) makes the next gc() a full collection that then marks every block
+ * still in use as permanent. A later collection doesn't trace into a
+ * permanent block and doesn't free it, so its cost depends on the nodes
+ * allocated since the seal, not on all the library code.
+ *
+ * The flag is a bitmap with one bit per block. The sweep walks blocks in
+ * order, so it keeps a running bit position and skips 8 permanent blocks
+ * at a time where a bitmap byte is $FF; marking and the write barrier
+ * divide by 5, but they now see only the nodes allocated since the seal
+ * and the permanent ones those point at.
+ *
+ * A permanent node can be written to: define or set! on a library binding,
+ * a new global (the global env's cdr), a displacing macro expanding inside
+ * library code. Each such store calls gc_wb(); the node is remembered and
+ * its car and cdr are extra roots until the next seal. If more than
+ * MAX_REMEMBERED nodes are written, the bitmap is cleared (everything is
+ * collected again, as before) until the next seal.
+ *
+ * Permanent nodes that become garbage (a redefined library function, the
+ * forms a macro expansion displaced) stay allocated until the next seal.
+ */
+#define PERM_BYTES ((HEAP_SIZE + 7) / 8)   /* the last byte is never $FF */
+static unsigned char perm_bits[PERM_BYTES];
+static const unsigned char bit_mask[8] = { 1, 2, 4, 8, 16, 32, 64, 128 };
+/* Block number of a node; out of range (>= HEAP_SIZE) for a non-heap one. */
+#define PERM_INDEX(p) (((unsigned int)(p) - (unsigned int)_heap) / sizeof(block_t))
+static unsigned char is_perm(unsigned int i) {
+  return perm_bits[i >> 3] & bit_mask[i & 7];
+}
+#define MAX_REMEMBERED 16
+static node_t *remembered[MAX_REMEMBERED];
+static unsigned char remembered_count = 0;
+unsigned char gc_seal_wanted = 0;
+static unsigned char sealing = 0;    /* this sweep makes survivors permanent */
 #define FREE_NEXT(b) ((block_t *)((b)->value.pair.car))
 
 /*
@@ -163,6 +201,8 @@ void mark_reachable(node_t *head) {
     t = head->type;
     if (t & GC_MARK)
       return;
+    if (is_perm(PERM_INDEX(head)))
+      return;
     head->type = t | GC_MARK;
     if (t == nt_float) {           /* mark its extension node, a leaf */
       head = head->value.fl.ext;
@@ -179,24 +219,80 @@ void mark_reachable(node_t *head) {
 }
 #pragma static-locals(on)
 
-/* Free every unmarked allocated block and clear the mark on the rest. */
+/* Free every unmarked allocated block and clear the mark on the rest; when
+   sealing, make the rest permanent. Permanent blocks are never marked
+   (mark_reachable stops at them), so they need no work here. */
 void sweep_unreachable() {
-  block_t *b;
+  block_t *b = fresh;
+  unsigned int i = (unsigned int)(fresh - _heap);
+  unsigned char *pb = perm_bits + (i >> 3);
+  unsigned char bit = bit_mask[i & 7];
   node_type_t t;
-  for (b = fresh; b != heap_end; b++) {
-    t = b->type;
-    if (t == nt_free)
+  while (b != heap_end) {
+    if (bit == 1 && *pb == 0xFF) {
+      b += 8;                    /* 8 permanent blocks */
+      ++pb;
       continue;
-    if (t & GC_MARK)
+    }
+    t = b->type;
+    if (t & GC_MARK) {
       b->type = t & ~GC_MARK;
-    else
+      if (sealing)
+        *pb |= bit;
+    } else if (t != nt_free && !(*pb & bit)) {
       free_block(b);
+    }
+    ++b;
+    bit <<= 1;
+    if (!bit) {
+      bit = 1;
+      ++pb;
+    }
   }
 }
 
+static void unseal(void) {
+  memset(perm_bits, 0, sizeof(perm_bits));
+  remembered_count = 0;
+}
+
+/* The permanent nodes written to since the seal can point at newer nodes;
+   their car and cdr are roots. */
+static void mark_remembered(void) {
+  unsigned char i;
+  for (i = 0; i < remembered_count; i++) {
+    mark_reachable(car(remembered[i]));
+    mark_reachable(cdr(remembered[i]));
+  }
+}
+
+/* Write barrier: call after storing into the car or cdr of node n. */
+void gc_wb(node_t *n) {
+  unsigned char i;
+  unsigned int k = PERM_INDEX(n);
+  if (k >= HEAP_SIZE || !is_perm(k))
+    return;
+  for (i = 0; i < remembered_count; i++)
+    if (remembered[i] == n)
+      return;
+  if (remembered_count == MAX_REMEMBERED)
+    unseal();                    /* until the next gc_seal_request */
+  else
+    remembered[remembered_count++] = n;
+}
+
+/* Collection between top-level forms. After gc_seal_request() it is a full
+   collection, and whatever survives becomes permanent. */
 void gc(node_t *env) {
+  sealing = gc_seal_wanted;
+  if (sealing) {
+    gc_seal_wanted = 0;
+    unseal();
+  }
   mark_reachable(env);
+  mark_remembered();
   sweep_unreachable();
+  sealing = 0;
 }
 
 /* Emergency / mid-expression collection: mark from the base root (global
@@ -212,5 +308,6 @@ static void gc_collect_roots(void) {
   for (i = 0; i < gc_root_count && i < MAX_GC_ROOTS; i++)
     if (gc_roots[i])
       mark_reachable(gc_roots[i]);
+  mark_remembered();
   sweep_unreachable();
 }

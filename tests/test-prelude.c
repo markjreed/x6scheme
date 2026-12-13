@@ -133,7 +133,9 @@ int main(void) {
     return 1;
   }
   /* Informational, for tests/emu/measure.sh: the prelude's live footprint
-     (collect first so only what the definitions keep is counted). */
+     (collect first so only what the definitions keep is counted). The
+     REPL seals the prelude here, so do the same. */
+  gc_seal_request();
   gc(env);
   printf("prelude loaded. %d node blocks free after prelude\n\n",
          blocks_available());
