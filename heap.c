@@ -84,8 +84,8 @@ static unsigned char sealing = 0;    /* this sweep makes survivors permanent */
    the 2K C stack, so the C stack runs out after roughly 35 levels (~140
    roots). eval() refuses to go deeper well before either limit (see
    EVAL_ROOT_HEADROOM in heap.h). Must stay below 256: the count is a byte. */
-static node_t *gc_roots[MAX_GC_ROOTS];
-static unsigned char gc_root_count = 0;
+node_t *gc_roots[MAX_GC_ROOTS];   /* not static: rootglue.s uses them */
+unsigned char gc_root_count = 0;
 static node_t *gc_base_root = (node_t *)0;   /* the global environment */
 
 void gc_set_base(node_t *env) { gc_base_root = env; }
@@ -94,8 +94,10 @@ node_t *gc_get_base(void) { return gc_base_root; }
 /* A single always-marked "current evaluation environment" slot, kept
    current by eval(). The active frame chain is never reachable from the
    global env, so it needs its own protected slot during evaluation. */
-static node_t *gc_cur_env = (node_t *)0;
+node_t *gc_cur_env = (node_t *)0;
 node_t *gc_get_cur_env(void) { return gc_cur_env; }
+/* On the X16 these five are in rootglue.s (keep the two in step). */
+#ifndef __CX16__
 node_t *gc_set_cur_env(node_t *env) {
   node_t *prev = gc_cur_env;
   gc_cur_env = env;
@@ -119,6 +121,7 @@ void gc_pop_root(void) {
 
 unsigned char gc_root_mark(void) { return gc_root_count; }
 void gc_root_reset(unsigned char mark) { gc_root_count = mark; }
+#endif
 void gc_set_root(unsigned char i, node_t *n) {
   if (i < gc_root_count && i < MAX_GC_ROOTS)
     gc_roots[i] = n;

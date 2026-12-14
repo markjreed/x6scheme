@@ -15,7 +15,7 @@ extern unsigned char gc_seal_wanted;
 #define gc_seal_request() (gc_seal_wanted = 1)  /* the next gc() makes the live nodes permanent */
 
 /* GC roots for mid-expression (emergency) collection in make_node(). */
-#define MAX_GC_ROOTS 192
+#define MAX_GC_ROOTS 192   /* also in rootglue.s */
 /* eval() returns et_depth once fewer than this many root slots are left,
    leaving room for the pushes made between two nested eval() calls
    (eval_args, apply, macro expansion, quasiquote). */

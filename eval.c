@@ -11,6 +11,7 @@
 #include <stdio.h>
 #endif
 #include <stdlib.h>
+#include <string.h>
 
 error_t _eval_error;
 node_t *_undefined_symbol;
@@ -40,6 +41,16 @@ static symbol_t *special(const char *name) {
   sym_flags(s) |= SYM_SPECIAL;
   return s;
 }
+/* Fast-path operators (sym_op): (OP a b) with two integer arguments is
+   computed in eval without building an argument list. The names, in the
+   order of their codes 1-7. */
+#define OP_ADD 1
+#define OP_SUB 2
+#define OP_LT  3                 /* 3-7: comparisons, see cmp_ok */
+static const char fast_ops[] = "+\0-\0<\0>\0=\0<=\0>=\0";
+/* For each comparison code, the outcomes it accepts: 1 = less, 2 = equal,
+   4 = greater. */
+static const unsigned char cmp_ok[8] = { 0, 0, 0, 1, 4, 2, 3, 6 };
 void eval_init(void) {
   sym_quote  = special("quote");
   sym_define = special("define");
@@ -55,6 +66,12 @@ void eval_init(void) {
   sym_or   = special("or");
   sym_cond = special("cond");
   sym_else = intern("else");
+  {
+    const char *name = fast_ops;
+    unsigned char op;
+    for (op = 1; op <= 7; ++op, name += strlen(name) + 1)
+      sym_flags(intern(name)) |= op << SYM_OP_SHIFT;
+  }
 }
 
 error_t eval_error() { return _eval_error; }
@@ -430,6 +447,58 @@ fail:
 
 /* Hot path: inline more (what -Oi does for the whole file). eval.c is
    compiled with -O; only these functions get the larger code size. */
+/*
+ * (OP a b) for a builtin tagged with sym_op (+ - < > = <= >=), not shadowed:
+ * evaluate both arguments and, if they are integers and the result fits,
+ * compute it here. That skips the argument list (two conses), the root
+ * pushes around it, check_args and the general fold, which are most of the
+ * cost of a simple arithmetic call. Anything else (a float, another type,
+ * an overflow) builds the list and calls the builtin, so results and errors
+ * are the same as without this path. Outside the codesize(200) regions:
+ * inlined there it cost over 1 KB.
+ */
+static node_t *eval_fast_op(symbol_t *opsym, node_t *args, node_t *env) {
+  node_t *a;
+  /* Static: only used after the last recursive EVAL below. */
+  static node_t *b;
+  static integer_t x, w, z;
+  static unsigned char op;
+  if (!pairp(args) || !pairp(cdr(args)) || !nilp(cddr(args))) {
+    args = eval_args(args, env);    /* not two arguments: the general way */
+    if (!args && _eval_error) return NULL;
+    return call_fn(sym_builtin(opsym), args);
+  }
+  a = EVAL(car(args), env);
+  if (!a) return NULL;
+  gc_push_root(a);
+  b = EVAL(cadr(args), env);
+  if (!b) return NULL;           /* eval() resets the root stack */
+  if (a->type == nt_integer && b->type == nt_integer) {
+    op = sym_op(opsym);
+    x = a->value.integer;
+    w = b->value.integer;
+    if (op >= OP_LT) {
+      gc_pop_root();
+      return cmp_ok[op] & (x < w ? 1 : x == w ? 2 : 4) ? true : nil;
+    }
+    /* x - y is x + ~y + 1; one overflow test covers both: the operands
+       have the same sign and the result's differs. */
+    if (op == OP_SUB)
+      w = ~w;
+    z = (integer_t)(x + w + (op == OP_SUB));
+    if (((x ^ z) & (w ^ z)) >= 0) {
+      gc_pop_root();
+      return make_integer_node(z);
+    }
+  }
+  gc_push_root(b);
+  args = cons(b, nil);
+  gc_push_root(args);
+  args = cons(a, args);
+  gc_root_reset(gc_root_mark() - 3);
+  return call_fn(sym_builtin(opsym), args);
+}
+
 #pragma codesize(push, 200)
 static node_t *eval_inner(node_t *expr, node_t *env) {
   /* All locals declared at top for C89 compliance (cc65). */
@@ -709,6 +778,8 @@ top:
     } else if (sym_builtin(opsym)) {
       /* Builtin not shadowed by an env binding: call it directly,
          no builtin node ever allocated. */
+      if (sym_op(opsym))
+        return eval_fast_op(opsym, args, env);
       args = eval_args(args, env);
       if (!args && _eval_error) return NULL;
       return call_fn(sym_builtin(opsym), args);

@@ -95,6 +95,11 @@ typedef struct symbol_t {
 #define sym_flags(s)        ((s)->node.value.sym.flags)
 #define SYM_PIPES    1   /* name must print as |...| */
 #define SYM_SPECIAL  2   /* names a special form (quote, if, lambda, ...) */
+/* Bits 2-4: which two-argument integer fast path eval uses for a call to
+   this builtin (0 = none); see eval_init and the named-call path. */
+#define SYM_OP_SHIFT 2
+#define SYM_OP_MASK  (7 << SYM_OP_SHIFT)
+#define sym_op(s)    ((sym_flags(s) & SYM_OP_MASK) >> SYM_OP_SHIFT)
 #define sym_needs_pipes(s)  (sym_flags(s) & SYM_PIPES)
 #define sym_special(s)      (sym_flags(s) & SYM_SPECIAL)
 #define sym_bound(s)        ((s)->node.value.sym.bound)

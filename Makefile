@@ -12,7 +12,7 @@ endif
 # builds only: nothing else calls it, and it drags in cc65's printf code,
 # about 1.6 KB plus a 256-byte buffer.
 SOURCES = repl.c builtins.c argcheck.c chomp.c environment.c eval.c lists.c read.c symbol.c types.c heap.c panic.c nonstdio.c prelude.c prelude_run.c load.c fp.c numbers.c $(if $(DEBUG),debug.c)
-ASM = fpglue.s
+ASM = fpglue.s rootglue.s
 OBJECTS = $(SOURCES:.c=.o) $(ASM:.s=.o)
 
 # The eval hot path gets -Oi (inlining: faster, larger); everything else gets
