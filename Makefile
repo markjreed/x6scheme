@@ -21,10 +21,15 @@ OBJECTS = $(SOURCES:.c=.o) $(ASM:.s=.o)
 # #pragma codesize(push, 200), which is what -Oi sets: same speed, 808 bytes
 # smaller than -Oi for the whole file.
 HOT = environment.c heap.c lists.c argcheck.c
-CFLAGS = -t cx16 -I. $(if $(DEBUG),-DDEBUG=1) '-DX6_VERSION="$(VERSION)"'
+# PROFILE=1 (used by tests/emu/profile.sh, in a separate build directory)
+# adds debug information: the same code, plus x6scheme.dbg (each function's
+# address and size, statics included) and x6scheme.lbl (all labels).
+CFLAGS = -t cx16 -I. $(if $(DEBUG),-DDEBUG=1) $(if $(PROFILE),-g) '-DX6_VERSION="$(VERSION)"'
+
+PROFILE_LDFLAGS = -g -Wl --dbgfile,x6scheme.dbg -Ln x6scheme.lbl
 
 x6scheme: $(OBJECTS)
-	cl65 -t cx16 -o $@ $(OBJECTS)
+	cl65 -t cx16 $(if $(PROFILE),$(PROFILE_LDFLAGS)) -o $@ $(OBJECTS)
 
 # Every object depends on every header (simple and safe for a project this
 # size) and on .version, so a version change rebuilds the banner.
@@ -62,9 +67,10 @@ repl.c: builtins.h chomp.h debug.h environment.h eval.h lists.h read.h symbol.h 
 #   make test-stress  host suites with a GC before every allocation (slow)
 #   make smoke        X16 build in the emulator, compared to smoke.expected
 #   make measure      PRG size, free memory, fib timing, symbol capacity
+#   make profile      where the X16 build spends its time on (f 12)
 #   make check        test + smoke
 # The emulator targets need x16emu on PATH (or X16EMU=/path/to/x16emu).
-.PHONY: test test-stress smoke smoke-update measure check
+.PHONY: test test-stress smoke smoke-update measure profile check
 test: prelude.c
 	sh tests/run-host.sh
 test-stress: prelude.c
@@ -75,6 +81,8 @@ smoke-update: x6scheme
 	sh tests/emu/smoke.sh -u
 measure: x6scheme
 	sh tests/emu/measure.sh
+profile: x6scheme
+	sh tests/emu/profile.sh
 check: test smoke
 
 clean:

@@ -1,0 +1,2 @@
+; Run before the profiled input in both profile.sh runs (so its cost cancels).
+(define (f n) (if (< n 2) n (+ (f (- n 2)) (f (- n 1)))))

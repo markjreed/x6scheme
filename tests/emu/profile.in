@@ -1,0 +1,6 @@
+; The input profile.sh measures by default: the fib benchmark, five times.
+(f 12)
+(f 12)
+(f 12)
+(f 12)
+(f 12)
