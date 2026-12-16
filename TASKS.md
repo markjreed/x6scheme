@@ -2,7 +2,7 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.21.0, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.21.1, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
@@ -25,8 +25,8 @@ State as of v0.21.0, on `main` (`short-integers` merged after v0.9.0):
   `time.l` and the `fizzbuzz-col` fix; v0.19.6 `split` in `strings.l`;
   v0.20.0 permanent heap blocks (the GC skips sealed library code);
   v0.21.0 root stack in assembly and the two-argument arithmetic fast
-  path (`(f 12)` 140 -> 75 jiffies). `version.txt` and `.version` say
-  0.21.0. `textio.l`
+  path (`(f 12)` 140 -> 75 jiffies); v0.21.1 `make profile`.
+  `version.txt` and `.version` say 0.21.1. `textio.l`
   (screen/text routines) was added by hand after v0.9.1.
 
 Under discussion, not started (item 1, one node per symbol, is done in
