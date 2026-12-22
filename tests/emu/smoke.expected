@@ -289,6 +289,8 @@ undefined-thing
 => Undefined symbol: clear
 (color 1)
 => Undefined symbol: color
+(callsys $ff29 nil 3 0 0 0)
+=> Undefined symbol: callsys
 (eq? (version) (version))
 => #t
 (load 'time.l)
@@ -355,7 +357,7 @@ undefined-thing
 => Value out of range
 (length (sys $ff29 1))
 => 4
-(callsys $ff29 nil 3 0 0 0)
+(call $ff29 nil 3 0 0 0)
 => nil
 (gr)
 => nil

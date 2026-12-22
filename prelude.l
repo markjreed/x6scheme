@@ -65,7 +65,7 @@
 ; last value (unspecified if there are none). The loop procedure is named
 ; with a gensym, so it can't collide with the program's own names (the
 ; gensym runs once per use site).
-(define (do-step spec) (if (nil? (cddr spec)) (car spec) (caddr spec)))
+(define (do-step spec) (if (cddr spec) (caddr spec) (car spec)))
 (defmacro do (specs test-clause . commands)
   ((lambda (loop)
      (loop-expansion loop (map car specs) (map cadr specs)
@@ -79,32 +79,31 @@
 (define (dec n) (- n 1))
 
 ; --- list algorithms ---
-(define (reverse l)
-  (if (nil? l)
-      nil
-      (append (reverse (cdr l)) (cons (car l) nil))))
+; Only nil is false, so (if l ...) tests for a non-empty list without
+; calling nil?: two heap blocks less and no builtin call per element.
+(define (reverse l) (foldl (lambda (a x) (cons x a)) nil l))
 
 (define (append a b)
-  (if (nil? a)
-      b
-      (cons (car a) (append (cdr a) b))))
+  (if a
+      (cons (car a) (append (cdr a) b))
+      b))
 
 (define (map f l)
-  (if (nil? l)
-      nil
-      (cons (f (car l)) (map f (cdr l)))))
+  (if l
+      (cons (f (car l)) (map f (cdr l)))
+      nil))
 
 (define (filter pred l)
-  (if (nil? l)
-      nil
+  (if l
       (if (pred (car l))
           (cons (car l) (filter pred (cdr l)))
-          (filter pred (cdr l)))))
+          (filter pred (cdr l)))
+      nil))
 
 (define (foldl f acc l)
-  (if (nil? l)
-      acc
-      (foldl f (f acc (car l)) (cdr l))))
+  (if l
+      (foldl f (f acc (car l)) (cdr l))
+      acc))
 
 (define (list-ref l n) (if (= n 0) (car l) (list-ref (cdr l) (- n 1))))
 ; my fingers know common lisp better...

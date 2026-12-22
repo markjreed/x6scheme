@@ -17,8 +17,8 @@
 ; r0, r1, ..., then calls ADDR with those CPU registers, and returns nil
 ; without building a result list (sys does build one), so it is the cheap
 ; way to call the GRAPH routines.
-; (callsys ADDR WORDS A X Y FLAGS): the older name for the same thing.
-(define (callsys addr words a x y p) (call addr words a x y p))
+; (callsys ADDR WORDS A X Y FLAGS), the older name, was removed in v0.22.1:
+; use call.
 
 ; --- graphics ---
 (define (screen mode) (call $ff5f nil mode))  ; KERNAL screen_mode

@@ -504,7 +504,7 @@ node_t *builtin_call(node_t *args) {
   _sys(&r);
   return nil;
 }
-/* The register (r, r@, r!), callsys and graphics routines (screen, gr,
+/* The register (r, r@, r!) and graphics routines (screen, gr,
    frame, rect, ring, oval, line) are in graphics.l since v0.14.0, built on
    call above. */
 node_t *builtin_list(node_t *args) {

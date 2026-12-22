@@ -165,6 +165,23 @@ int main(void) {
   expect_int (env, "(length (map inc '(1 2 3)))", 3);
   expect_int (env, "(length (filter positive? '(-1 2 -3 4)))", 2);
   expect_int (env, "(foldl + 0 '(1 2 3 4))", 10);
+  /* edge cases for the list functions: empty lists, order, a long list
+     (reverse used to recurse once per element) */
+  expect_nil (env, "(reverse nil)");
+  expect_nil (env, "(map inc nil)");
+  expect_nil (env, "(filter positive? nil)");
+  expect_nil (env, "(append nil nil)");
+  expect_int (env, "(foldl + 7 nil)", 7);
+  expect_int (env, "(car (append nil '(5 6)))", 5);
+  expect_int (env, "(length (append '(1 2) nil))", 2);
+  expect_int (env, "(car (cdr (reverse '(1 2 3))))", 2);
+  expect_int (env, "(car (reverse '(1 2 3)))", 3);
+  expect_int (env, "(foldl (lambda (a x) (- x a)) 0 '(1 2 3))", 2);
+  run(env, "(define long (do ((i 0 (+ i 1)) (l nil (cons i l))) ((= i 150) l)))");
+  expect_int (env, "(car (reverse long))", 0);
+  expect_int (env, "(length (reverse long))", 150);
+  expect_err (env, "(reverse 5)", et_type);
+  expect_err (env, "(map inc 5)", et_type);
 
   /* and/or/cond (special forms in eval.c) */
   /* and: left to right, stops at the first false value */
