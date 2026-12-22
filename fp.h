@@ -30,6 +30,18 @@ char fp_from_int(integer_t v);            /* FACC = v */
 #define FP_DIV 3
 char fp_op(char op, const unsigned char *mem);
 signed char fp_compare(const unsigned char *mem);  /* sign of FACC - MEM */
+/* FACC = f(FACC), f one of these; nonzero if it failed (the ROM's "illegal
+   quantity": a square root of a negative number, the log of zero or less;
+   or overflow). FP_INT is the floor. */
+#define FP_INT 0
+#define FP_SQR 1
+#define FP_EXP 2
+#define FP_LOG 3
+#define FP_SIN 4
+#define FP_COS 5
+#define FP_TAN 6
+#define FP_ATN 7
+char fp_func(char f);
 char fp_load_node(node_t *n);             /* FACC = an integer or float node */
 node_t *make_float_node(void);            /* a new float node holding FACC */
 void float_bytes(node_t *f, unsigned char *mem);  /* MEM = the node's value */

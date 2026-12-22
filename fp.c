@@ -28,6 +28,14 @@ unsigned char __fastcall__ fp_call(unsigned addr);
 #define MUL10  0xfe7b   /* FACC *= 10 */
 #define DIV10  0xfe7e   /* FACC /= 10 */
 #define FINLOG 0xfe90   /* FACC += (signed char)A */
+#define LOG    0xfe2a   /* FACC = natural log of FACC */
+#define INT    0xfe2d   /* FACC = floor of FACC */
+#define SQR    0xfe30   /* FACC = square root of FACC */
+#define EXP    0xfe3c
+#define COS    0xfe3f
+#define SIN    0xfe42
+#define TAN    0xfe45
+#define ATN    0xfe48
 
 char fp_zero(void) { return fp_call(ZEROFC); }
 char fp_mul10(void) { return fp_call(MUL10); }
@@ -59,6 +67,8 @@ char fp_op(char op, const unsigned char *mem) {
   fp_y = (unsigned char)((unsigned)mem >> 8);
   return fp_call(fp_ops[(int)op]);
 }
+static const unsigned fp_funcs[] = { INT, SQR, EXP, LOG, SIN, COS, TAN, ATN };
+char fp_func(char f) { return fp_call(fp_funcs[(int)f]); }
 signed char fp_compare(const unsigned char *mem) {
   fp_a = (unsigned char)(unsigned)mem;
   fp_y = (unsigned char)((unsigned)mem >> 8);
@@ -116,6 +126,18 @@ char fp_op(char op, const unsigned char *mem) {
 signed char fp_compare(const unsigned char *mem) {
   double m = mem_value(mem);
   return facc < m ? -1 : facc > m;
+}
+char fp_func(char f) {
+  switch (f) {
+  case FP_INT: facc = floor(facc); return 0;
+  case FP_SQR: if (facc < 0) return 1; facc = sqrt(facc); return 0;
+  case FP_EXP: facc = exp(facc); return fp_check();
+  case FP_LOG: if (facc <= 0) return 1; facc = log(facc); return 0;
+  case FP_SIN: facc = sin(facc); return 0;
+  case FP_COS: facc = cos(facc); return 0;
+  case FP_TAN: facc = tan(facc); return fp_check();
+  default:     facc = atan(facc); return 0;
+  }
 }
 /* packed: exponent byte (bias 128, 0 means zero), then the mantissa
    0.1xxx... in binary, most significant byte first, its leading 1 bit

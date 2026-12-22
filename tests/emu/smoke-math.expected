@@ -1,0 +1,77 @@
+(list (number? 1) (number? 1.5) (number? 'a) (number? nil))
+=> (#t #t nil nil)
+(list (integer? 3) (integer? 3.0) (integer? 3.5) (integer? 'a))
+=> (#t #t nil nil)
+(list (integer? 1e20) (integer? -2.0) (integer? 0.1))
+=> (#t #t nil)
+(list (exact? 3) (exact? 3.5) (inexact? 3) (inexact? 3.5))
+=> (#t nil nil #t)
+(exact? 'a)
+=> Wrong argument type
+(list (exact 3) (exact 3.0) (exact -7.0))
+=> (3 3 -7)
+(exact 3.5)
+=> Wrong argument type
+(exact 40000.0)
+=> Value out of range
+(list (floor 2.5) (floor -2.5) (floor 3) (floor -0.5) (floor 2.0))
+=> (2 -3 3 -1 2)
+(floor 'a)
+=> Wrong argument type
+(+ 1 (floor 2.5))
+=> 3
+(list (fp-func 1 2.25) (fp-func 0 -2.5))
+=> (1.5 -3)
+(fp-func 8 1)
+=> Value out of range
+(load 'math.l)
+(list (inexact 3) (inexact 3.5) (inexact -32768))
+=> (3 3.5 -32768)
+(list (ceiling 2.5) (ceiling -2.5) (ceiling 3) (ceiling -0.5))
+=> (3 -2 3 0)
+(list (truncate 2.5) (truncate -2.5) (truncate 3) (truncate -0.5))
+=> (2 -2 3 0)
+(list (round 2.5) (round 3.5) (round -2.5) (round -3.5))
+=> (2 4 -2 -4)
+(list (round 0.5) (round 1.5) (round -0.5) (round -1.5))
+=> (0 2 0 -2)
+(list (round 2.4) (round 2.6) (round -2.4) (round -2.6))
+=> (2 3 -2 -3)
+(list (round 100000.5) (round 100001.5) (round 99999.5))
+=> (100000 100002 100000)
+(list (round 7) (round 1e9) (round 12345.678))
+=> (7 1E+09 12346)
+(list (sqrt 16) (sqrt 0) (sqrt 1) (sqrt 32761) (sqrt 2))
+=> (4 0 1 181 1.41421356)
+(list (sqrt 16.0) (sqrt 2.25) (sqrt 1e10) (sqrt 32767))
+=> (4 1.5 100000 181.016574)
+(sqrt -4)
+=> Value out of range
+(list (exp 0) (exp 1) (exp -1) (exp 10))
+=> (1 2.71828183 .367879441 22026.4658)
+(exp 100)
+=> Value out of range
+(list (log 1) (log 2.718281828) (log 10) (log 8 2) (log 100 10))
+=> (0 1 2.30258509 3 2)
+(log 0)
+=> Value out of range
+(log 2 1)
+=> Value out of range
+(list (sin 0) (sin 1) (cos 0) (cos 1) (tan 1))
+=> (0 .841470985 1 .540302306 1.55740772)
+(list (atan 1) (atan 0) (atan 100) (* 4 (atan 1)))
+=> (.785398163 0 1.56079666 3.14159266)
+(sqrt)
+=> Wrong number of arguments
+(list (atan 1 1) (atan 1 -1) (atan -1 -1) (atan -1 1))
+=> (.785398163 2.35619449 -2.35619449 -.785398163)
+(list (atan 1 0) (atan -1 0) (atan 0 -1) (atan 0 1))
+=> (1.57079633 -1.57079633 3.14159265 0)
+(ceiling 'a)
+=> Wrong argument type
+(round 'a)
+=> Wrong argument type
+(inexact 'a)
+=> Wrong argument type
+(list (round -0.5) (truncate 0.5) (exact (round 2.6)))
+=> (0 0 3)

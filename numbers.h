@@ -16,4 +16,11 @@ node_t *builtin_eq(node_t *args);
 node_t *builtin_ge(node_t *args);
 node_t *builtin_gt(node_t *args);
 node_t *builtin_eqp(node_t *args);
+node_t *builtin_numberp(node_t *args);
+node_t *builtin_integerp(node_t *args);
+node_t *builtin_exactp(node_t *args);
+node_t *builtin_inexactp(node_t *args);
+node_t *builtin_exact(node_t *args);
+node_t *builtin_floor(node_t *args);
+node_t *builtin_fp_func(node_t *args);
 #endif

@@ -272,3 +272,76 @@ node_t *builtin_eqp(node_t *args) {
   }
   return same ? true : nil;
 }
+
+/*
+ * Number predicates, exactness, rounding and the math functions.
+ *
+ * Integers are exact and floats inexact. There are no rationals, so (exact
+ * 2.5) is an error ("Wrong argument type"); (exact 40000.) is "Value out
+ * of range", as exact integers are 16-bit. The rounding functions keep a
+ * float a float, as R7RS says: (floor 2.5) is the float 2, which prints as
+ * 2 and works wherever an integer is wanted. An integer stays itself.
+ */
+/* The type predicates share one function: mode is which test to make. */
+#define TY_NUMBER 0
+#define TY_INTEGER 1
+#define TY_EXACT 2
+#define TY_INEXACT 3
+static node_t *typep(node_t *args, char mode) {
+  unsigned char m[FP_SIZE];
+  char t;
+  if (!check_args(args, mode >= TY_EXACT ? "n" : "a"))
+    return NULL;
+  t = car(args)->type;
+  if (mode == TY_EXACT)
+    return t == nt_integer ? true : nil;
+  if (mode == TY_INEXACT)
+    return t == nt_float ? true : nil;
+  if (t != nt_integer && t != nt_float)
+    return nil;                       /* not a number */
+  if (mode == TY_NUMBER || t == nt_integer)
+    return true;
+  /* integer? of a float: floor(x) = x */
+  if (fp_load_node(car(args)) || fp_store(m) || fp_func(FP_INT))
+    return nil;
+  return fp_compare(m) == 0 ? true : nil;
+}
+node_t *builtin_numberp(node_t *args) { return typep(args, TY_NUMBER); }
+node_t *builtin_integerp(node_t *args) { return typep(args, TY_INTEGER); }
+node_t *builtin_exactp(node_t *args) { return typep(args, TY_EXACT); }
+node_t *builtin_inexactp(node_t *args) { return typep(args, TY_INEXACT); }
+/* check_args with spec i already turns a whole float into an integer, and
+   rejects a fraction or a value that doesn't fit. */
+node_t *builtin_exact(node_t *args) {
+  if (!check_args(args, "i"))
+    return NULL;
+  return car(args);
+}
+/* (floor x): an integer is itself; a float rounds down, staying a float,
+   as R7RS says. The rest of the rounding functions are in math.l. */
+node_t *builtin_floor(node_t *args) {
+  if (!check_args(args, "n"))
+    return NULL;
+  if (car(args)->type == nt_integer)
+    return car(args);
+  if (fp_load_node(car(args)) || fp_func(FP_INT)) {
+    _eval_error = et_range;
+    return NULL;
+  }
+  return make_float_node();
+}
+/* (fp-func code x): the ROM math function number code (0 floor, 1 sqrt,
+   2 exp, 3 log, 4 sin, 5 cos, 6 tan, 7 atan) of the number x, always as a
+   float. math.l builds the usual names on this. The ROM's "illegal
+   quantity" (the log of zero or less, the root of a negative number) and
+   overflow are "Value out of range". */
+node_t *builtin_fp_func(node_t *args) {
+  if (!check_args(args, "in"))
+    return NULL;
+  if (car(args)->value.integer < FP_INT || car(args)->value.integer > FP_ATN ||
+      fp_load_node(cadr(args)) || fp_func((char)car(args)->value.integer)) {
+    _eval_error = et_range;
+    return NULL;
+  }
+  return make_float_node();
+}

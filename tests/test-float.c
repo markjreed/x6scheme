@@ -46,6 +46,13 @@ void load_builtins(node_t *env) {
   intern_builtin("quotient", builtin_quotient);
   intern_builtin("remainder", builtin_remainder);
   intern_builtin("abs", builtin_abs);
+  intern_builtin("number?", builtin_numberp);
+  intern_builtin("integer?", builtin_integerp);
+  intern_builtin("exact?", builtin_exactp);
+  intern_builtin("inexact?", builtin_inexactp);
+  intern_builtin("exact", builtin_exact);
+  intern_builtin("floor", builtin_floor);
+  intern_builtin("fp-func", builtin_fp_func);
 }
 static int failures = 0;
 static node_t *g_env;
@@ -202,6 +209,40 @@ int main(void) {
   expect("(eqv? 2.0 2.0)", "#t");
   expect("(eqv? 2 2.0)", "nil");
   expect("(eqv? 1.5 2.5)", "nil");
+  /* phase 4: predicates */
+  expect("(list (number? 1) (number? 1.5) (number? 'a) (number? nil))", "(#t #t nil nil)");
+  expect("(list (integer? 3) (integer? 3.0) (integer? 3.5) (integer? 'a))", "(#t #t nil nil)");
+  expect("(list (integer? 1e20) (integer? -2.0) (integer? 0.1))", "(#t #t nil)");
+  expect("(list (exact? 3) (exact? 3.5) (inexact? 3) (inexact? 3.5))", "(#t nil nil #t)");
+  expect("(exact? 'a)", "error 3");
+  expect("(number?)", "error 2");
+  /* exact: a whole float becomes an integer */
+  expect("(list (exact 3) (exact 3.0) (exact -7.0))", "(3 3 -7)");
+  expect_type("(exact 3.0)", nt_integer);
+  expect("(exact 3.5)", "error 3");
+  expect("(exact 40000.0)", "error 5");
+  expect("(exact 1e20)", "error 5");
+  /* floor: integers unchanged, floats stay floats */
+  expect("(list (floor 2.5) (floor -2.5) (floor 3) (floor -0.5) (floor 2.0))", "(2 -3 3 -1 2)");
+  expect_type("(floor 2.5)", nt_float);
+  expect_type("(floor 7)", nt_integer);
+  expect("(+ 1 (floor 2.5))", "3");
+  expect("(floor 'a)", "error 3");
+  /* fp-func: the ROM functions by number; always a float */
+  expect("(fp-func 0 -2.5)", "-3");
+  expect("(fp-func 1 2.25)", "1.5");
+  expect("(fp-func 1 16)", "4");
+  expect_type("(fp-func 1 16)", nt_float);
+  expect("(fp-func 1 -4)", "error 5");
+  expect("(fp-func 2 100)", "error 5");
+  expect("(fp-func 3 0)", "error 5");
+  expect("(fp-func 8 1)", "error 5");
+  expect("(fp-func -1 1)", "error 5");
+  expect("(fp-func 5 0)", "1");
+  expect("(fp-func 4 0)", "0");
+  expect("(fp-func 7 0)", "0");
+  expect("(fp-func 1)", "error 2");
+  expect("(fp-func 1 'a)", "error 3");
   printf("\n%s (%d failure%s)\n", failures ? "FAILURES" : "ALL PASS",
          failures, failures == 1 ? "" : "s");
   return failures ? 1 : 0;
