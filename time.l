@@ -33,7 +33,7 @@
 
 ; And finally the RD for an arbitrary date
 (define (rd year month day)
-    (+ (rd-31-dec year) (day-of-year year month day)))
+    (+ (rd-31-dec (dec year)) (day-of-year year month day)))
 
 ; which can be today
 (define (today) (apply rd (take (current-date) 3)))
