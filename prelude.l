@@ -58,7 +58,7 @@
 ; (begin body...), so a define directly in its body defines in the
 ; enclosing scope (R7RS would open a new one; this keeps the macro small).
 (defmacro let* (b . body)
-  (if (nil? b) `(begin ,@body) `(let (,(car b)) (let* ,(cdr b) ,@body))))
+  (if (null? b) `(begin ,@body) `(let (,(car b)) (let* ,(cdr b) ,@body))))
 ; (do ((var init step) ...) (test result ...) command ...): start each var
 ; at its init; while test is false, run the commands and set each var to
 ; its step (a var without a step keeps its value); then return the results'
@@ -82,7 +82,7 @@
 
 ; --- list algorithms ---
 ; Only nil is false, so (if l ...) tests for a non-empty list without
-; calling nil?: two heap blocks less and no builtin call per element.
+; calling null?: two heap blocks less and no builtin call per element.
 (define (reverse l) (foldl (lambda (a x) (cons x a)) nil l))
 
 (define (append a b)

@@ -25,7 +25,7 @@ const char prelude[] =
   "(cdr body)) "
   "`((lambda ,(map car bindings) ,@body) ,@(map cadr bindings)))) "
   "(defmacro let* (b . body) "
-  "(if (nil? b) `(begin ,@body) `(let (,(car b)) (let* ,(cdr b) ,@body)))) "
+  "(if (null? b) `(begin ,@body) `(let (,(car b)) (let* ,(cdr b) ,@body)))) "
   "(define *do-loop* (gensym)) "
   "(define (do-step spec) (if (cddr spec) (caddr spec) (car spec))) "
   "(defmacro do (specs test-clause . commands) "

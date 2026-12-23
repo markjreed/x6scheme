@@ -688,7 +688,7 @@ static const builtin_reg_t builtin_table[] = {
   { "jiffies-per-second", builtin_jiffies_per_second },
   { "length", builtin_length },
   { "list", builtin_list },
-  { "nil?", builtin_nilp },
+  { "null?", builtin_nilp },
   { "symbol?", builtin_symbolp },
   { "pair?", builtin_pairp },
   { "peek", builtin_peek },

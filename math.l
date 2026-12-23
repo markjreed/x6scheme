@@ -36,14 +36,14 @@
 
 ; (log x) is the natural log; (log x base) the log to that base.
 (define (log x . base)
-    (if (nil? base)
+    (if (null? base)
         (fp-func 3 x)
         (/ (fp-func 3 x) (fp-func 3 (car base)))))
 
 ; (atan y) or (atan y x): the angle of the point (x, y), in the right
 ; quadrant. (atan 0 0) is 0.
 (define (atan y . x)
-    (if (nil? x)
+    (if (null? x)
         (fp-func 7 y)
         (let ((x (car x)))
           (cond ((> x 0) (fp-func 7 (/ y x)))

@@ -8,9 +8,9 @@
 ; (split '|a,,b| '|,|) gives (a || b). sym may also be an integer.
 (define (split sym sep)
     (let loop ((cs (explode sym)) (piece nil) (out nil))
-        (cond ((nil? cs) (reverse (cons (split-piece piece) out)))
+        (cond ((null? cs) (reverse (cons (split-piece piece) out)))
               ((eq? (car cs) sep) (loop (cdr cs) nil (cons (split-piece piece) out)))
               (else (loop (cdr cs) (cons (car cs) piece) out)))))
 
 ; One piece of split, from its characters in reverse order.
-(define (split-piece rev) (if (nil? rev) '|| (implode (reverse rev))))
+(define (split-piece rev) (if (null? rev) '|| (implode (reverse rev))))
