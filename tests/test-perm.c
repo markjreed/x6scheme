@@ -5,6 +5,7 @@
 #include "environment.h"
 #include "eval.h"
 #include "heap.h"
+#include "page.h"
 #include "lists.h"
 #include "read.h"
 #include "symbol.h"
@@ -79,6 +80,7 @@ int main(void) {
   char src[80];
   int i;
   g_env = make_env(nil); gc_set_base(g_env);
+  page_enable(0);          /* this test is about the write barrier: the library stays in the heap */
   load_builtins(g_env);
   eval_init();
   /* "Library": globals, a macro, and functions using it, plus 40 variables

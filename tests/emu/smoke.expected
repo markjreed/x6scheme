@@ -285,6 +285,16 @@ undefined-thing
 => Undefined symbol: def
 ((& (x) x) 5)
 => Undefined symbol: &
+(load 'long.l)
+=> Form too long
+=> In long.l, line 23:
+=> File error
+(list (length fits) (car (reverse fits)))
+=> (189 189)
+(length too-long)
+=> Undefined symbol: too-long
+after-it
+=> Undefined symbol: after-it
 (clear)
 => Undefined symbol: clear
 (color 1)

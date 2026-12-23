@@ -1,4 +1,5 @@
 #include "nonstdio.h"
+#include "page.h"
 #include "panic.h"
 #include "types.h"
 #include <stdlib.h>
@@ -53,10 +54,69 @@ static char compute_needs_pipes(const char *string) {
    name that doesn't need pipes contains no uppercase letters, so a
    case-insensitive match would find nothing more. (cc65's strcasecmp
    folds PETSCII case, not ASCII, so it was wrong in ISO mode anyway.) */
+/*
+ * Symbol names. Builtin names are string literals in the program; every
+ * other name is copied, into the names bank if there is room (8 KB in one
+ * RAM bank, below the code images; see pageglue.s), else into main RAM like
+ * the symbol structs. A banked name is marked by its address alone: the
+ * bank is mapped at $A000-$BFFF, above all of main RAM, so a pointer there
+ * is a banked name. The node heap lives in the same window in another bank,
+ * so a banked name is only read through the glue routines: compared in
+ * place, or copied out to name_buf. Host builds keep "banked" names in an
+ * array and copy them out the same way, so the tests catch any code that
+ * holds one name while asking for another.
+ */
+#define NAME_BUF 128           /* IMPLODE_MAX: no name is longer */
+static char name_buf[NAME_BUF];
+#if defined(__CX16__)
+extern char *name_src, *name_dst;   /* pageglue.s */
+void name_put(void);
+void name_get(void);
+unsigned char name_cmp(void);
+#define NAMES_START ((char *)0xA000)
+#define NAMES_END   ((char *)0xC000)
+#define is_banked(s) ((unsigned)(s) >= 0xA000u)
+static char *names_next = NAMES_START;
+static char names_ok(void) { return page_banks(); }
+static char banked_equal(char *banked, const char *s) {
+  name_src = banked;
+  name_dst = (char *)s;
+  return !name_cmp();
+}
+static void banked_copy_out(char *banked) {
+  name_src = banked;
+  name_dst = name_buf;
+  name_get();
+}
+static void banked_store(char *dst, const char *s) {
+  name_src = (char *)s;
+  name_dst = dst;
+  name_put();
+}
+#else
+static char host_names[8192];
+#define NAMES_START host_names
+#define NAMES_END   (host_names + sizeof host_names)
+#define is_banked(s) ((s) >= host_names && (s) < NAMES_END)
+static char *names_next = NAMES_START;
+static char names_ok(void) { return 1; }
+static char banked_equal(char *banked, const char *s) { return !strcmp(banked, s); }
+static void banked_copy_out(char *banked) { strcpy(name_buf, banked); }
+static void banked_store(char *dst, const char *s) { strcpy(dst, s); }
+#endif
+const char *sym_text(symbol_t *p) {
+  if (!is_banked(p->string))
+    return p->string;
+  banked_copy_out(p->string);
+  return name_buf;
+}
 static symbol_t *find_symbol(const char *string, char needs_pipes) {
   symbol_t *p;
   for (p = symbols; p; p = p->next) {
-    if (needs_pipes == sym_needs_pipes(p) && 0 == strcmp(p->string, string))
+    if (needs_pipes != sym_needs_pipes(p))
+      continue;
+    if (is_banked(p->string) ? banked_equal(p->string, string)
+                             : 0 == strcmp(p->string, string))
       return p;
   }
   return (symbol_t *)0;
@@ -74,7 +134,8 @@ static symbol_t *find_symbol(const char *string, char needs_pipes) {
  *  3. the gap between the end of the program's BSS and the bottom of the
  *     C stack. Symbols take it from the bottom; load's buffers are taken
  *     from the top (mem_take_top) and given back in reverse order, since
- *     loads nest.
+ *     loads nest. If the gap is too small, a buffer comes from the top of
+ *     the reclaimed prelude text instead.
  * Host builds use malloc for symbols, so ASan still checks them.
  *
  * A NULL result must never be written through: on the X16, address $0000 is
@@ -100,16 +161,27 @@ void mem_reclaim(char *from, char *upto) {
     text_next = from;
   text_end = upto;
 }
-/* Take size bytes from the top of the gap (NULL if there isn't room);
-   give them back with mem_give_top, most recent first. */
+/* Take size bytes from the top of the gap, or if that is too small from
+   the top of the reclaimed prelude text (NULL if neither has room); give
+   them back with mem_give_top, most recent first within each area. */
 char *mem_take_top(unsigned size) {
   gap_init();
-  if ((unsigned)(gap_hi - gap_lo) < size)
-    return (char *)0;
-  gap_hi -= size;
-  return gap_hi;
+  if ((unsigned)(gap_hi - gap_lo) >= size) {
+    gap_hi -= size;
+    return gap_hi;
+  }
+  if ((unsigned)(text_end - text_next) >= size) {
+    text_end -= size;
+    return text_end;
+  }
+  return (char *)0;
 }
-void mem_give_top(unsigned size) { gap_hi += size; }
+void mem_give_top(char *p, unsigned size) {
+  if (p == text_end)
+    text_end += size;
+  else
+    gap_hi += size;
+}
 static void *sym_alloc(size_t size) {
   char *p;
   if (size <= (size_t)(GOLDEN_END - golden_next)) {
@@ -143,7 +215,15 @@ static void *sym_alloc(size_t size) {
 unsigned int mem_avail(void) { return 0; }
 #endif
 static char *sym_strdup(const char *string) {
-  char *p = (char *)sym_alloc(strlen(string) + 1);
+  unsigned size = strlen(string) + 1;
+  char *p;
+  if (names_ok() && size <= (unsigned)(NAMES_END - names_next)) {
+    p = names_next;            /* in the names bank */
+    names_next += size;
+    banked_store(p, string);
+    return p;
+  }
+  p = (char *)sym_alloc(size);
   strcpy(p, string);
   return p;
 }

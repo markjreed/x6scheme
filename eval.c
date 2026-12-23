@@ -4,6 +4,7 @@
 #include "heap.h"
 #include "lists.h"
 #include "nonstdio.h"
+#include "page.h"
 #include "symbol.h"
 #include "types.h"
 #include <stdint.h>
@@ -206,7 +207,7 @@ static node_t *eval_inner(node_t *expr, node_t *env);
    eval() stops once less than C_STACK_MARGIN bytes are left, which covers
    one more level of eval plus the deepest builtin call. */
 extern char _HIMEM__[], _STACKSIZE__[];
-#define C_STACK_MARGIN 256
+#define C_STACK_MARGIN 384   /* page_in rebuilds a body by recursion too */
 #define C_STACK_LIMIT ((unsigned int)_HIMEM__ - (unsigned int)_STACKSIZE__ \
                        + C_STACK_MARGIN)
 /* The 6502 hardware stack ($0100-$01FF) holds every return address and
@@ -298,6 +299,7 @@ static error_t bind_formals(node_t *env, node_t *formals, node_t *args) {
 #pragma codesize(pop)
 static node_t *expand_macro(node_t *mac, node_t *args, node_t *env) {
   node_t *menv, *body, *result;
+  unsigned char mark = gc_root_mark();
   /* The caller's frame is not reachable from the macro's frame (lexical
      scoping), and gc_cur_env is about to point at the macro's frame, so
      root the caller's env explicitly for the whole expansion. */
@@ -307,25 +309,28 @@ static node_t *expand_macro(node_t *mac, node_t *args, node_t *env) {
   gc_push_root(menv);
   _eval_error = bind_formals(menv, cadr(mac), args);
   if (_eval_error) {
-    gc_pop_root(); gc_pop_root(); gc_pop_root();
+    gc_root_reset(mark);
     return NULL;
   }
   gc_pop_root(); gc_pop_root();      /* menv, args (menv now via cur_env) */
   /* menv is reachable only through the current-env root while the body runs. */
   gc_set_cur_env(menv);
   result = nil;
-  for (body = cddr(mac); !nilp(body); body = cdr(body)) {
+  body = cddr(mac);
+  if (body->type == nt_paged) {      /* rebuild the paged-out body */
+    body = page_in(body);
+    if (page_caller_roots)
+      gc_push_root(body);            /* not in the resident table: keep it */
+  }
+  for (; !nilp(body); body = cdr(body)) {
     result = EVAL(car(body), menv);
-    if (!result) {
-      gc_pop_root();
-      return NULL;
-    }
+    if (!result)
+      break;
     gc_set_cur_env(menv);
   }
-  gc_pop_root();                     /* caller env */
+  gc_root_reset(mark);               /* caller env (and the body, if rooted) */
   return result;
 }
-
 /* True if x is a 2-element list headed by the symbol s, e.g. (unquote e). */
 static char tagged(node_t *x, symbol_t *s) {
   return x->type == nt_pair && car(x) == symbol_node(s);
@@ -862,6 +867,11 @@ apply_closure:
   gc_set_cur_env(env);
   /* Evaluate all but the last body form normally (non-tail). */
   body = cddr(fn);
+  if (body->type == nt_paged) {      /* rebuild the paged-out body */
+    body = page_in(body);
+    if (page_caller_roots)
+      KEEP(body);                    /* not in the resident table: keep it */
+  }
   while (!nilp(cdr(body))) {
     result = EVAL(car(body), env);
     if (!result) return NULL;
@@ -881,6 +891,7 @@ apply_closure:
  */
 node_t *apply(node_t *fn, node_t *args) {
   node_t *env, *body, *result;
+  unsigned char mark = gc_root_mark();
 
   if (fn->type != nt_builtin && fn->type != nt_closure) {
     _eval_error = et_type;
@@ -899,9 +910,17 @@ node_t *apply(node_t *fn, node_t *args) {
   if (_eval_error)
     return NULL;
   result = nil;
-  for (body = cddr(fn); !nilp(body); body = cdr(body)) {
-    result = eval(car(body), env);
-    if (!result) return result;
+  body = cddr(fn);
+  if (body->type == nt_paged) {      /* rebuild the paged-out body */
+    mark = gc_root_mark();
+    body = page_in(body);
+    if (page_caller_roots)
+      gc_push_root(body);            /* not in the resident table: keep it */
   }
+  for (; !nilp(body); body = cdr(body)) {
+    result = eval(car(body), env);
+    if (!result) break;
+  }
+  gc_root_reset(mark);
   return result;
 }

@@ -18,7 +18,7 @@ EMU_FLAGS="-rtc $EMU_FLAGS"
 # Two sessions: smoke.in with the libraries loaded one after another, and
 # smoke-math.in (floats phase 4) in a fresh one, since a library stays in
 # the node heap once loaded.
-emu_run smoke tests/emu/smoke.in '(poweroff)' tests/emu/smoke.l textio.l time.l \
+emu_run smoke tests/emu/smoke.in '(poweroff)' tests/emu/smoke.l tests/emu/long.l textio.l time.l \
   strings.l graphics.l || exit 1
 emu_run smoke-math tests/emu/smoke-math.in '(poweroff)' math.l || exit 1
 emu_transcript smoke tests/emu/smoke.in > "$EMU_OUT/smoke.actual"

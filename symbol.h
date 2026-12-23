@@ -9,6 +9,6 @@ unsigned int mem_avail(void);          /* main RAM left for symbols */
 #if defined(__CX16__)
 void mem_reclaim(char *from, char *upto);  /* prelude text now unused */
 char *mem_take_top(unsigned size);         /* a temporary buffer, or NULL */
-void mem_give_top(unsigned size);          /* release it, most recent first */
+void mem_give_top(char *p, unsigned size); /* release it, most recent first */
 #endif
 #endif

@@ -13,9 +13,9 @@
 # Run from the repository root (the Makefile's test targets do).
 
 CC=${CC:-cc}
-CORE="eval.c environment.c lists.c read.c symbol.c types.c heap.c argcheck.c prelude.c prelude_run.c fp.c numbers.c"
-ALL="prelude begin midgc callchain macro qq depth rest float math perm"
-STRESS_DEFAULT="prelude begin macro qq rest callchain float math perm"
+CORE="eval.c environment.c lists.c read.c symbol.c types.c heap.c argcheck.c prelude.c prelude_run.c fp.c numbers.c page.c"
+ALL="prelude begin midgc callchain macro qq depth rest float math page perm"
+STRESS_DEFAULT="prelude begin macro qq rest callchain float math page perm"
 
 stress=
 if [ "$1" = "-s" ]; then
@@ -35,7 +35,7 @@ failed=0
 for t in $suites; do
   extra=
   case $t in
-    prelude|depth|math) extra=tests/host-builtins.c ;;
+    prelude|depth|math|page) extra=tests/host-builtins.c ;;
   esac
   if [ -n "$stress" ]; then
     flags=-DGC_STRESS

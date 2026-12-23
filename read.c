@@ -212,144 +212,76 @@ node_t *read_node() {
 }
 
 node_t *read_list(char skip) {
-  node_t *list = NULL;
-  char rooted = 0;   /* did we gc_push_root(list)? popped once at return */
-#ifdef DEBUG
-  char i;
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("into read_list(skip=%d): \"%s\")\n", skip, buffer+pos);
-  rn_level++;
-#endif 
-
+  /* Iterative over the elements: one loop step per element, so only a
+     nested list recurses (through read_node). (It used to recurse for each
+     cdr too: a list of about 120 elements in a loaded file overran the C
+     stack.) The list is built front to back; its head is rooted in one
+     GC-root slot, and every new cell is linked in before the read that
+     may allocate, so a collection inside read_node can't sweep it. */
+  node_t *head = nil, *tail = (node_t *)0, *cell, *v;
+  unsigned char mark = gc_root_mark();
   _error = et_ok;
   skip_space();
   if (!skip && buffer[pos] != '(') {
     _error = et_syntax;
-  } else if (!buffer[pos]) {
-    _error = et_incomplete;
+    return NULL;
   }
-  if (!_error) {
-
-    if (!skip) {
-      pos++;
-      skip_space();
+  if (!buffer[pos]) {
+    _error = et_incomplete;
+    return NULL;
+  }
+  if (!skip)
+    pos++;
+  gc_push_root(head);
+  for (;;) {
+    skip_space();
+    if (!buffer[pos]) {
+      _error = et_incomplete;
+      break;
     }
-
     if (buffer[pos] == ')') {
       pos++;
-#ifdef DEBUG
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("Saw immediate ). Skip is %d\n", skip);
-#endif 
-      list = nil;
-    } else {
-      /* Build the pair with cons so car/cdr start as nil — NEVER leave a
-         heap pair with uninitialized slots, or a GC triggered by the
-         recursive read_node() below would follow garbage pointers. Root it
-         across those allocating reads so it isn't swept out from under us.
-         The matching gc_pop_root() is at the single exit below. */
-      list = cons(nil, nil);
-      gc_push_root(list);
-      rooted = 1;
-      if (!(car(list) = read_node())) {
-        /* Preserve et_incomplete (needs more input) set by the child;
-           only report a hard syntax error if none was set. */
+      gc_root_reset(mark);
+      return head;
+    }
+    if (tail && is_dot_token(pos)) {     /* (a b . tail) */
+      pos++;
+      if (!(v = read_node())) {
         if (_error == et_ok)
           _error = et_syntax;
-        list = NULL;
+        break;
       }
-#ifdef DEBUG
-      if (list && nilp(car(list))) {
-        for (i=0; i<rn_level; ++i) chrout('>');
-        printf("set car of list to nil\n");
+      cdr(tail) = v;
+      skip_space();                      /* the tail must end the list */
+      if (buffer[pos] == ')') {
+        pos++;
+        gc_root_reset(mark);
+        return head;
       }
-#endif
-
-      if (!_error) {
-        skip_space();
-        if (!buffer[pos]) {
-          _error = et_incomplete;
-          list = NULL;
-        } else {
-          if (buffer[pos] == ')') {
-#ifdef DEBUG
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("Saw ) after reading car; skip is %d\n", skip);
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("car:"); print_node(car(list));
-#endif
-            pos++;
-#ifdef DEBUG
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("setting cdr to nil\n");
-#endif
-              cdr(list) = nil;
-          } else if (is_dot_token(pos)) {
-            pos++;
-#ifdef DEBUG
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("improper list: setting cdr to read_node()\n");
-#endif
-            if (!(cdr(list) = read_node())) {
-              if (_error == et_ok)
-                _error = et_syntax;
-              list = NULL;
-            } else {
-              /* the dotted tail must be followed by the closing paren */
-              skip_space();
-              if (buffer[pos] == ')') {
-                pos++;
-              } else {
-                _error = buffer[pos] ? et_syntax : et_incomplete;
-                list = NULL;
-              }
-            }
-          } else {
-#ifdef DEBUG
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("proper list: setting cdr to read_list(1)\n");
-#endif
-            if (!(cdr(list) = read_list(1))) {
-              if (_error == et_ok)
-                _error = et_syntax;
-              list = NULL;
-            } else {
-#ifdef DEBUG
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("proper list: got cdr:"); print_node(cdr(list));
-#endif
-            }
-          }
-        }
-      }
+      _error = buffer[pos] ? et_syntax : et_incomplete;
+      break;
     }
+    /* Build the pair with cons so car/cdr start as nil: never leave a heap
+       pair with uninitialized slots for a collection to follow. */
+    cell = cons(nil, nil);
+    if (tail) {
+      cdr(tail) = cell;
+    } else {
+      head = cell;
+      gc_set_root(mark, head);
+    }
+    tail = cell;
+    if (!(v = read_node())) {
+      /* Preserve et_incomplete (needs more input) set by the child;
+         only report a hard syntax error if none was set. */
+      if (_error == et_ok)
+        _error = et_syntax;
+      break;
+    }
+    car(cell) = v;
   }
-#ifdef DEBUG
-  for (i=0; i<rn_level; ++i) {
-    chrout('>');
-  }
-  printf("read_list: returning "); print_node(list);
-  rn_level--;
-#endif
-  if (rooted)
-    gc_pop_root();
-  return list;
+  gc_root_reset(mark);
+  return NULL;
 }
 
 /*

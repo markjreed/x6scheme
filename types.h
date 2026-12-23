@@ -19,6 +19,10 @@ typedef char node_type_t;
    nt_floatext node plus bytes 0-1, the extension holds bytes 2-4. See fp.c. */
 #define nt_float    12
 #define nt_floatext 13
+/* A closure or macro body that lives in a RAM bank as a compact image and is
+   rebuilt in the heap when needed; see page.c. car = the rebuilt body, or
+   nil; cdr holds the image address and a "used" bit as a raw 16-bit word. */
+#define nt_paged    14
 
 extern char *node_types[];
 
@@ -90,7 +94,11 @@ typedef struct symbol_t {
 } symbol_t;
 #define symbol_node(s)      (&(s)->node)
 #define sym_of(n)           ((symbol_t *)((char *)(n) - offsetof(symbol_t, node)))
-#define sym_name(n)         (sym_of(n)->string)
+/* A symbol's name as a NUL-terminated string. A name copied into the names
+   bank (symbol.c) comes back in a shared buffer, valid until the next
+   sym_name call: copy it before asking for another. */
+const char *sym_text(struct symbol_t *s);
+#define sym_name(n)         ((char *)sym_text(sym_of(n)))
 #define sym_builtin(s)      ((s)->node.value.sym.builtin)
 #define sym_flags(s)        ((s)->node.value.sym.flags)
 #define SYM_PIPES    1   /* name must print as |...| */

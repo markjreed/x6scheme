@@ -48,6 +48,7 @@ static node_t*b_free(node_t*a){(void)a;return make_integer_node(13500);}
 static node_t*b_pokew(node_t*a){if(!check_args(a,"ii"))return NULL;return make_integer_node(0);}
 static node_t*b_sys(node_t*a){if(!check_args(a,"i*i"))return NULL;return nil;}
 
+static node_t *b_gensym(node_t *a){(void)a;return symbol_node(gensym());}
 void load_builtins(node_t*env){
   make_binding(env,make_symbol_node("nil"),nil);
   true = make_symbol_node("#t"); gc_push_root(true);  /* root across the next allocation */
@@ -57,6 +58,7 @@ void load_builtins(node_t*env){
   intern_builtin("list",b_list);intern_builtin("nil?",b_nilp);intern_builtin("=",b_eq);
   intern_builtin("pokew",b_pokew);intern_builtin("peekw",b_pokew);
   intern_builtin("sys",b_sys);intern_builtin("free",b_free);
+  intern_builtin("gensym",b_gensym);   /* the prelude makes do's loop name */
 }
 
 static int failures = 0;

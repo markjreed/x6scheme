@@ -10,6 +10,9 @@ typedef node_t block_t;
 int blocks_available();
 node_t *make_node(node_type_t t);
 void gc(node_t *env);
+void mark_reachable(node_t *head);
+void gc_reserve(unsigned n);     /* make n blocks available now (collecting if needed) */
+extern unsigned char gc_inhibit; /* nonzero: make_node must not collect */
 void gc_wb(node_t *n);          /* write barrier: after storing into n's car/cdr */
 extern unsigned char gc_seal_wanted;
 #define gc_seal_request() (gc_seal_wanted = 1)  /* the next gc() makes the live nodes permanent */

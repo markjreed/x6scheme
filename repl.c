@@ -3,6 +3,7 @@
 #include "environment.h"
 #include "eval.h"
 #include "heap.h"
+#include "page.h"
 #include "nonstdio.h"
 #include "prelude.h"
 #include "read.h"
@@ -37,6 +38,7 @@ int main() {
      character. This used to happen by accident: cc65's stdio startup code
      (pulled in by an assert and debug.c) cleared it. */
   init_io();
+  page_init();        /* find the RAM banks for paged-out code and symbol names */
   env = make_env(nil);
 
   (void)builtin_banner(nil);

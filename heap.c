@@ -1,6 +1,7 @@
 // heap allocator with mark/sweep garbage collecting
 #include "heap.h"
 #include "lists.h"
+#include "page.h"
 #include "panic.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -150,6 +151,17 @@ static block_t *take_block(void) {
   return (block_t *)0;
 }
 
+/* Nonzero while page_in rebuilds a body: no collection may run, because
+   the half-built structure isn't rooted. gc_reserve makes sure it won't
+   need one. */
+unsigned char gc_inhibit = 0;
+void gc_reserve(unsigned n) {
+  if ((unsigned)blocks_available() < n) {
+    gc_collect_roots();
+    if ((unsigned)blocks_available() < n)
+      panic("out of memory");
+  }
+}
 node_t *make_node(node_type_t type) {
   block_t *block;
 #ifdef HEAP_HOSTED
@@ -162,9 +174,12 @@ node_t *make_node(node_type_t type) {
   /* Test builds only: collect before EVERY allocation, so any live node
      that isn't rooted gets freed (and is caught by ASan / bad types) right
      away instead of only when the heap happens to run out. */
-  gc_collect_roots();
+  if (!gc_inhibit)
+    gc_collect_roots();
 #endif
   block = take_block();
+  if (!block && gc_inhibit)
+    panic("out of memory");      /* page_in reserved what it needs: a bug */
   if (!block) {
     /* Heap exhausted. Try an emergency collection using the registered
        roots (global env + in-flight nodes), then retry once. Only panic
@@ -287,13 +302,17 @@ void gc_wb(node_t *n) {
 /* Collection between top-level forms. After gc_seal_request() it is a full
    collection, and whatever survives becomes permanent. */
 void gc(node_t *env) {
-  sealing = gc_seal_wanted;
-  if (sealing) {
+  char seal = gc_seal_wanted;
+  if (seal) {
     gc_seal_wanted = 0;
     unseal();
+    page_collect(2);             /* nothing is running: drop every body, */
+    page_out_all(env);           /* and page out the new code */
   }
+  sealing = seal;                /* (page_out_all may collect: not sealing then) */
   mark_reachable(env);
   mark_remembered();
+  page_collect(1);               /* drop resident bodies not used lately, mark the rest */
   sweep_unreachable();
   sealing = 0;
 }
@@ -312,5 +331,6 @@ static void gc_collect_roots(void) {
     if (gc_roots[i])
       mark_reachable(gc_roots[i]);
   mark_remembered();
+  page_collect(0);               /* resident bodies stay while code may be running */
   sweep_unreachable();
 }

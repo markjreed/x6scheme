@@ -63,16 +63,18 @@
 ; at its init; while test is false, run the commands and set each var to
 ; its step (a var without a step keeps its value); then return the results'
 ; last value (unspecified if there are none). The loop procedure is named
-; with a gensym, so it can't collide with the program's own names (the
-; gensym runs once per use site).
+; with a gensym, so it can't collide with the program's own names. Every do
+; shares the one name: each loop procedure is defined in its own frame, and
+; an outer loop's call to itself is never inside an inner loop's frame. (A
+; gensym per expansion would cost a symbol each time paged code containing
+; a do is rebuilt and expanded again.)
+(define *do-loop* (gensym))
 (define (do-step spec) (if (cddr spec) (caddr spec) (car spec)))
 (defmacro do (specs test-clause . commands)
-  ((lambda (loop)
-     (loop-expansion loop (map car specs) (map cadr specs)
-       `((if ,(car test-clause)
-             (begin (void) ,@(cdr test-clause))
-             (begin ,@commands (,loop ,@(map do-step specs)))))))
-   (gensym)))
+  (loop-expansion *do-loop* (map car specs) (map cadr specs)
+    `((if ,(car test-clause)
+          (begin (void) ,@(cdr test-clause))
+          (begin ,@commands (,*do-loop* ,@(map do-step specs)))))))
 ;
 ; --- small arithmetic helpers ---
 (define (inc n) (+ n 1))

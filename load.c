@@ -28,7 +28,7 @@
 #include <string.h>
 
 #define LOAD_DEVICE     8
-#define LOAD_BUF_SIZE   1024  /* longest single top-level form, in bytes */
+#define LOAD_BUF_SIZE   768   /* longest single top-level form, in bytes */
 #define LOAD_MAX_DEPTH  4     /* nested loads (a loaded file that loads) */
 #define LOAD_LFN_BASE   2     /* logical file / secondary address per depth */
 #define CMD_CHANNEL     15
@@ -191,7 +191,7 @@ node_t *builtin_load(node_t *args) {
   parser_restore(&saved);
   --load_depth;
 
-  mem_give_top(LOAD_BUF_SIZE);
+  mem_give_top(buf, LOAD_BUF_SIZE);
   cbm_k_close(lfn);
   clear_status();
 

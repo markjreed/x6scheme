@@ -180,6 +180,50 @@ int main(void) {
   run("(define g (lambda (n acc) (if (> n 0) (when true (g (- n 1) (+ acc 2))) acc)))");
   expect_str("(g 4000 0)", "8000");
 
+  /* --- reader: long lists. read_list used to recurse once per element
+     (and push a GC root each time), so a long list overran the stack. --- */
+  {
+    static char src[4096];
+    struct { const char *src; error_t err; } bad[] = {
+      { "(1 2 . 3 4)", et_syntax }, { "(1 . )", et_syntax },
+      { "(1 2", et_incomplete }, { "(1 (2 3)", et_incomplete },
+    };
+    node_t *e, *t;
+    int n, k, i;
+    for (i = 0; i < 2; i++) {          /* a proper list, then a dotted one */
+      strcpy(src, "(");
+      for (n = 0; n < 600; ++n)
+        sprintf(src + strlen(src), "%d ", n);
+      strcat(src, i ? ". 7)" : ")");
+      init_parser(src);
+      e = read_node();
+      for (k = 0, t = e; t && t->type == nt_pair; t = cdr(t), ++k)
+        if (car(t)->type != nt_integer || car(t)->value.integer != k)
+          break;
+      if (!e || k != 600 || !t ||
+          (i ? t->type != nt_integer || t->value.integer != 7 : !nilp(t))) {
+        printf("FAIL 600-element %s list (%d elements read)\n",
+               i ? "dotted" : "proper", k);
+        failures++;
+      } else {
+        printf("ok   600-element %s list\n", i ? "dotted" : "proper");
+      }
+    }
+    for (i = 0; i < (int)(sizeof bad / sizeof bad[0]); i++) {
+      init_parser((char *)bad[i].src);
+      e = read_node();
+      if (e || parse_error() != bad[i].err) {
+        printf("FAIL read %-12s -> expected error %d, got %d\n", bad[i].src,
+               (int)bad[i].err, e ? -1 : (int)parse_error());
+        failures++;
+      } else {
+        printf("ok   read %-12s = error %d\n", bad[i].src, (int)bad[i].err);
+      }
+    }
+    expect_str("'(1 2 . (3 4))", "(1 2 3 4)");
+    expect_str("'(1 (2 . 3) . 4)", "(1 (2 . 3) . 4)");
+    expect_str("'()", "nil");
+  }
   /* --- reader: symbol names longer than its 80-byte buffer ---
      read_symbol used to write its NUL one byte past the buffer for an
      80-character name, and split a longer one into two symbols. */

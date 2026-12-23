@@ -163,6 +163,12 @@ undefined-thing
 ; def and & were removed: define and lambda only
 (def zz 1)
 ((& (x) x) 5)
+; load's buffer is 768 bytes: a longer top-level form is "Form too long",
+; the forms before it are defined and the rest of the file isn't read
+(load 'long.l)
+(list (length fits) (car (reverse fits)))
+(length too-long)
+after-it
 ; removed builtins (color is in textio.l)
 (clear)
 (color 1)
