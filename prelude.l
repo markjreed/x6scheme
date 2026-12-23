@@ -22,6 +22,12 @@
 (define third caddr)
 (define rest cdr)
 
+(define (take lst n) 
+  (define (loop n lst acc)
+      (if (or (<= n 0) (null? lst))
+              (reverse acc)
+                      (loop (- n 1) (cdr lst) (cons (car lst) acc))))
+                        (loop n lst '()))
 ; --- predicates ---
 (define (not x) (if x nil true))
 (define (zero? n) (= n 0))

@@ -2,7 +2,7 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.24.0, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.25.0, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
@@ -31,8 +31,9 @@ State as of v0.24.0, on `main` (`short-integers` merged after v0.9.0):
   (prelude list functions, `reverse`, `callsys` removed); v0.23.0 code
   paging and symbol names in RAM banks, an iterative list reader;
   v0.23.1 stack-overflow fixes (reader depth, printer, GC marking) and a
-  1,792-byte C stack; v0.24.0 renamed `nil?` to standard Scheme `null?`. 
-  `version.txt` and `.version` say 0.24.0. `textio.l` (screen/text routines)
+  1,792-byte C stack; v0.24.0 renamed `nil?` to standard Scheme `null?`; 
+  v0.25.0 added (take) to prelude and rata die routines to time.l.
+  `version.txt` and `.version` say 0.25.0. `textio.l` (screen/text routines)
   was added by hand after v0.9.1.
 
 Under discussion, not started (item 1, one node per symbol, is done in
