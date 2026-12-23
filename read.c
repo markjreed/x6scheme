@@ -9,6 +9,7 @@
 #include "heap.h"
 #include "lists.h"
 #include "nonstdio.h"
+#include "eval.h"
 #include "read.h"
 #include "types.h"
 
@@ -113,6 +114,13 @@ node_t *read_node() {
   printf("into read_node(\"%s\"); result unset\n", buffer+pos);
 #endif
 
+  /* Lists and quote prefixes nest by recursion through here: stop with
+     "Recursion too deep" before a stack overflows (deeply nested input in
+     a file used to crash or hang the X16). */
+  if (stack_low()) {
+    _error = et_depth;
+    return NULL;
+  }
   skip_space();
   if (!buffer[pos]) {
     _error = et_ok;

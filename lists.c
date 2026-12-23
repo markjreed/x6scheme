@@ -1,3 +1,4 @@
+#include "eval.h"
 #include "fp.h"
 #include "heap.h"
 #include "lists.h"
@@ -90,19 +91,28 @@ void pnhelper(node_t *head, char level) {
     return;
 
   case nt_pair:
-    if (0 == level)
-      chrout('(');
-    pnhelper(car(head), 0);
-    if (!nilp(cdr(head))) {
+    /* A loop over the elements; only a nested list recurses. (It used to
+       recurse for each cdr too, so a long list overflowed the stack.) A
+       list nested too deep to print safely prints as "...". */
+    if (stack_low()) {
+      putstr("...");
+      return;
+    }
+    chrout('(');
+    for (;;) {
+      pnhelper(car(head), 0);
+      head = cdr(head);
+      if (nilp(head))
+        break;
       chrout(' ');
-      if (cdr(head)->type != nt_pair) {
+      if (head->type != nt_pair) {     /* a dotted tail */
         chrout('.');
         chrout(' ');
+        pnhelper(head, 0);
+        break;
       }
-      pnhelper(cdr(head), level + 1);
     }
-    if (0 == level)
-      chrout(')');
+    chrout(')');
     return;
   }
 }

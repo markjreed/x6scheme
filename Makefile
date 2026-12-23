@@ -28,8 +28,17 @@ CFLAGS = -t cx16 -I. $(if $(DEBUG),-DDEBUG=1) $(if $(PROFILE),-g) '-DX6_VERSION=
 
 PROFILE_LDFLAGS = -g -Wl --dbgfile,x6scheme.dbg -Ln x6scheme.lbl
 
+# The C stack: 1,792 bytes instead of cc65's 2 KB. Measured (v0.23.0, by
+# filling it with a pattern, recursing until "Recursion too deep" in every
+# shape at hand, and finding the lowest byte changed): peak use 1,321
+# bytes, because the 6502's hardware stack fills first, after about 28
+# levels. At 1,792 the depth limits are the same as at 2 KB; at 1,536 they
+# drop by 1-3 levels. The rest of the 2 KB is main RAM for symbols. The
+# size reaches the code through the linker symbol __STACKSIZE__.
+C_STACK = 0x0700
+
 x6scheme: $(OBJECTS)
-	cl65 -t cx16 $(if $(PROFILE),$(PROFILE_LDFLAGS)) -o $@ $(OBJECTS)
+	cl65 -t cx16 -Wl -D,__STACKSIZE__=$(C_STACK) $(if $(PROFILE),$(PROFILE_LDFLAGS)) -o $@ $(OBJECTS)
 
 # Every object depends on every header (simple and safe for a project this
 # size) and on .version, so a version change rebuilds the banner.

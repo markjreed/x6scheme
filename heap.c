@@ -205,6 +205,22 @@ void free_block(block_t *block) {
   }
 }
 
+/*
+ * Marking recurses into cars (cdrs are a loop), so deeply nested data, e.g.
+ * 200 levels of (list (list ...)), would overflow the 6502's 256-byte
+ * hardware stack: a collection can start when eval is already deep. So it
+ * recurses only MARK_MAX_DEPTH levels, and only while the hardware stack
+ * has MARK_HW_MIN bytes left; past that it leaves the car unmarked and sets
+ * mark_overflow. finish_marking then rescans the heap for marked nodes with
+ * unmarked cars and marks from those, until nothing more was skipped.
+ */
+#define MARK_MAX_DEPTH 24
+#define MARK_HW_MIN 0x28
+static unsigned char mark_depth;
+static char mark_overflow;
+#ifdef __CC65__
+static unsigned char mark_sp;   /* scratch for tsx */
+#endif
 #pragma static-locals(off)
 void mark_reachable(node_t *head) {
   node_type_t t;
@@ -228,7 +244,20 @@ void mark_reachable(node_t *head) {
     }
     if (t != nt_closure && t != nt_pair && t != nt_macro)
       break;
-    mark_reachable(car(head));
+#ifdef __CC65__
+    __asm__("tsx");
+    __asm__("stx %v", mark_sp);
+    if (mark_depth >= MARK_MAX_DEPTH || mark_sp < MARK_HW_MIN)
+#else
+    if (mark_depth >= MARK_MAX_DEPTH)
+#endif
+    {
+      mark_overflow = 1;           /* the car is marked by finish_marking */
+    } else {
+      ++mark_depth;
+      mark_reachable(car(head));
+      --mark_depth;
+    }
     /* No cycle check needed: head is already marked, so a cdr that loops
        back stops at the GC_MARK test above. (An assert here used to pull
        cc65's whole printf family into the build via its failure handler.) */
@@ -237,6 +266,25 @@ void mark_reachable(node_t *head) {
 }
 #pragma static-locals(on)
 
+/* Mark what mark_reachable skipped: the unmarked cars of marked nodes. */
+static void finish_marking(void) {
+  block_t *b;
+  node_t *c;
+  while (mark_overflow) {
+    mark_overflow = 0;
+    for (b = fresh; b != heap_end; b++) {
+      if (!(b->type & GC_MARK))
+        continue;
+      switch (b->type & ~GC_MARK) {
+      case nt_pair: case nt_closure: case nt_macro:
+        c = b->value.pair.car;
+        if ((uintptr_t)c >= (uintptr_t)fresh && (uintptr_t)c < (uintptr_t)heap_end &&
+            !(c->type & GC_MARK))
+          mark_reachable(c);
+      }
+    }
+  }
+}
 /* Free every unmarked allocated block and clear the mark on the rest; when
    sealing, make the rest permanent. Permanent blocks are never marked
    (mark_reachable stops at them), so they need no work here. */
@@ -313,6 +361,7 @@ void gc(node_t *env) {
   mark_reachable(env);
   mark_remembered();
   page_collect(1);               /* drop resident bodies not used lately, mark the rest */
+  finish_marking();
   sweep_unreachable();
   sealing = 0;
 }
@@ -332,5 +381,6 @@ static void gc_collect_roots(void) {
       mark_reachable(gc_roots[i]);
   mark_remembered();
   page_collect(0);               /* resident bodies stay while code may be running */
+  finish_marking();
   sweep_unreachable();
 }

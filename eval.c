@@ -219,6 +219,21 @@ extern char _HIMEM__[], _STACKSIZE__[];
 static unsigned char hw_sp;   /* scratch for tsx; inline asm needs a static */
 #endif
 
+/* The same limits as eval's own check below, for other recursive code (the
+   reader): nonzero when the hardware stack, the C stack or the GC root
+   stack is nearly full. (eval keeps its inline copy: it is the hot path.)
+   This function's local sits a little below its caller's, so the C stack
+   test is slightly conservative. */
+char stack_low(void) {
+#ifdef __CC65__
+  unsigned char here;
+  __asm__("tsx");
+  __asm__("stx %v", hw_sp);
+  if (hw_sp < HW_STACK_MIN || (unsigned int)&here < C_STACK_LIMIT)
+    return 1;
+#endif
+  return gc_root_mark() > MAX_GC_ROOTS - EVAL_ROOT_HEADROOM;
+}
 /*
  * Public eval: wraps eval_inner so the active environment is protected as a
  * GC root for the whole call. eval is reentrant (it recurses for non-tail

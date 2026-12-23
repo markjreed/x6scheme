@@ -41,3 +41,17 @@
 (round 'a)
 (inexact 'a)
 (list (round -0.5) (truncate 0.5) (exact (round 2.6)))
+; deeply nested input: 40 levels read, 60 is "Recursion too deep"
+(load 'deep.l)
+(length nest40)
+after-nest
+; long and deep data: built, collected and printed without overflowing a
+; stack (the printer loops over elements; deep nesting prints as ...)
+(define (iota n) (do ((i n (- i 1)) (l nil (cons i l))) ((= i 0) l)))
+(define (nest n x) (if (= n 0) x (nest (- n 1) (list x))))
+(length (iota 300))
+(iota 30)
+(define z (nest 200 1))
+(nest 3 1)
+(begin (iota 400) (iota 400) (car (car z)))
+(list (cons 1 2) '(1 (2 . 3) . 4) (iota 3))

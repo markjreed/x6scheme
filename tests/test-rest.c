@@ -180,6 +180,29 @@ int main(void) {
   run("(define g (lambda (n acc) (if (> n 0) (when true (g (- n 1) (+ acc 2))) acc)))");
   expect_str("(g 4000 0)", "8000");
 
+  /* --- GC: data nested deeply in the car. Marking recurses into cars
+     only so far; finish_marking rescans for the rest. --- */
+  {
+    node_t *t;
+    int k;
+    run("(define (nest n x) (if (> n 0) (nest (- n 1) (list x)) x))");
+    run("(define deep (nest 600 1))");
+    for (k = 0; k < 3; k++) {
+      gc(g_env);
+      run("(nest 300 2)");               /* allocate over the freed blocks */
+    }
+    gc(g_env);
+    t = run("deep");
+    for (k = 0; t && t->type == nt_pair && nilp(cdr(t)); t = car(t))
+      ++k;
+    if (k != 600 || !t || t->type != nt_integer || t->value.integer != 1) {
+      printf("FAIL 600 levels of car nesting survive collection (%d)\n", k);
+      failures++;
+    } else {
+      printf("ok   600 levels of car nesting survive collection\n");
+    }
+    run("(set! deep nil)");                /* free its 600 blocks for the tests below */
+  }
   /* --- reader: long lists. read_list used to recurse once per element
      (and push a GC root each time), so a long list overran the stack. --- */
   {
@@ -219,6 +242,31 @@ int main(void) {
       } else {
         printf("ok   read %-12s = error %d\n", bad[i].src, (int)bad[i].err);
       }
+    }
+    /* deep nesting stops with et_depth instead of overflowing a stack */
+    for (i = 0; i < 2; i++) {
+      int d = i ? 400 : 30;
+      memset(src, '(', d);
+      memset(src + d, ')', d);
+      src[2 * d] = 0;
+      init_parser(src);
+      e = read_node();
+      if (i ? (e || parse_error() != et_depth) : !e) {
+        printf("FAIL %d levels of nesting -> %s\n", d, e ? "read" : "error");
+        failures++;
+      } else {
+        printf("ok   %d levels of nesting %s\n", d,
+               i ? "is too deep" : "read");
+      }
+    }
+    memset(src, '\'', 400);            /* quote prefixes nest the same way */
+    strcpy(src + 400, "x");
+    init_parser(src);
+    if (read_node() || parse_error() != et_depth) {
+      printf("FAIL 400 nested quotes\n");
+      failures++;
+    } else {
+      printf("ok   400 nested quotes are too deep\n");
     }
     expect_str("'(1 2 . (3 4))", "(1 2 3 4)");
     expect_str("'(1 (2 . 3) . 4)", "(1 (2 . 3) . 4)");

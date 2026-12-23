@@ -75,3 +75,26 @@
 => Wrong argument type
 (list (round -0.5) (truncate 0.5) (exact (round 2.6)))
 => (0 0 3)
+(load 'deep.l)
+=> In deep.l, line 5:
+=> Recursion too deep
+(length nest40)
+=> 1
+after-nest
+=> Undefined symbol: after-nest
+(define (iota n) (do ((i n (- i 1)) (l nil (cons i l))) ((= i 0) l)))
+=> iota
+(define (nest n x) (if (= n 0) x (nest (- n 1) (list x))))
+=> nest
+(length (iota 300))
+=> 300
+(iota 30)
+=> (1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30)
+(define z (nest 200 1))
+=> z
+(nest 3 1)
+=> (((1)))
+(begin (iota 400) (iota 400) (car (car z)))
+=> ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((...))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+(list (cons 1 2) '(1 (2 . 3) . 4) (iota 3))
+=> ((1 . 2) (1 (2 . 3) . 4) (1 2 3))
