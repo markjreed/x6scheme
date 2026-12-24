@@ -63,8 +63,8 @@ debug: clean
 	$(MAKE) x6scheme DEBUG=1
 
 # Generate the baked-in library source from the Scheme prelude.
-prelude.c: prelude.l prelude.h mkprelude.sh
-	sh mkprelude.sh prelude.l > $@
+prelude.c: prelude.scm prelude.h mkprelude.sh
+	sh mkprelude.sh prelude.scm > $@
 
 repl.c: builtins.h chomp.h debug.h environment.h eval.h lists.h read.h symbol.h types.h heap.h panic.h nonstdio.h prelude.h
 

@@ -1,4 +1,4 @@
-(load 'smoke.l)
+(load 'smoke.scm)
 (+ 1 2 3)
 => 6
 (- 10 4 3)
@@ -293,9 +293,9 @@ undefined-thing
 => Undefined symbol: def
 ((& (x) x) 5)
 => Undefined symbol: &
-(load 'long.l)
+(load 'long.scm)
 => Form too long
-=> In long.l, line 23:
+=> In long.scm, line 23:
 => File error
 (list (length fits) (car (reverse fits)))
 => (189 189)
@@ -311,7 +311,7 @@ after-it
 => Undefined symbol: callsys
 (eq? (version) (version))
 => #t
-(load 'time.l)
+(load 'time.scm)
 (date-ok? (current-date))
 => #t
 (date-ok? '(2026 13 1 0 0 0))
@@ -340,7 +340,7 @@ after-it
 => #t
 (begin (sys $ffdb $f0 $ff $ff) (>= (time (lambda () (fib 10))) 0))
 => #t
-(load 'strings.l)
+(load 'strings.scm)
 (split '|0.19.5| '|.|)
 => (0 19 5)
 (list (split '|a,,b| '|,|) (split '|,a,| '|,|))
@@ -351,7 +351,7 @@ after-it
 => (x -5 |\X801\X80.\X805|)
 (split 'abc)
 => Wrong number of arguments
-(load 'textio.l)
+(load 'textio.scm)
 (nth 1 *color-to-charcode*)
 => 5
 (list-ref '(a b c) 1)
@@ -364,7 +364,7 @@ after-it
 => (80 60)
 (list (width) (height))
 => (80 60)
-(load 'graphics.l)
+(load 'graphics.scm)
 (list (r 0) (r 3) (r 15))
 => (2 8 32)
 (list (r! 5 4660) (r@ 5))

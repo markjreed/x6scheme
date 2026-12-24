@@ -47,7 +47,7 @@ int main() {
   gc_set_base(env);   /* global env is always a GC root (for emergency gc) */
 
   /* Load the baked-in library. A failure here is a build-time bug in
-     prelude.l, so report it clearly and stop rather than run with a
+     prelude.scm, so report it clearly and stop rather than run with a
      partially-loaded library. */
   if (run_prelude(env) != et_ok) {
     putln("FATAL: prelude failed to load");

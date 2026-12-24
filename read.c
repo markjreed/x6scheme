@@ -40,7 +40,7 @@ static char is_space(unsigned char c) {
 #define ascii_tolower(c) ((c) >= 'A' && (c) <= 'Z' ? (c) + ('a' - 'A') : (c))
 
 /* A '.' is the dotted-pair marker only when whitespace (or the end of the
-   input) follows it, so names like fizzbuzz.l, a.b or ... are ordinary
+   input) follows it, so names like fizzbuzz.scm, a.b or ... are ordinary
    symbols. Skip_space has already run, so whitespace precedes it. */
 /* Does c end a token (symbol or number)? */
 static char is_delim(char c) {

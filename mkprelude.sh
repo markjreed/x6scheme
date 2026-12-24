@@ -1,5 +1,5 @@
 #!/bin/sh
-# mkprelude.sh — convert prelude.l (Scheme source) into prelude.c, a C file
+# mkprelude.sh — convert prelude.scm (Scheme source) into prelude.c, a C file
 # defining `const char prelude[]` with the source baked in as a string.
 #
 # Comments (';' to end of line) and blank lines are stripped so they don't
@@ -7,11 +7,11 @@
 # one concatenated C string literal with a trailing space (so tokens never
 # run together across line boundaries).
 #
-# Usage: sh mkprelude.sh prelude.l > prelude.c
+# Usage: sh mkprelude.sh prelude.scm > prelude.c
 
 set -eu
 
-in="${1:-prelude.l}"
+in="${1:-prelude.scm}"
 
 printf '/* Generated from %s by mkprelude.sh — DO NOT EDIT. */\n' "$in"
 printf '#include "prelude.h"\n\n'

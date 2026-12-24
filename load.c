@@ -3,7 +3,7 @@
  *
  * The file is opened on device 8 (the SD card, or the host directory under
  * x16emu -fsroot) and evaluated form by form in the global environment,
- * like the prelude. The name is a symbol: (load 'fizzbuzz.l), or use
+ * like the prelude. The name is a symbol: (load 'fizzbuzz.scm), or use
  * |...| for names with spaces or capitals.
  *
  * Text is read a line at a time. Each complete top-level form is evaluated

@@ -12,15 +12,16 @@
 mkdir -p "$EMU_OUT"
 
 # -rtc: the emulator's clock starts at the host's local time (without it,
-# current-date always reads 2000-01-01 00:00:00), so time.l reads a real
+# current-date always reads 2000-01-01 00:00:00), so time.scm reads a real
 # clock. Only the shape of the date is checked, not its value.
 EMU_FLAGS="-rtc $EMU_FLAGS"
 # Two sessions: smoke.in with the libraries loaded one after another, and
 # smoke-math.in (floats phase 4, deep nesting) in a fresh one: smoke.in
 # leaves no main RAM for another load's buffer.
-emu_run smoke tests/emu/smoke.in '(poweroff)' tests/emu/smoke.l tests/emu/long.l textio.l time.l \
-  strings.l graphics.l || exit 1
-emu_run smoke-math tests/emu/smoke-math.in '(poweroff)' math.l tests/emu/deep.l || exit 1
+emu_run smoke tests/emu/smoke.in '(poweroff)' tests/emu/smoke.scm tests/emu/long.scm textio.scm time.scm \
+  strings.scm graphics.scm || exit 1
+emu_run smoke-math tests/emu/smoke-math.in '(poweroff)' math.scm lists.scm \
+  tests/emu/deep.scm || exit 1
 emu_transcript smoke tests/emu/smoke.in > "$EMU_OUT/smoke.actual"
 emu_transcript smoke-math tests/emu/smoke-math.in > "$EMU_OUT/smoke-math.actual"
 if [ "$1" = "-u" ]; then

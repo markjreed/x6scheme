@@ -1,5 +1,5 @@
 ; Graphics and KERNAL-register routines for the Commander X16.
-; Load with (load 'graphics.l). These were C builtins until v0.14.0 (call
+; Load with (load 'graphics.scm). These were C builtins until v0.14.0 (call
 ; still is); as a library they cost nothing unless loaded.
 ;
 ; The KERNAL's graphics routines read 16-bit parameters from zero-page

@@ -2,7 +2,7 @@
 #define __PRELUDE_H__ 1
 #include "types.h"
 
-/* The baked-in library source, generated from prelude.l (see prelude.c). */
+/* The baked-in library source, generated from prelude.scm (see prelude.c). */
 extern const char prelude[];
 
 /* Parse and evaluate the entire prelude into 'env'. Returns et_ok on

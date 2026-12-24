@@ -1,6 +1,6 @@
-/* Host test for math.l: rounding and the math functions, run with the real
+/* Host test for math.scm: rounding and the math functions, run with the real
    prelude and the real number builtins (numbers.c), on the C-double stand-in
-   for the ROM math library. math.l is read from the repository root. */
+   for the ROM math library. math.scm is read from the repository root. */
 #include "environment.h"
 #include "eval.h"
 #include "fp.h"
@@ -100,7 +100,7 @@ int main(void) {
   intern_builtin("fp-func", builtin_fp_func);
   eval_init();
   if (run_prelude(g_env) != et_ok) { printf("FATAL: prelude failed\n"); return 1; }
-  load_file("math.l");
+  load_file("math.scm");
   gc_seal_request();                       /* as the REPL does after a load */
   gc(g_env);
   /* ceiling, truncate */

@@ -318,7 +318,7 @@ node_t *builtin_exact(node_t *args) {
   return car(args);
 }
 /* (floor x): an integer is itself; a float rounds down, staying a float,
-   as R7RS says. The rest of the rounding functions are in math.l. */
+   as R7RS says. The rest of the rounding functions are in math.scm. */
 node_t *builtin_floor(node_t *args) {
   if (!check_args(args, "n"))
     return NULL;
@@ -332,7 +332,7 @@ node_t *builtin_floor(node_t *args) {
 }
 /* (fp-func code x): the ROM math function number code (0 floor, 1 sqrt,
    2 exp, 3 log, 4 sin, 5 cos, 6 tan, 7 atan) of the number x, always as a
-   float. math.l builds the usual names on this. The ROM's "illegal
+   float. math.scm builds the usual names on this. The ROM's "illegal
    quantity" (the log of zero or less, the root of a negative number) and
    overflow are "Value out of range". */
 node_t *builtin_fp_func(node_t *args) {

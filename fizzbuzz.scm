@@ -1,4 +1,4 @@
-(load 'textio.l)
+(load 'textio.scm)
 
 (define (fizz-or-buzz n) 
     (let ((result '||)) 

@@ -17,7 +17,7 @@ fib=$(awk '/^=> /{n++; if (n==3) print $2}' "$EMU_OUT/measure.txt")
 
 # Run 2: create symbols until symbol memory runs out. That panics back to
 # BASIC, so this run ends with BASIC's POWEROFF instead of (poweroff).
-emu_run symcap tests/emu/symcap.in POWEROFF tests/emu/symcap.l || exit 1
+emu_run symcap tests/emu/symcap.in POWEROFF tests/emu/symcap.scm || exit 1
 syms=$(grep -a -B1 'out of symbol memory' "$EMU_OUT/symcap.raw" | head -1 | tr -d '\r')
 
 # Host: node blocks free after the prelude (printed by test-prelude).

@@ -6,7 +6,7 @@
 #   WORK   REPL lines to profile (default tests/emu/profile.in: (f 12) x5)
 #   SETUP  lines run first in both runs, e.g. definitions
 #          (default tests/emu/profile-setup.in: defines f)
-#   PROFILE_FILES  extra files (e.g. .l sources) to put next to the PRG
+#   PROFILE_FILES  extra files (e.g. .scm sources) to put next to the PRG
 #   PROFILE_TOP    how many functions to list (default 40)
 # Run from the repository root (make profile does). Needs gawk.
 #
@@ -39,7 +39,7 @@ mkdir -p "$build"
 
 # Debug-information build, in its own directory so its objects don't mix
 # with the normal ones. Same version string as the normal build.
-cp *.c *.h *.s prelude.l mkprelude.sh Makefile version.txt "$build/"
+cp *.c *.h *.s prelude.scm mkprelude.sh Makefile version.txt "$build/"
 version=$(make -s version)
 if ! (cd "$build" && make -s PROFILE=1 VERSION="$version" x6scheme > build.log 2>&1); then
   echo "profile build failed (see $build/build.log)" >&2

@@ -1,5 +1,5 @@
 ; Rounding and math functions, on top of the builtins number?, exact?,
-; floor and fp-func. (load 'math.l) to use them; nothing here costs memory
+; floor and fp-func. (load 'math.scm) to use them; nothing here costs memory
 ; until loaded.
 ;
 ; Integers are exact and floats inexact. As in R7RS, the rounding functions

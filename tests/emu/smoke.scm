@@ -11,7 +11,7 @@
 (define (first-rest a . rest) (list a rest))
 (define (fib n) (if (< n 2) n (+ (fib (- n 2)) (fib (- n 1)))))
 (define (deep n) (if (= n 0) 0 (+ 1 (deep (- n 1)))))
-; (date-ok? d): d looks like (current-date)'s result from time.l:
+; (date-ok? d): d looks like (current-date)'s result from time.scm:
 ; (year month day hour minute second), each in range.
 (define (in-range? x lo hi) (and (>= x lo) (<= x hi)))
 (define (date-ok? d)

@@ -1,6 +1,6 @@
 ; A second emulator run (smoke.sh): floats phase 4. Its own run because the
 ; libraries are permanent in the node heap, and smoke.in has loaded enough of
-; them already. First the built-in number functions, then math.l.
+; them already. First the built-in number functions, then math.scm.
 (list (number? 1) (number? 1.5) (number? 'a) (number? nil))
 (list (integer? 3) (integer? 3.0) (integer? 3.5) (integer? 'a))
 (list (integer? 1e20) (integer? -2.0) (integer? 0.1))
@@ -14,8 +14,8 @@
 (+ 1 (floor 2.5))
 (list (fp-func 1 2.25) (fp-func 0 -2.5))
 (fp-func 8 1)
-; math.l
-(load 'math.l)
+; math.scm
+(load 'math.scm)
 (list (inexact 3) (inexact 3.5) (inexact -32768))
 (list (ceiling 2.5) (ceiling -2.5) (ceiling 3) (ceiling -0.5))
 (list (truncate 2.5) (truncate -2.5) (truncate 3) (truncate -0.5))
@@ -42,7 +42,7 @@
 (inexact 'a)
 (list (round -0.5) (truncate 0.5) (exact (round 2.6)))
 ; deeply nested input: 40 levels read, 60 is "Recursion too deep"
-(load 'deep.l)
+(load 'deep.scm)
 (length nest40)
 after-nest
 ; long and deep data: built, collected and printed without overflowing a
@@ -68,3 +68,8 @@ after-nest
 (list (append '(1 2) 3) (append nil 5) (reverse nil))
 (append 5 '(1))
 (reverse '(1 . 2))
+; lists.scm: iota as in SRFI 1 (this replaces the 1-based iota above)
+(load 'lists.scm)
+(list (iota 5) (iota 5 1) (iota 3 0 .5) (iota 0) (iota 4 10 -3))
+(length (iota 300))
+(iota 'a)

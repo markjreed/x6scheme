@@ -1,4 +1,4 @@
-/* Generated from prelude.l by mkprelude.sh — DO NOT EDIT. */
+/* Generated from prelude.scm by mkprelude.sh — DO NOT EDIT. */
 #include "prelude.h"
 
 const char prelude[] =

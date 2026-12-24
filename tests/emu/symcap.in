@@ -1,4 +1,4 @@
 ; Symbol-capacity run: mk creates symbols s1, s2, ... and displays each
 ; count until "out of symbol memory" panics back to BASIC.
-(load 'symcap.l)
+(load 'symcap.scm)
 (mk 1)

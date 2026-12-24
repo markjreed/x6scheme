@@ -275,7 +275,7 @@ node_t *builtin_implode(node_t *args) {
 
 node_t *builtin_banner(node_t *args) {
   /* Black background, white text: PETSCII 144 (black), then 1 (swap
-     foreground and background), then 5 (white). (color) is in textio.l. */
+     foreground and background), then 5 (white). (color) is in textio.scm. */
   chrout(144);
   chrout(1);
   chrout(5);
@@ -473,7 +473,7 @@ node_t *builtin_sys(node_t *args) {
  * at 2, 4, 6, ...), then call ADDR with the given A/X/Y/flags (0 if not
  * given; flag bit 0 is the carry). Returns nil: unlike sys it builds no
  * result list, which makes it the cheap way to call the GRAPH routines
- * (graphics.l). At most 16 words: r15 is at $20-$21, and cc65's own zero
+ * (graphics.scm). At most 16 words: r15 is at $20-$21, and cc65's own zero
  * page starts at $22.
  */
 #define REG_WORDS ((uint16_t *)2)
@@ -505,7 +505,7 @@ node_t *builtin_call(node_t *args) {
   return nil;
 }
 /* The register (r, r@, r!) and graphics routines (screen, gr,
-   frame, rect, ring, oval, line) are in graphics.l since v0.14.0, built on
+   frame, rect, ring, oval, line) are in graphics.scm since v0.14.0, built on
    call above. */
 node_t *builtin_list(node_t *args) {
   return args;

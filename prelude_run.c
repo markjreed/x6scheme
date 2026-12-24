@@ -31,7 +31,7 @@
  * returned to the C heap as it is consumed (see reclaim() above).
  *
  * On the first parse or eval error we stop and return that error — a prelude
- * failure is a bug in prelude.l, and main() should report it and halt rather
+ * failure is a bug in prelude.scm, and main() should report it and halt rather
  * than drop the user into a REPL with a half-loaded library.
  */
 error_t run_prelude(node_t *env) {

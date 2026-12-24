@@ -22,7 +22,7 @@ EMU_FLAGS=${EMU_FLAGS:-}          # extra x16emu options, e.g. -rtc
 #   INPUT    file of REPL lines to paste
 #   TRAILER  last line to paste: "(poweroff)" for the REPL, or "POWEROFF"
 #            if the run ends back in BASIC (e.g. after a panic)
-#   FILE     extra files (e.g. .l sources) to put next to the PRG
+#   FILE     extra files (e.g. .scm sources) to put next to the PRG
 # Returns nonzero if the interpreter didn't start (after one retry).
 emu_run() {
   name=$1 input=$2 trailer=$3

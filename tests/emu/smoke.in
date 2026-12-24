@@ -1,7 +1,7 @@
 ; REPL lines for the emulator smoke test, one per line, under 80 chars.
 ; Expected output is in smoke.expected (regenerate with smoke.sh -u, then
 ; review the diff). Avoid anything nondeterministic, like (free) or jiffies.
-(load 'smoke.l)
+(load 'smoke.scm)
 ; arithmetic and 16-bit integers
 (+ 1 2 3)
 (- 10 4 3)
@@ -171,20 +171,20 @@ undefined-thing
 ((& (x) x) 5)
 ; load's buffer is 768 bytes: a longer top-level form is "Form too long",
 ; the forms before it are defined and the rest of the file isn't read
-(load 'long.l)
+(load 'long.scm)
 (list (length fits) (car (reverse fits)))
 (length too-long)
 after-it
-; removed builtins (color is in textio.l)
+; removed builtins (color is in textio.scm)
 (clear)
 (color 1)
 (callsys $ff29 nil 3 0 0 0)
 (eq? (version) (version))
-; time.l: (current-date) from the real-time clock (run with -rtc)
-(load 'time.l)
+; time.scm: (current-date) from the real-time clock (run with -rtc)
+(load 'time.scm)
 (date-ok? (current-date))
 (date-ok? '(2026 13 1 0 0 0))
-; Rata Die (time.l): day 1 is 1 Jan 1 CE, proleptic Gregorian; checked
+; Rata Die (time.scm): day 1 is 1 Jan 1 CE, proleptic Gregorian; checked
 ; against Python's date.toordinal(); past 32767 the values are exact floats
 (list (rd 1 1 1) (rd 1 12 31) (rd 100 3 1) (rd 1900 3 1))
 (list (rd 1970 1 1) (rd 2000 2 29) (rd 2024 12 31) (rd 9999 12 31))
@@ -199,15 +199,15 @@ after-it
 (nil? nil)
 (>= (time (lambda () (fib 10))) 0)
 (begin (sys $ffdb $f0 $ff $ff) (>= (time (lambda () (fib 10))) 0))
-; strings.l: split
-(load 'strings.l)
+; strings.scm: split
+(load 'strings.scm)
 (split '|0.19.5| '|.|)
 (list (split '|a,,b| '|,|) (split '|,a,| '|,|))
 (list (split 'abc '|,|) (split '|| '|,|) (split 12345 '|3|))
 (split '|x:-5:1.5| '|:|)
 (split 'abc)
-; textio.l (loaded last: it defines color)
-(load 'textio.l)
+; textio.scm (loaded last: it defines color)
+(load 'textio.scm)
 (nth 1 *color-to-charcode*)
 (list-ref '(a b c) 1)
 ; plot moves the cursor onto rows that still hold earlier output, and the
@@ -217,10 +217,10 @@ after-it
 (begin (plot 7 2) (let ((c (list (get-row) (get-column)))) (cls) c))
 (screen-size)
 (list (width) (height))
-; graphics.l (loaded last: (gr) switches to graphics mode). The KERNAL
+; graphics.scm (loaded last: (gr) switches to graphics mode). The KERNAL
 ; uses r0-r15 as scratch, so each register check writes and reads within
 ; one expression.
-(load 'graphics.l)
+(load 'graphics.scm)
 (list (r 0) (r 3) (r 15))
 (list (r! 5 4660) (r@ 5))
 (list (lsb 258) (msb 258) (lsb 258.0) (msb -1) (lsb -1))
