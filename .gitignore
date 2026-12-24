@@ -2,3 +2,7 @@
 x6scheme
 tests/build/
 tests/emu/out/
+# Akku (Scheme package manager): local chez-srfi install for comparing behavior
+.akku/
+Akku.lock
+Akku.manifest
