@@ -2,7 +2,7 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.25.2, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.25.3, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
@@ -34,8 +34,9 @@ State as of v0.25.2, on `main` (`short-integers` merged after v0.9.0):
   1,792-byte C stack; v0.24.0 renamed `nil?` to standard Scheme `null?`; 
   v0.25.0 added (take) to prelude and rata die routines to time.l;
   v0.25.1 fixed error in the rata die routine; v0.25.2 tests for those,
-  and `eval_inner` at cc65's default code size (room in main RAM).
-  `version.txt` and `.version` say 0.25.2. `textio.l` (screen/text routines) was added by hand after v0.9.1.
+  and `eval_inner` at cc65's default code size (room in main RAM);
+  v0.25.3 reformatted comments in `time.l`. `version.txt` and `.version`
+  say 0.25.3. `textio.l` (screen/text routines) was added by hand after v0.9.1.
 
 Under discussion, not started (item 1, one node per symbol, is done in
 v0.7.0; item 5 in v0.8.1; parts of item 4 in v0.8.2):

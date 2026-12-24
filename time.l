@@ -12,7 +12,9 @@
         (thunk)
         (bitwise-and (- (current-jiffy) t0) $7fff)))
 
-; Routines for calculating the Rata Die: day count from RD 1 = 1 Jan 1 CE proleptic Gregorian date
+; Routines for calculating the Rata Die: day count from RD 1 = 1 Jan 1 CE
+; proleptic Gregorian date 
+
 ; The RD of the last day of the year
 (define (rd-31-dec year)
     (+ (* 365 year) (quotient year 4) (- (quotient year 100)) (quotient year 400)))
