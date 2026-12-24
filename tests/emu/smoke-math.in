@@ -73,3 +73,17 @@ after-nest
 (list (iota 5) (iota 5 1) (iota 3 0 .5) (iota 0) (iota 4 10 -3))
 (length (iota 300))
 (iota 'a)
+; read-line and read-char: the lines starting ".. " are typed input; a
+; blank line is nil; the screen editor drops trailing spaces, keeps leading
+(read-line)
+.. hello, world
+(read-line)
+.. 
+(map char->integer (read-line))
+..   ab   
+(implode-symbol (read-line))
+.. Mixed Case 123
+(let* ((a (read-char)) (b (read-char)) (c (read-char)))
+.. (list a b (char->integer c)))
+.. ab
+(read-line 1)

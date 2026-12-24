@@ -127,3 +127,22 @@ after-nest
 => 300
 (iota 'a)
 => Wrong argument type
+(read-line)
+.. hello, world
+=> (h e l l o |\X80,| |\X80 | w o r l d)
+(read-line)
+.. 
+=> nil
+(map char->integer (read-line))
+..   ab   
+=> (32 32 97 98)
+(implode-symbol (read-line))
+.. Mixed Case 123
+=> |\X80M\X80i\X80x\X80e\X80d\X80 \X80C\X80a\X80s\X80e\X80 \X801\X802\X803|
+(let* ((a (read-char)) (b (read-char)) (c (read-char)))
+.. (list a b (char->integer c)))
+.. ab
+=> .. 
+=> (a b 13)
+(read-line 1)
+=> Wrong number of arguments

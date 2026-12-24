@@ -10,6 +10,7 @@
 #include "symbol.h"
 #include "types.h"
 #if defined(__CX16__)
+#include <cbm.h>   /* cbm_k_getin */
 #include <cx16.h>
 #endif
 #include <6502.h>
@@ -37,13 +38,62 @@ node_t *builtin_symbol_length(node_t *args) {
   return make_integer_node((integer_t)strlen(sym_name(car(args))));
 }
 
-node_t *builtin_chr(node_t *args) {
+/* The one-character symbol that stands for character code c. */
+static node_t *char_symbol(char c) {
   char buffer[2];
-  if (!check_args(args, "i"))
-    return NULL;
-  buffer[0] = (char)car(args)->value.integer;
+  buffer[0] = c;
   buffer[1] = '\0';
   return make_symbol_node(buffer);
+}
+node_t *builtin_chr(node_t *args) {
+  if (!check_args(args, "i"))
+    return NULL;
+  return char_symbol((char)car(args)->value.integer);
+}
+/* (read-char): wait for a key and return it as a character (a one-character
+   symbol, as integer->char makes), without echoing it: a keypress, for
+   menus and games, not a line-buffered read. RETURN is (integer->char 13). */
+node_t *builtin_read_char(node_t *args) {
+  unsigned char c;
+  if (!check_args(args, ""))
+    return NULL;
+  while (!(c = cbm_k_getin()))
+    ;
+  return char_symbol((char)c);
+}
+/* (read-line): read a line with the screen editor's editing, as the REPL
+   does, and return it as a list of characters (there are no strings; a
+   list is freed by the GC when unused, where a symbol would stay forever;
+   implode-symbol makes one if wanted). An empty line is nil. The screen
+   editor drops trailing spaces and returns a blank line as one space, so
+   that is nil too. The buffer is
+   borrowed from free main RAM for the call, as load's is; a line longer
+   than READ_LINE_MAX - 1 characters is cut off there. */
+#define READ_LINE_MAX 81
+node_t *builtin_read_line(node_t *args) {
+  char *buf;
+  unsigned char n, mark;
+  node_t *acc = nil;
+  if (!check_args(args, ""))
+    return NULL;
+  if (!(buf = mem_take_top(READ_LINE_MAX))) {
+    _eval_error = et_range;
+    return NULL;
+  }
+  if (getline(buf, READ_LINE_MAX)) {
+    n = (unsigned char)strlen(buf);
+    if (n == 1 && buf[0] == ' ')
+      n = 0;                         /* the screen editor's blank line */
+    mark = gc_root_mark();
+    gc_push_root(acc);
+    while (n) {                      /* from the end, so no reverse */
+      acc = cons(char_symbol(buf[--n]), acc);
+      gc_set_root(mark, acc);
+    }
+    gc_root_reset(mark);
+  }
+  mem_give_top(buf, READ_LINE_MAX);
+  return acc;
 }
 
 node_t *builtin_chrout(node_t *args) {
@@ -690,6 +740,8 @@ static const builtin_reg_t builtin_table[] = {
   { "exit", builtin_exit },
   { "free", builtin_free },
   { "integer->char", builtin_chr },
+  { "read-char", builtin_read_char },
+  { "read-line", builtin_read_line },
   { "current-jiffy", builtin_current_jiffy },
   { "jiffies-per-second", builtin_jiffies_per_second },
   { "length", builtin_length },
