@@ -209,6 +209,24 @@ int main(void) {
   expect("(eqv? 2.0 2.0)", "#t");
   expect("(eqv? 2 2.0)", "nil");
   expect("(eqv? 1.5 2.5)", "nil");
+  /* fp_from_u24 (current-jiffy past 15 bits): exact 24-bit values */
+  {
+    static const struct { unsigned char h, m, l; const char *want; } u[] = {
+      {0, 0, 0, "0"}, {0, 0, 1, "1"}, {0, 0x80, 0, "32768"},
+      {0, 0xFF, 0xFF, "65535"}, {0x12, 0x34, 0x56, "1193046"},
+      {0x4F, 0x1A, 0x00, "5184000"}, {0xFF, 0xFF, 0xFF, "16777215"},
+    };
+    int k;
+    for (k = 0; k < (int)(sizeof u / sizeof u[0]); k++) {
+      fp_from_u24(u[k].h, u[k].m, u[k].l);
+      if (strcmp(fp_text(), u[k].want)) {
+        printf("FAIL fp_from_u24 %s -> %s\n", u[k].want, fp_text());
+        failures++;
+      } else {
+        printf("ok   fp_from_u24 %s\n", u[k].want);
+      }
+    }
+  }
   /* phase 4: predicates */
   expect("(list (number? 1) (number? 1.5) (number? 'a) (number? nil))", "(#t #t nil nil)");
   expect("(list (integer? 3) (integer? 3.0) (integer? 3.5) (integer? 'a))", "(#t #t nil nil)");

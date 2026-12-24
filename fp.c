@@ -248,6 +248,27 @@ node_t *make_float_node(void) {
   f->value.fl.b[1] = m[1];
   return f;
 }
+/* FACC = the unsigned 24-bit value hi:mid:lo, packed by hand (shift until
+   the top bit is set; the shift count gives the exponent), so no 32-bit C
+   arithmetic is needed. Exact: 24 bits fit the 32-bit mantissa. */
+char fp_from_u24(unsigned char hi, unsigned char mid, unsigned char lo) {
+  unsigned char m[FP_SIZE];
+  unsigned char e = 24;
+  if (!(hi | mid | lo))
+    return fp_zero();
+  while (!(hi & 0x80)) {                 /* normalize */
+    hi = (unsigned char)((hi << 1) | (mid >> 7));
+    mid = (unsigned char)((mid << 1) | (lo >> 7));
+    lo = (unsigned char)(lo << 1);
+    --e;
+  }
+  m[0] = (unsigned char)(128 + e);       /* the exponent, bias 128 */
+  m[1] = hi & 0x7F;                      /* the leading 1 becomes the sign: + */
+  m[2] = mid;
+  m[3] = lo;
+  m[4] = 0;
+  return fp_load(m);
+}
 /* FACC = n, an integer or a float */
 char fp_load_node(node_t *n) {
   unsigned char m[FP_SIZE];

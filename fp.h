@@ -22,6 +22,8 @@ char fp_store(unsigned char *mem);        /* MEM = FACC */
 const char *fp_text(void);                /* FACC as text, as FOUT writes it
                                              (without the sign space) */
 char fp_from_int(integer_t v);            /* FACC = v */
+char fp_from_u24(unsigned char hi, unsigned char mid, unsigned char lo);
+                                          /* FACC = an unsigned 24-bit value */
 /* FACC = MEM op FACC, op one of these (the order is the ROM's: MEM - FACC,
    MEM / FACC) */
 #define FP_ADD 0

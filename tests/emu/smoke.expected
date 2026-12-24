@@ -277,8 +277,16 @@ undefined-thing
 => 2
 (jiffies-per-second)
 => 60
-(let ((t (current-jiffy))) (and (>= t 0) (<= t 32767)))
+(let ((t (current-jiffy))) (and (>= t 0) (<= t 16777215)))
 => #t
+(begin (sys $ffdb $a0 $86 $01) (current-jiffy))
+=> 100000
+(begin (sys $ffdb $f0 $7f 0) (exact? (current-jiffy)))
+=> #t
+(begin (sys $ffdb 0 $80 0) (list (current-jiffy) (exact? (current-jiffy))))
+=> (32768 nil)
+(begin (sys $ffdb $ff $ff $ff) (current-jiffy))
+=> 16777215
 (jiffies)
 => Undefined symbol: jiffies
 (def zz 1)
@@ -318,6 +326,10 @@ after-it
 => (366 365)
 (> (today) 739000)
 => #t
+(list (inexact? (current-second)) (> (current-second) 1.7e9))
+=> (#t #t)
+(let ((a (current-second))) (<= 0 (- (current-second) a) 1))
+=> #t
 (list (take '(1 2 3) 2) (take '(1 2 3) 0) (take '(1 2 3) 5) (take nil 2))
 => ((1 2) nil (1 2 3) nil)
 (list (null? nil) (null? '(1)))
@@ -325,6 +337,8 @@ after-it
 (nil? nil)
 => Undefined symbol: nil?
 (>= (time (lambda () (fib 10))) 0)
+=> #t
+(begin (sys $ffdb $f0 $ff $ff) (>= (time (lambda () (fib 10))) 0))
 => #t
 (load 'strings.l)
 (split '|0.19.5| '|.|)

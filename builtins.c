@@ -541,18 +541,24 @@ node_t *builtin_apply(node_t *args) {
   return apply(car(args), cadr(args));
 }
 
-/* (current-jiffy): the 60 Hz clock (KERNAL RDTIM), as its low 15 bits,
-   0..32767 (R7RS name). It wraps about every 9 minutes; the difference of
-   two readings is always in range, and is negative if the clock wrapped in
-   between (add 32768). */
+/* (current-jiffy): the 60 Hz clock (KERNAL RDTIM), all 24 bits: an integer
+   up to 32767 and a whole float above, as with arithmetic that outgrows 16
+   bits (R7RS wants an exact integer; ours stop at 16 bits). The KERNAL's
+   counter wraps from 16777215 to 0, about every 3.2 days; it starts at 0
+   at power-on. */
 static uint16_t jiffies;
+static unsigned char jiffies_hi;
 node_t *builtin_current_jiffy(node_t *args) {
   if (!check_args(args, ""))   /* no arguments */
     return NULL;
   __asm__("jsr $ffde");          /* RDTIM: A = low, X = middle, Y = high */
   __asm__("sta %v", jiffies);
   __asm__("stx %v+1", jiffies);
-  return make_integer_node((integer_t)(jiffies & 0x7FFF));
+  __asm__("sty %v", jiffies_hi);
+  if (!jiffies_hi && jiffies <= 0x7FFF)
+    return make_integer_node((integer_t)jiffies);
+  fp_from_u24(jiffies_hi, (unsigned char)(jiffies >> 8), (unsigned char)jiffies);
+  return make_float_node();
 }
 /* (jiffies-per-second): the clock rate behind current-jiffy (R7RS). */
 node_t *builtin_jiffies_per_second(node_t *args) {

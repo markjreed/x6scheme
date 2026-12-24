@@ -158,7 +158,12 @@ undefined-thing
 (let ((+ -)) (+ 5 3))
 ; the clock: R7RS names (jiffies was renamed)
 (jiffies-per-second)
-(let ((t (current-jiffy))) (and (>= t 0) (<= t 32767)))
+(let ((t (current-jiffy))) (and (>= t 0) (<= t 16777215)))
+; current-jiffy is all 24 bits: an integer to 32767, a whole float above
+(begin (sys $ffdb $a0 $86 $01) (current-jiffy))
+(begin (sys $ffdb $f0 $7f 0) (exact? (current-jiffy)))
+(begin (sys $ffdb 0 $80 0) (list (current-jiffy) (exact? (current-jiffy))))
+(begin (sys $ffdb $ff $ff $ff) (current-jiffy))
 (jiffies)
 ; def and & were removed: define and lambda only
 (def zz 1)
@@ -185,10 +190,14 @@ after-it
 (list (leap? 1900) (leap? 2000) (leap? 2024) (leap? 2023))
 (list (day-of-year 2024 12 31) (day-of-year 2023 12 31))
 (> (today) 739000)
+; current-second: inexact, seconds since 1970 TAI (the clock taken as UTC)
+(list (inexact? (current-second)) (> (current-second) 1.7e9))
+(let ((a (current-second))) (<= 0 (- (current-second) a) 1))
 (list (take '(1 2 3) 2) (take '(1 2 3) 0) (take '(1 2 3) 5) (take nil 2))
 (list (null? nil) (null? '(1)))
 (nil? nil)
 (>= (time (lambda () (fib 10))) 0)
+(begin (sys $ffdb $f0 $ff $ff) (>= (time (lambda () (fib 10))) 0))
 ; strings.l: split
 (load 'strings.l)
 (split '|0.19.5| '|.|)
