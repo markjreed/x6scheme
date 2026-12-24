@@ -36,7 +36,7 @@ void load_builtins(node_t *env){
   make_binding(env, make_symbol_node("true"), true); gc_pop_root();
   intern_builtin("+",b_add); intern_builtin("-",b_sub);
   intern_builtin("cons",b_cons); intern_builtin("car",b_car);
-  intern_builtin("cdr",b_cdr); intern_builtin("nil?",b_nilp);
+  intern_builtin("cdr",b_cdr); intern_builtin("null?",b_nilp);
   intern_builtin("=",b_eq);
 }
 
@@ -52,7 +52,7 @@ int main(void){
 
   /* build an N-element list, no GC between -- this is ONE expression */
   run("(define build (lambda (n) (if (= n 0) nil (cons n (build (- n 1))))))");
-  run("(define len (lambda (l) (if (nil? l) 0 (+ 1 (len (cdr l))))))");
+  run("(define len (lambda (l) (if (null? l) 0 (+ 1 (len (cdr l))))))");
   /* repeatedly build-and-measure within single expressions, discarding
      results so each build's garbage must be reclaimed mid-stream.
      This is the pattern that used to OOM. */

@@ -6,7 +6,7 @@
 int main() {
   char chars[] = "*+-/=";
   char buffer[2];
-  char *tests[] = { "vpeek", "vpoke", "peek", "poke", "nil?", "nil", 0 };
+  char *tests[] = { "vpeek", "vpoke", "peek", "poke", "null?", "nil", 0 };
   uint8_t test;
   symbol_t sym;
 

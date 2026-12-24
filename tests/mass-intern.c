@@ -31,7 +31,7 @@ int main() {
   //symbol_init();
   start_free = _heapmaxavail();
   start_time = jiffies();
-  syms[count++] = intern("nil?");
+  syms[count++] = intern("null?");
   syms[count++] = intern("nil");
   syms[count++] = intern("vpeek");
   syms[count++] = intern("peek");

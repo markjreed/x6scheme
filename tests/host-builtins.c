@@ -1,7 +1,7 @@
 /*
  * Minimal host-side builtin set for the prelude test. Provides just the
  * primitives the prelude and test cases use (+ - * / = < > car cdr cons
- * nil? list), registered the same zero-heap way as the real load_builtins.
+ * null? list), registered the same zero-heap way as the real load_builtins.
  * Avoids pulling in the cx16/_sys/inline-asm parts of the real builtins.c.
  */
 #include "argcheck.h"
@@ -80,6 +80,7 @@ static node_t *cmp(node_t *a, char mode) {
   return true;
 }
 static node_t *b_lt(node_t *a) { return cmp(a, 0); }
+static node_t *b_le(node_t *a) { return cmp(a, 1); }
 static node_t *b_eq(node_t *a) { return cmp(a, 2); }
 static node_t *b_gt(node_t *a) { return cmp(a, 4); }
 /* host stub: just report a fixed "free" count so (free) is defined */
@@ -104,9 +105,10 @@ void load_builtins(node_t *env) {
   intern_builtin("cdr", b_cdr);
   intern_builtin("cons", b_cons);
   intern_builtin("list", b_list);
-  intern_builtin("nil?", b_nilp);
+  intern_builtin("null?", b_nilp);
   intern_builtin("length", b_length);
   intern_builtin("<", b_lt);
+  intern_builtin("<=", b_le);   /* take uses it */
   intern_builtin("=", b_eq);
   intern_builtin(">", b_gt);
   intern_builtin("free", b_free);

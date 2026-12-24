@@ -55,7 +55,7 @@ void load_builtins(node_t*env){
   make_binding(env, make_symbol_node("true"), true); gc_pop_root();
   intern_builtin("+",b_add);intern_builtin("-",b_sub);intern_builtin("*",b_mul);
   intern_builtin("car",b_car);intern_builtin("cdr",b_cdr);intern_builtin("cons",b_cons);
-  intern_builtin("list",b_list);intern_builtin("nil?",b_nilp);intern_builtin("=",b_eq);
+  intern_builtin("list",b_list);intern_builtin("null?",b_nilp);intern_builtin("=",b_eq);
   intern_builtin("pokew",b_pokew);intern_builtin("peekw",b_pokew);
   intern_builtin("sys",b_sys);intern_builtin("free",b_free);
   intern_builtin("gensym",b_gensym);   /* the prelude makes do's loop name */

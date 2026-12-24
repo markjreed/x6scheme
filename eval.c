@@ -519,7 +519,9 @@ static node_t *eval_fast_op(symbol_t *opsym, node_t *args, node_t *env) {
   return call_fn(sym_builtin(opsym), args);
 }
 
-#pragma codesize(push, 200)
+/* eval_inner is compiled at cc65's default code-size setting, not the
+   codesize(200) of the helpers above: about 1.3 KB smaller, a few percent
+   slower (since v0.25.2, for room in main RAM; see TASKS.md). */
 static node_t *eval_inner(node_t *expr, node_t *env) {
   /* All locals declared at top for C89 compliance (cc65). */
   node_t *op, *args, *result, *sym, *val;
@@ -899,7 +901,6 @@ apply_closure:
 }
 
 #undef KEEP
-#pragma codesize(pop)
 /*
  * apply — kept for external callers (builtins.c uses it).
  * Internally eval uses apply_closure directly via goto.

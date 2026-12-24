@@ -165,6 +165,16 @@ int main(void) {
   expect_int (env, "(length (map inc '(1 2 3)))", 3);
   expect_int (env, "(length (filter positive? '(-1 2 -3 4)))", 2);
   expect_int (env, "(foldl + 0 '(1 2 3 4))", 10);
+  /* take (v0.25.0) and null? (nil? before v0.24.0) */
+  expect_int (env, "(length (take '(1 2 3) 2))", 2);
+  expect_int (env, "(car (cdr (take '(1 2 3) 2)))", 2);
+  expect_nil (env, "(take '(1 2 3) 0)");
+  expect_nil (env, "(take '(1 2 3) -1)");
+  expect_nil (env, "(take nil 2)");
+  expect_int (env, "(length (take '(1 2 3) 5))", 3);
+  expect_true(env, "(null? nil)");
+  expect_nil (env, "(null? '(1))");
+  expect_err (env, "(nil? nil)", et_undefined);
   /* edge cases for the list functions: empty lists, order, a long list
      (reverse used to recurse once per element) */
   expect_nil (env, "(reverse nil)");

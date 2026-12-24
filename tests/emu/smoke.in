@@ -178,6 +178,16 @@ after-it
 (load 'time.l)
 (date-ok? (current-date))
 (date-ok? '(2026 13 1 0 0 0))
+; Rata Die (time.l): day 1 is 1 Jan 1 CE, proleptic Gregorian; checked
+; against Python's date.toordinal(); past 32767 the values are exact floats
+(list (rd 1 1 1) (rd 1 12 31) (rd 100 3 1) (rd 1900 3 1))
+(list (rd 1970 1 1) (rd 2000 2 29) (rd 2024 12 31) (rd 9999 12 31))
+(list (leap? 1900) (leap? 2000) (leap? 2024) (leap? 2023))
+(list (day-of-year 2024 12 31) (day-of-year 2023 12 31))
+(> (today) 739000)
+(list (take '(1 2 3) 2) (take '(1 2 3) 0) (take '(1 2 3) 5) (take nil 2))
+(list (null? nil) (null? '(1)))
+(nil? nil)
 (>= (time (lambda () (fib 10))) 0)
 ; strings.l: split
 (load 'strings.l)

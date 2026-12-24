@@ -308,6 +308,22 @@ after-it
 => #t
 (date-ok? '(2026 13 1 0 0 0))
 => nil
+(list (rd 1 1 1) (rd 1 12 31) (rd 100 3 1) (rd 1900 3 1))
+=> (1 365 36219 693655)
+(list (rd 1970 1 1) (rd 2000 2 29) (rd 2024 12 31) (rd 9999 12 31))
+=> (719163 730179 739251 3652059)
+(list (leap? 1900) (leap? 2000) (leap? 2024) (leap? 2023))
+=> (nil #t #t nil)
+(list (day-of-year 2024 12 31) (day-of-year 2023 12 31))
+=> (366 365)
+(> (today) 739000)
+=> #t
+(list (take '(1 2 3) 2) (take '(1 2 3) 0) (take '(1 2 3) 5) (take nil 2))
+=> ((1 2) nil (1 2 3) nil)
+(list (null? nil) (null? '(1)))
+=> (#t nil)
+(nil? nil)
+=> Undefined symbol: nil?
 (>= (time (lambda () (fib 10))) 0)
 => #t
 (load 'strings.l)
