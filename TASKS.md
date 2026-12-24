@@ -2,7 +2,7 @@
 
 ## Current state and next steps (read this first)
 
-State as of v0.28.0, on `main` (`short-integers` merged after v0.9.0):
+State as of v0.28.1, on `main` (`short-integers` merged after v0.9.0):
 - v0.6.0 added `(eq? a b)`, also registered as `eqv?` (`builtin_eqp`).
 - v0.7.0 has one node per symbol; v0.7.1 `(poweroff)`; v0.8.0 the test
   and measurement make targets; v0.8.1 the REPL and arity fixes and
@@ -39,7 +39,8 @@ State as of v0.28.0, on `main` (`short-integers` merged after v0.9.0):
   the full 24-bit `current-jiffy` (floats phase 5); v0.27.0 `equal?`;
   v0.27.1 `map`, `filter`, `append`, `reverse` work on long lists;
   v0.28.0 Scheme files are `.scm` (were `.l`), and `lists.scm` with
-  `iota`. `version.txt` and `.version` say 0.28.0. `textio.scm` (screen/text routines) was added by hand after v0.9.1.
+  `iota`; v0.28.1 local Akku files in `.gitignore`. `version.txt` and
+  `.version` say 0.28.1. `textio.scm` (screen/text routines) was added by hand after v0.9.1.
 
 Under discussion, not started (item 1, one node per symbol, is done in
 v0.7.0; item 5 in v0.8.1; parts of item 4 in v0.8.2):
