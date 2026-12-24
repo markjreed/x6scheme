@@ -82,6 +82,16 @@
           (begin (void) ,@(cdr test-clause))
           (begin ,@commands (,*do-loop* ,@(map do-step specs)))))))
 ;
+; (equal? a b): R7RS structural equality. Lists and pairs are equal when
+; their elements are; everything else compares as eqv? does (numbers by
+; type and value, symbols by identity). The cdr comparison is a tail call,
+; so a list of any length compares in constant stack; only nesting in the
+; car recurses. In Scheme rather than C: paged, it costs about one symbol.
+(define (equal? a b)
+  (cond ((eqv? a b) #t)
+        ((pair? a) (and (pair? b) (equal? (car a) (car b)) (equal? (cdr a) (cdr b))))
+        (else nil)))
+
 ; --- small arithmetic helpers ---
 (define (inc n) (+ n 1))
 (define (dec n) (- n 1))

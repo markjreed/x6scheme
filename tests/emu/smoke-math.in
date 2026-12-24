@@ -55,3 +55,10 @@ after-nest
 (nest 3 1)
 (begin (iota 400) (iota 400) (car (car z)))
 (list (cons 1 2) '(1 (2 . 3) . 4) (iota 3))
+; equal? (prelude): structure, numbers by type and value, long lists
+(equal? '(1 (2 3) . 4) '(1 (2 3) . 4))
+(list (equal? '(1 2) '(1 2 3)) (equal? '(1 (2 3)) '(1 (2 4))))
+(list (equal? 1000 1000) (equal? 2 2.0) (equal? 1.5 1.5) (equal? nil nil))
+(equal? (iota 150) (iota 150))
+(equal? (iota 150) (iota 151))
+(equal? (nest 20 'x) (nest 20 'x))

@@ -160,10 +160,11 @@ undefined-thing
 (jiffies-per-second)
 (let ((t (current-jiffy))) (and (>= t 0) (<= t 16777215)))
 ; current-jiffy is all 24 bits: an integer to 32767, a whole float above
-(begin (sys $ffdb $a0 $86 $01) (current-jiffy))
+; (a tick may come between setting the clock and reading it: allow a few)
+(begin (sys $ffdb $a0 $86 $01) (<= 100000 (current-jiffy) 100003))
 (begin (sys $ffdb $f0 $7f 0) (exact? (current-jiffy)))
-(begin (sys $ffdb 0 $80 0) (list (current-jiffy) (exact? (current-jiffy))))
-(begin (sys $ffdb $ff $ff $ff) (current-jiffy))
+(begin (sys $ffdb 0 $80 0) (exact? (current-jiffy)))
+(begin (sys $ffdb $f0 $ff $ff) (<= 16777200 (current-jiffy) 16777215))
 (jiffies)
 ; def and & were removed: define and lambda only
 (def zz 1)

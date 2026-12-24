@@ -165,6 +165,32 @@ int main(void) {
   expect_int (env, "(length (map inc '(1 2 3)))", 3);
   expect_int (env, "(length (filter positive? '(-1 2 -3 4)))", 2);
   expect_int (env, "(foldl + 0 '(1 2 3 4))", 10);
+  /* equal? */
+  expect_true(env, "(equal? '(1 (2 3) . 4) '(1 (2 3) . 4))");
+  expect_true(env, "(equal? '((a b) (c (d))) (list (list 'a 'b) (list 'c (list 'd))))");
+  expect_nil (env, "(equal? '(1 2) '(1 2 3))");
+  expect_nil (env, "(equal? '(1 2 3) '(1 2))");
+  expect_nil (env, "(equal? '(1 (2 3)) '(1 (2 4)))");
+  expect_nil (env, "(equal? '(1 . 2) '(1 2))");
+  expect_true(env, "(equal? 1000 1000)");        /* separate integer nodes */
+  expect_true(env, "(equal? 'a 'a)");
+  expect_nil (env, "(equal? 'a 'b)");
+  expect_true(env, "(equal? nil nil)");
+  expect_nil (env, "(equal? nil '(1))");
+  expect_nil (env, "(equal? '(1) nil)");
+  expect_nil (env, "(equal? 1 'a)");
+  expect_true(env, "(equal? car car)");
+  expect_nil (env, "(equal? (lambda (x) x) (lambda (x) x))");   /* closures by identity */
+  run(env, "(define l1 (do ((i 0 (+ i 1)) (l nil (cons i l))) ((= i 150) l)))");
+  run(env, "(define l2 (do ((i 0 (+ i 1)) (l nil (cons i l))) ((= i 150) l)))");
+  run(env, "(define l3 (do ((i 1 (+ i 1)) (l (list 7) (cons i l))) ((= i 150) l)))");
+  expect_true(env, "(equal? l1 l2)");             /* long: the cdr is a tail call */
+  expect_nil (env, "(equal? l1 l3)");             /* differs at the end only */
+  run(env, "(define (nest n x) (if (= n 0) x (nest (- n 1) (list x))))");
+  expect_true(env, "(equal? (nest 20 'x) (nest 20 'x))");
+  expect_nil (env, "(equal? (nest 20 'x) (nest 20 'y))");
+  expect_err (env, "(equal? 1)", et_arity);
+  run(env, "(set! l1 nil)"); run(env, "(set! l2 nil)"); run(env, "(set! l3 nil)");
   /* take (v0.25.0) and null? (nil? before v0.24.0) */
   expect_int (env, "(length (take '(1 2 3) 2))", 2);
   expect_int (env, "(car (cdr (take '(1 2 3) 2)))", 2);

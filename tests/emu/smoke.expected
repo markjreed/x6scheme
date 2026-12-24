@@ -279,14 +279,14 @@ undefined-thing
 => 60
 (let ((t (current-jiffy))) (and (>= t 0) (<= t 16777215)))
 => #t
-(begin (sys $ffdb $a0 $86 $01) (current-jiffy))
-=> 100000
+(begin (sys $ffdb $a0 $86 $01) (<= 100000 (current-jiffy) 100003))
+=> #t
 (begin (sys $ffdb $f0 $7f 0) (exact? (current-jiffy)))
 => #t
-(begin (sys $ffdb 0 $80 0) (list (current-jiffy) (exact? (current-jiffy))))
-=> (32768 nil)
-(begin (sys $ffdb $ff $ff $ff) (current-jiffy))
-=> 16777215
+(begin (sys $ffdb 0 $80 0) (exact? (current-jiffy)))
+=> nil
+(begin (sys $ffdb $f0 $ff $ff) (<= 16777200 (current-jiffy) 16777215))
+=> #t
 (jiffies)
 => Undefined symbol: jiffies
 (def zz 1)

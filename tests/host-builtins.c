@@ -9,6 +9,7 @@
 #include "eval.h"
 #include "heap.h"
 #include "lists.h"
+#include "numbers.h"
 #include "symbol.h"
 #include "types.h"
 #include <stddef.h>
@@ -114,6 +115,7 @@ void load_builtins(node_t *env) {
   intern_builtin("free", b_free);
   intern_builtin("abs", b_abs);   /* a builtin in builtins.c too */
   intern_builtin("eq?", b_eqp);
+  intern_builtin("eqv?", builtin_eqp);   /* the real one: numbers by value (equal? uses it) */
   intern_builtin("void", b_void);
   intern_builtin("symbol?", b_symbolp);
   intern_builtin("pair?", b_pairp);
