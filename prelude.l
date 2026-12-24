@@ -97,32 +97,24 @@
 (define (dec n) (- n 1))
 
 ; --- list algorithms ---
-; Only nil is false, so (if l ...) tests for a non-empty list without
-; calling null?: two heap blocks less and no builtin call per element.
-(define (reverse l) (foldl (lambda (a x) (cons x a)) nil l))
-
-(define (append a b)
-  (if a
-      (cons (car a) (append (cdr a) b))
-      b))
-
-(define (map f l)
-  (if l
-      (cons (f (car l)) (map f (cdr l)))
-      nil))
-
-(define (filter pred l)
-  (if l
-      (if (pred (car l))
-          (cons (car l) (filter pred (cdr l)))
-          (filter pred (cdr l)))
-      nil))
-
+; Loops: each recursive call is a tail call, so none nests once per
+; element (on the X16 a recursion that does stops at about 28 levels,
+; "Recursion too deep"). map and filter collect their results in reverse
+; and reverse them once at the end; reverse and append are C builtins
+; (lists.c), so that costs no Scheme call per element. Only nil is false,
+; so (if l ...) tests for a non-empty list without calling null?.
 (define (foldl f acc l)
   (if l
       (foldl f (f acc (car l)) (cdr l))
       acc))
-
+(define (map-onto f l acc)
+  (if l (map-onto f (cdr l) (cons (f (car l)) acc)) (reverse acc)))
+(define (map f l) (map-onto f l nil))
+(define (filter-onto pred l acc)
+  (if l
+      (filter-onto pred (cdr l) (if (pred (car l)) (cons (car l) acc) acc))
+      (reverse acc)))
+(define (filter pred l) (filter-onto pred l nil))
 (define (list-ref l n) (if (= n 0) (car l) (list-ref (cdr l) (- n 1))))
 ; my fingers know common lisp better...
 (define (nth n l) (list-ref l n))

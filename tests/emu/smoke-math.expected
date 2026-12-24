@@ -110,3 +110,13 @@ after-nest
 => nil
 (equal? (nest 20 'x) (nest 20 'x))
 => #t
+(list (length (map inc (iota 100))) (car (reverse (map inc (iota 100)))))
+=> (100 101)
+(list (length (filter odd? (iota 100))) (length (append (iota 100) '(x))))
+=> (50 101)
+(list (append '(1 2) 3) (append nil 5) (reverse nil))
+=> ((1 2 . 3) 5 nil)
+(append 5 '(1))
+=> Wrong argument type
+(reverse '(1 . 2))
+=> Wrong argument type

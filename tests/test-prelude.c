@@ -165,6 +165,29 @@ int main(void) {
   expect_int (env, "(length (map inc '(1 2 3)))", 3);
   expect_int (env, "(length (filter positive? '(-1 2 -3 4)))", 2);
   expect_int (env, "(foldl + 0 '(1 2 3 4))", 10);
+  /* map, filter, append, reverse are loops: long lists work (they used to
+     recurse once per element and stop with "Recursion too deep") */
+  run(env, "(define l1 (do ((i 0 (+ i 1)) (l nil (cons i l))) ((= i 200) l)))");
+  expect_int (env, "(length (map inc l1))", 200);
+  expect_int (env, "(car (map inc l1))", 200);
+  expect_int (env, "(car (reverse (map inc l1)))", 1);
+  expect_int (env, "(length (filter positive? l1))", 199);
+  expect_int (env, "(length (append l1 l1))", 400);
+  expect_int (env, "(car (reverse l1))", 0);
+  expect_int (env, "(length (reverse l1))", 200);
+  run(env, "(set! l1 nil)");
+  expect_int (env, "(cdr (cdr (append '(1 2) 3)))", 3);   /* dotted result */
+  expect_int (env, "(append nil 5)", 5);
+  expect_nil (env, "(append nil nil)");
+  expect_nil (env, "(reverse nil)");
+  expect_err (env, "(append 5 '(1))", et_type);
+  expect_err (env, "(append '(1 . 2) '(3))", et_type);
+  expect_err (env, "(reverse '(1 . 2))", et_type);
+  expect_err (env, "(reverse 5)", et_type);
+  expect_err (env, "(reverse)", et_arity);
+  expect_err (env, "(append '(1))", et_arity);
+  expect_int (env, "(let ((a 1) (b 2)) (+ a b))", 3);       /* let uses map */
+  expect_int (env, "(do ((i 0 (+ i 1)) (s 0 (+ s i))) ((= i 4) s))", 6);
   /* equal? */
   expect_true(env, "(equal? '(1 (2 3) . 4) '(1 (2 3) . 4))");
   expect_true(env, "(equal? '((a b) (c (d))) (list (list 'a 'b) (list 'c (list 'd))))");

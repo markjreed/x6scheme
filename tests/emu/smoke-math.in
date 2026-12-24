@@ -62,3 +62,9 @@ after-nest
 (equal? (iota 150) (iota 150))
 (equal? (iota 150) (iota 151))
 (equal? (nest 20 'x) (nest 20 'x))
+; map, filter, append, reverse are loops: long lists work
+(list (length (map inc (iota 100))) (car (reverse (map inc (iota 100)))))
+(list (length (filter odd? (iota 100))) (length (append (iota 100) '(x))))
+(list (append '(1 2) 3) (append nil 5) (reverse nil))
+(append 5 '(1))
+(reverse '(1 . 2))

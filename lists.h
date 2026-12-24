@@ -17,6 +17,8 @@ void print_node(node_t *node);
 void display_node(node_t *node);  /* raw symbol names, no newline */
 char listp(node_t *head);
 int length(node_t *head);
+node_t *builtin_reverse(node_t *args);
+node_t *builtin_append(node_t *args);
 
 #define caar(l) (car(car(l)))
 #define cadr(l) (car(cdr(l)))

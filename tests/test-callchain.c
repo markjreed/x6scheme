@@ -59,6 +59,7 @@ void load_builtins(node_t*env){
   intern_builtin("pokew",b_pokew);intern_builtin("peekw",b_pokew);
   intern_builtin("sys",b_sys);intern_builtin("free",b_free);
   intern_builtin("gensym",b_gensym);   /* the prelude makes do's loop name */
+  intern_builtin("reverse",builtin_reverse);intern_builtin("append",builtin_append);
 }
 
 static int failures = 0;

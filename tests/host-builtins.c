@@ -106,6 +106,8 @@ void load_builtins(node_t *env) {
   intern_builtin("cdr", b_cdr);
   intern_builtin("cons", b_cons);
   intern_builtin("list", b_list);
+  intern_builtin("reverse", builtin_reverse);   /* the real ones (lists.c) */
+  intern_builtin("append", builtin_append);
   intern_builtin("null?", b_nilp);
   intern_builtin("length", b_length);
   intern_builtin("<", b_lt);

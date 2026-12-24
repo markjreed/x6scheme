@@ -141,3 +141,51 @@ char listp(node_t *head) {
   }
   return 1;
 }
+
+/*
+ * (reverse list) and (append list x): builtins rather than prelude
+ * functions because map and filter end with a reverse: in Scheme that is
+ * one more procedure call per element, which made them half again to
+ * twice as slow. Loops, so lists of any length work. append takes two
+ * arguments, as the prelude's did; the second is shared, not copied, and
+ * may be any value ((append '(1) 2) is (1 . 2)). Both are rev_onto: append
+ * reverses a twice, which allocates its cells twice but needs no second
+ * loop. A non-list (or improper) argument is "Wrong argument type".
+ * Default code size: under -Oi these two cost 620 bytes of main RAM.
+ */
+#pragma codesize(push, 100)
+#include "argcheck.h"
+/* l's elements, last first, consed onto tail; NULL (et_type) if l isn't a
+   proper list. The result so far is held in a GC-root slot, since every
+   cons may collect; tail must already be rooted by the caller. */
+static node_t *rev_onto(node_t *l, node_t *tail) {
+  unsigned char mark = gc_root_mark();
+  gc_push_root(tail);
+  for (; l->type == nt_pair; l = cdr(l)) {
+    tail = cons(car(l), tail);
+    gc_set_root(mark, tail);
+  }
+  gc_root_reset(mark);
+  if (!nilp(l)) {
+    _eval_error = et_type;
+    return NULL;
+  }
+  return tail;
+}
+node_t *builtin_reverse(node_t *args) {
+  if (!check_args(args, "p"))
+    return NULL;
+  return rev_onto(car(args), nil);
+}
+node_t *builtin_append(node_t *args) {
+  node_t *r;
+  if (!check_args(args, "pa"))
+    return NULL;
+  if (!(r = rev_onto(car(args), nil)))
+    return NULL;
+  gc_push_root(r);                  /* fresh: nothing else keeps it alive */
+  r = rev_onto(r, cadr(args));      /* a proper list: can't fail */
+  gc_pop_root();
+  return r;
+}
+#pragma codesize(pop)
