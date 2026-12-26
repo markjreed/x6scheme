@@ -146,3 +146,43 @@ after-nest
 => (a b 13)
 (read-line 1)
 => Wrong number of arguments
+(list (read) (read))
+.. 42
+.. -3.5e2
+=> (42 -350)
+(list (read) (read) (read))
+.. Hello
+.. 'x
+.. |Mixed Case|
+=> (hello (quote x) |\X80M\X80i\X80x\X80e\X80d\X80 \X80C\X80a\X80s\X80e|)
+(read)
+.. (a (b c) . d)
+=> (a (b c) . d)
+(read)
+..   
+.. 
+.. 7 8 9
+=> 7
+(+ (read) (read))
+.. 40
+.. 2
+=> 42
+(inexact? (read))
+.. 1.5
+=> #t
+(read)
+.. )
+=> Syntax error
+(read)
+.. (1 2
+=> Syntax error
+(read)
+.. 1.2.3
+=> Syntax error
+(read)
+.. 99999999999999999999999999999999999999999
+=> Value out of range
+(read 1)
+=> Wrong number of arguments
+(+ 1 2)
+=> 3

@@ -87,3 +87,33 @@ after-nest
 .. (list a b (char->integer c)))
 .. ab
 (read-line 1)
+; read: one datum typed at the keyboard; blank lines are skipped, the rest
+; of the line is dropped, it must be complete on its line
+(list (read) (read))
+.. 42
+.. -3.5e2
+(list (read) (read) (read))
+.. Hello
+.. 'x
+.. |Mixed Case|
+(read)
+.. (a (b c) . d)
+(read)
+..   
+.. 
+.. 7 8 9
+(+ (read) (read))
+.. 40
+.. 2
+(inexact? (read))
+.. 1.5
+(read)
+.. )
+(read)
+.. (1 2
+(read)
+.. 1.2.3
+(read)
+.. 99999999999999999999999999999999999999999
+(read 1)
+(+ 1 2)

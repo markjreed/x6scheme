@@ -67,8 +67,10 @@ node_t *builtin_read_char(node_t *args) {
    implode-symbol makes one if wanted). An empty line is nil. The screen
    editor drops trailing spaces and returns a blank line as one space, so
    that is nil too. The buffer is
-   borrowed from free main RAM for the call, as load's is; a line longer
-   than READ_LINE_MAX - 1 characters is cut off there. */
+   borrowed from free main RAM for the call, as load's is. Keep lines under
+   80 characters: the screen editor returns a line that wraps onto a second
+   screen row as just its last row (the REPL has the same limit), and the
+   buffer cuts anything past READ_LINE_MAX - 1 characters. */
 #define READ_LINE_MAX 81
 node_t *builtin_read_line(node_t *args) {
   char *buf;
@@ -94,6 +96,43 @@ node_t *builtin_read_line(node_t *args) {
   }
   mem_give_top(buf, READ_LINE_MAX);
   return acc;
+}
+
+/* (read): read one datum typed at the keyboard and return it: a number, a
+   symbol, a list, a quoted form. The line is read as read-line reads it
+   (same screen editor, same borrowed buffer, so at most 79 characters: more
+   is "Value out of range"; see read-line about lines of 80 or more
+   characters); a blank line is skipped, and anything after the datum on
+   its line is dropped. The datum must be complete on its line: an
+   unfinished list is a "Syntax error" (the REPL takes continuation lines,
+   this doesn't, to save main RAM). Bad input is the reader's error. At the
+   end of input, which a keyboard doesn't have, it returns the unspecified
+   value. The reader keeps its state in statics and this runs in the middle
+   of the REPL's own parse, so that is saved and restored, as load does. */
+node_t *builtin_read(node_t *args) {
+  char *buf;
+  node_t *result = unspecified;
+  parser_state_t saved;
+  if (!check_args(args, ""))
+    return NULL;
+  if (!(buf = mem_take_top(READ_LINE_MAX))) {
+    _eval_error = et_range;
+    return NULL;
+  }
+  parser_save(&saved);
+  while (getline(buf, READ_LINE_MAX)) {
+    init_parser(buf);
+    result = read_node();
+    if (result || parse_error() != et_ok || getline_too_long)
+      break;
+    result = unspecified;                   /* blank line: read another */
+  }
+  if (!result)                              /* a datum can't be NULL */
+    _eval_error = getline_too_long ? et_range :
+                  parse_error() == et_incomplete ? et_syntax : parse_error();
+  parser_restore(&saved);
+  mem_give_top(buf, READ_LINE_MAX);
+  return result;
 }
 
 node_t *builtin_chrout(node_t *args) {
@@ -742,6 +781,7 @@ static const builtin_reg_t builtin_table[] = {
   { "integer->char", builtin_chr },
   { "read-char", builtin_read_char },
   { "read-line", builtin_read_line },
+  { "read", builtin_read },
   { "current-jiffy", builtin_current_jiffy },
   { "jiffies-per-second", builtin_jiffies_per_second },
   { "length", builtin_length },
