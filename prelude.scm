@@ -92,6 +92,26 @@
         ((pair? a) (and (pair? b) (equal? (car a) (car b)) (equal? (cdr a) (cdr b))))
         (else nil)))
 
+; (number->string n [radix]): the text of a number as a symbol, as display
+; prints it. With a radix of 2, 8 or 16 (any 2-16 works), an integer from
+; -32767 to 32767 in that base, lowercase: (number->string 255 16) is ff.
+; (A number->string result is a symbol, as there are no strings; explode
+; gives its characters.)
+(define (number->string n . radix)
+  (if (or (null? radix) (= (car radix) 10))
+      (symbol-append (+ n 0))
+      (let ((r (car radix)))
+        (cond ((< n 0) (symbol-append '- (number->string (- n) r)))
+              ((= n 0) '|0|)
+              (else (implode-symbol (radix-digits n r nil)))))))
+(define (radix-digits n r acc)
+  (if (= n 0)
+      acc
+      (radix-digits (quotient n r) r
+                    (cons (integer->char (+ (remainder n r)
+                                            (if (< (remainder n r) 10) 48 87)))
+                          acc))))
+
 ; --- small arithmetic helpers ---
 (define (inc n) (+ n 1))
 (define (dec n) (- n 1))

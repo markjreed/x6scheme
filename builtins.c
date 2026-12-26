@@ -200,9 +200,21 @@ node_t *builtin_gensym(node_t *args) {
 /* static: large auto arrays misbehave under some cc65 builds */
 static char atom_text[IMPLODE_MAX];
 
+/* The text of a number, as display prints it: an integer in decimal, a float
+   as the ROM's FOUT writes it (1.5, .5, 1.5E-03, 1.23456789E+09; a whole
+   float is just its digits). Written to buf, which must hold 16 characters:
+   FOUT's own buffer is the bottom of the hardware stack page, so the text
+   is copied out at once. */
+static const char *number_text(node_t *n, char *buf) {
+  if (n->type == nt_integer)
+    return int_to_text(n->value.integer, buf);
+  fp_load_node(n);
+  return strcpy(buf, fp_text());
+}
 /* (explode ATOM) => list of one-character symbols making up ATOM's print
-   name. An integer is exploded by its decimal text: (explode 123) gives
-   (|1| |2| |3|), (explode -5) gives (- |5|). */
+   name. A number is exploded by its text, as display prints it:
+   (explode 123) gives (|1| |2| |3|), (explode -5) gives (- |5|),
+   (explode 1.5) gives (|1| |.| |5|). */
 node_t *builtin_explode(node_t *args) {
   const char *text;
   char one[2];
@@ -213,8 +225,8 @@ node_t *builtin_explode(node_t *args) {
     return NULL;
   if (car(args)->type == nt_symbol) {
     text = sym_name(car(args));
-  } else if (car(args)->type == nt_integer) {
-    text = int_to_text(car(args)->value.integer, atom_text);
+  } else if (car(args)->type == nt_integer || car(args)->type == nt_float) {
+    text = number_text(car(args), atom_text);
   } else {
     _eval_error = et_type;
     return NULL;
@@ -236,7 +248,7 @@ node_t *builtin_explode(node_t *args) {
 }
 
 /* Concatenate the names of the list's elements into atom_text: symbols
-   (of any length) by name, integers by their decimal text. Returns the
+   (of any length) by name, numbers by their text. Returns the
    length, or -1 with _eval_error set (et_type for a non-list or another
    kind of element, et_range past IMPLODE_MAX-1 characters). */
 static int join_names(node_t *p);
@@ -256,14 +268,14 @@ static int implode_text(node_t *args) {
 static int join_names(node_t *p) {
   node_t *e;
   const char *s;
-  char num[7];
+  char num[16];
   int len = 0, n;
   for (; !nilp(p); p = cdr(p)) {
     e = car(p);
     if (e->type == nt_symbol) {
       s = sym_name(e);
-    } else if (e->type == nt_integer) {
-      s = int_to_text(e->value.integer, num);
+    } else if (e->type == nt_integer || e->type == nt_float) {
+      s = number_text(e, num);
     } else {
       _eval_error = et_type;
       return -1;
@@ -291,7 +303,7 @@ node_t *builtin_implode_symbol(node_t *args) {
 }
 
 /* (symbol-append sym ...): the symbol whose name joins the arguments'
-   names, like R7RS string-append; integers count by their decimal text, as
+   names, like R7RS string-append; numbers count by their text, as
    in implode-symbol. (symbol-append) is the empty-named symbol ||. */
 node_t *builtin_symbol_append(node_t *args) {
   if (join_names(args) < 0)

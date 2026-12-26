@@ -186,3 +186,43 @@ after-nest
 => Wrong number of arguments
 (+ 1 2)
 => 3
+(list (explode 1.5) (explode -2.25) (explode .5))
+=> ((|\X801| |\X80.| |\X805|) (- |\X802| |\X80.| |\X802| |\X805|) (|\X80.| |\X805|))
+(list (explode 100000) (explode 1e9))
+=> ((|\X801| |\X800| |\X800| |\X800| |\X800| |\X800|) (|\X801| |\X80E| + |\X800| |\X809|))
+(explode 1.5e-3)
+=> (|\X801| |\X80.| |\X805| |\X80E| - |\X800| |\X803|)
+(list (symbol-append 'x 1.5) (symbol-append 'total- 100000 'ms))
+=> (x1.5 total-100000ms)
+(implode-symbol (list 'a 1.5 'b))
+=> a1.5b
+(map char->integer (explode 1.5))
+=> (49 46 53)
+(implode (explode 100000))
+=> 100000
+(define f 1.23456789e20)
+=> f
+(symbol-length (symbol-append f f f f f f f f f))
+=> 126
+(symbol-append f f f f f f f f f f)
+=> Value out of range
+(list (number->string 42) (number->string -7) (number->string 1.5))
+=> (|\X804\X802| -7 |\X801\X80.\X805|)
+(list (number->string 100000) (number->string 0))
+=> (|\X801\X800\X800\X800\X800\X800| |\X800|)
+(display (list (number->string 3.25) (number->string 100000)))
+=> (3.25 100000)
+(list (number->string 255 16) (number->string 255 2) (number->string 8 8))
+=> (ff |\X801\X801\X801\X801\X801\X801\X801\X801| |\X801\X800|)
+(list (number->string -255 16) (number->string 0 16) (number->string 10 10))
+=> (-ff |\X800| |\X801\X800|)
+(number->string 32767 16)
+=> |\X807\X80f\X80f\X80f|
+(number->string 'a)
+=> Wrong argument type
+(number->string 1.5 16)
+=> Wrong argument type
+(number->string 40000 16)
+=> Value out of range
+(number->string)
+=> Wrong number of arguments
